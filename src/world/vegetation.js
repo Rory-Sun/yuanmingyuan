@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RNG } from '../lib/rng.js';
 import { createNoise2D } from '../lib/noise.js';
 import { shared } from '../core/shared.js';
-import { L, inPool } from './layout.js';
+import { L, distToAxis, inPool } from './layout.js';
 
 /**
  * 植被：树、枯草。
@@ -921,7 +921,7 @@ function createBlades(scene, groundUniforms) {
         `#include <common>
         attribute vec4 aSeed; // xy: 在方砖里的位置  z、w: 随机数
         uniform sampler2D uGMask;
-        uniform vec3 uGRect;
+        uniform vec4 uGRect;
         uniform float uGroundP;
         uniform float uTime;
         uniform vec3 uCamB;
@@ -935,7 +935,7 @@ function createBlades(scene, groundUniforms) {
         const float bT = ${BLADE_TILE.toFixed(1)};
         vec2 bC = uCamB.xz + mod( aSeed.xy - uCamB.xz + bT * 0.5, bT ) - bT * 0.5;
         float bD = length( bC - uCamB.xz );
-        vec2 bUv = ( bC - uGRect.xy ) * uGRect.z;
+        vec2 bUv = ( bC - uGRect.xy ) * uGRect.zw;
         vec4 bM = vec4( 0.0 );
         if ( bUv.x > 0.0 && bUv.x < 1.0 && bUv.y > 0.0 && bUv.y < 1.0 ) bM = textureLod( uGMask, bUv, 0.0 );
         // 与地面同一道"潮水"：复原漫过之处，荒草换成草坪
@@ -946,7 +946,7 @@ function createBlades(scene, groundUniforms) {
         float bRest = mix( bTall * 0.7, mix( 0.055, 0.105, aSeed.z ), bM.g ) * ( 1.0 - bM.r );
         float bH = mix( bRuin, bRest, bL );
         bH *= 1.0 - smoothstep( bT * 0.34, bT * 0.48, bD ); // 方砖的边上渐渐矮下去，看不出边界
-        bH *= 1.0 - smoothstep( 96.0, 104.0, length( bC - vec2( 0.0, 8.0 ) ) ); // 场地之外是起伏的土山
+        bH *= 1.0 - smoothstep( 96.0, 104.0, length( bC - vec2( clamp( bC.x, -140.0, 0.0 ), 8.0 ) ) ); // 场地之外是起伏的土山
         bH *= 1.0 - step( uTer.x - uTerM, bC.x ) * step( bC.x, uTer.z + uTerM ) * step( uTer.y - uTerM, bC.y ) * step( bC.y, uTer.w + uTerM );
         float bA = aSeed.w * 6.2832;
         float bCa = cos( bA );
@@ -1001,6 +1001,8 @@ export function createVegetation(scene, ground, groundUniforms) {
   const T = L.terrace;
   const P = L.plaza;
   const S = L.site;
+  const CT = L.court;
+  const HY = L.hyt;
   // 盛世时不能长树的地方：建筑、水池、广场铺地
   const builtUp = (x, z) =>
     (x > T.x0 - 3 && x < T.x1 + 3 && z > T.z0 - 3 && z < T.z1 + 9) ||
@@ -1019,7 +1021,7 @@ export function createVegetation(scene, ground, groundUniforms) {
   const add = (kind, x, z, h, life, rng, autumn) => {
     let v = rng.int(0, 1);
     // 离场地一百多米开外的树用简化的样子：那么远看不出枝杈，省下一半的三角形
-    if (Math.hypot(x, z - 8) > 135) v = 2;
+    if (distToAxis(x, z) > 135) v = 2;
     // 只属于今天的树长在坍塌的土台上，要落在土丘表面
     const y = life[1] === 0 ? ground.groundY(x, z) - 0.15 : ground.terrainHeight(x, z);
     list[kind][v].push({ x, y, z, s: h / (kind === 'cypress' ? 9 : 10), rot: rng.range(0, Math.PI * 2), life, tint: [rng.range(0.78, 1.18), autumn, rng.range(-1, 1)] });
@@ -1035,6 +1037,7 @@ export function createVegetation(scene, ground, groundUniforms) {
       const x = Math.cos(a) * r;
       const z = 8 + Math.sin(a) * r;
       if (x > S.x0 && x < S.x1 && z > S.z0 && z < S.z1) continue;
+      if (x > CT.x0 - 2 && x < CT.x1 && z > CT.z0 - 2 && z < CT.z1 + 2) continue; // 西院里另行布置
       const d = density.fbm(x * 0.012 + 5, z * 0.012 + 9, 256, 3, 0.5) * 0.5 + 0.5;
       const near = r < 150 ? 1.35 : 1;
       if (rng.next() > d * near * 1.2) continue;
@@ -1060,6 +1063,28 @@ export function createVegetation(scene, ground, groundUniforms) {
       else add('cypress', x, z, rng.range(6, 9), [1, 0], rng, 0);
       placed++;
     }
+  }
+  // 2b. 西院（海晏堂）：今天楼址四周是自生的杂树；盛世时沿院墙是成行的松柏
+  {
+    const rng = new RNG(1012);
+    // 楼、月台、蓄水楼占的地方
+    const hytClear = (x, z) => x > HY.x - 52 && x < HY.x + 50 && Math.abs(z - HY.z) < HY.w / 2 + 9;
+    let placed = 0;
+    for (let i = 0; i < 900 && placed < 40; i++) {
+      const x = rng.range(CT.x0 + 3, CT.x1 - 3);
+      const z = rng.range(CT.z0 + 3, CT.z1 - 3);
+      if (hytClear(x, z)) continue;
+      const q = rng.next();
+      if (q < 0.45) add('pine', x, z, rng.range(7, 12), [1, 0], rng, 0);
+      else if (q < 0.85) add('broadleaf', x, z, rng.range(7, 13), [1, 0], rng, rng.range(0.5, 1));
+      else add('cypress', x, z, rng.range(6, 9), [1, 0], rng, 0);
+      placed++;
+    }
+    for (let x = CT.x0 + 7; x < CT.x1 - 5; x += 8.5) {
+      add('cypress', x + rng.range(-0.8, 0.8), CT.z0 + 5, rng.range(8, 10), [0, 1], rng, 0);
+      add('pine', x + rng.range(-1, 1), CT.z1 - 5, rng.range(9, 12), [0, 1], rng, 0);
+    }
+    for (let z = CT.z0 + 12; z < CT.z1 - 8; z += 8.5) add('broadleaf', CT.x0 + 6 + rng.range(-1, 1), z, rng.range(10, 14), [0, 1], rng, 0.5);
   }
   // 3. 只属于盛世的树：围墙内对称成行的松柏与槐
   {

@@ -19,6 +19,12 @@ import { getRevealDepthMaterial } from '../materials/patch.js';
 
 const FATE = { survive: 0, debris: 1, rise: 2, pop: 3, rubble: 4 };
 
+// 两个院子各自的包围球（含散落的碎石和飞行途中的石块）
+const REGIONS = {
+  east: new THREE.Sphere(new THREE.Vector3(0, 8, 8), 112),
+  west: new THREE.Sphere(new THREE.Vector3(-134, 8, 8), 98),
+};
+
 const _m = new THREE.Matrix4();
 const _t = new THREE.Matrix4();
 const _p = new THREE.Vector3();
@@ -124,6 +130,7 @@ export class Pieces {
     this.keep = {};
     this.progress = -1;
     this.unitBox = this.geo('unit-box', () => chamferBox(1, 1, 1, 0.022));
+    this.plainBox = this.geo('plain-box', () => new THREE.BoxGeometry(1, 1, 1).deleteAttribute('uv'));
   }
 
   /** 登记一种几何体（按 key 共享）。几何体会被移到自身包围盒中心，便于翻滚和散落。 */
@@ -182,11 +189,12 @@ export class Pieces {
       sink: opts.sink || 0, // 幸存构件陷入土中的深度（米）
       tint: opts.tint || null,
       noShadow: !!opts.noShadow,
+      region: opts.region || 'east', // 所在的区：东院（大水法）或西院（海晏堂）
     });
   }
 
   /** 今日遗址上的无名碎石：只存在于遗址状态，复原时沉入地下 */
-  rubble(count, zone, { seed = 1, mat = 'stone', group = 'rubble', min = 0.3, max = 1.5 } = {}) {
+  rubble(count, zone, { seed = 1, mat = 'stone', group = 'rubble', min = 0.3, max = 1.5, region = 'east' } = {}) {
     const rng = new RNG(seed);
     const rocks = [0, 1, 2].map((k) => this.geo(`rock-${k}`, () => brokenStone(31 + k * 17)));
     const pos = new THREE.Vector3();
@@ -199,7 +207,7 @@ export class Pieces {
       scl.set(min + (max - min) * (0.25 + 0.75 * big) * rng.range(0.6, 1), rng.range(0.22, 0.62) * (0.6 + big), rng.range(min, min + (max - min) * 0.6));
       this._scatter({ ref, zone }, pos, quat, scl, rng);
       m.compose(pos, quat, scl);
-      this.add(ref, rng.chance(0.3) ? 'marble' : mat, m, { fate: 'rubble', group });
+      this.add(ref, rng.chance(0.3) ? 'marble' : mat, m, { fate: 'rubble', group, region });
     }
   }
 
@@ -260,7 +268,7 @@ export class Pieces {
     }
     const groups = new Map();
     for (const it of this.items) {
-      const key = `${it.ref.key}|${it.mat}`;
+      const key = `${it.ref.key}|${it.mat}|${it.region}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(it);
     }
@@ -279,7 +287,10 @@ export class Pieces {
       geo.setAttribute('aFx', fx);
       const mesh = new THREE.InstancedMesh(geo, material, n);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.frustumCulled = false;
+      // 一批构件要么都在东院、要么都在西院：给它一个罩住整个院子的包围球，镜头（或阴影）照不到那个院子时整批跳过
+      mesh.frustumCulled = true;
+      mesh.boundingSphere = REGIONS[list[0].region] || REGIONS.east;
+      mesh.userData.region = list[0].region;
       mesh.castShadow = !list[0].noShadow;
       mesh.receiveShadow = true;
       mesh.customDepthMaterial = getRevealDepthMaterial();
@@ -478,16 +489,23 @@ export class Builder {
 
   /** 一块倒角石：w 宽(x) × h 高(y) × d 深(z)，(x, y, z) 为底面中心 */
   box(w, h, d, { x = 0, y = 0, z = 0, ...o } = {}) {
-    return this.add(this.pieces.unitBox, { x, y: y + h / 2, z, sx: w, sy: h, sz: d, ...o });
+    // plain：用不倒角的素方块（当前这一层的默认属性里设了也算）
+    const ref = (o.plain ?? this.O.plain) ? this.pieces.plainBox : this.pieces.unitBox;
+    return this.add(ref, { x, y: y + h / 2, z, sx: w, sy: h, sz: d, ...o });
   }
 
   /**
    * 一道条石墙：沿 x 方向长 len、高 h、厚 d，底面中心在 (x, y, z)，错缝砌筑。
    * 每块石头都是独立构件，所以整面墙可以散落、飞回。
    */
-  wall(len, h, d, { x = 0, y = 0, z = 0, course = 0.5, block = 1.1, ...o } = {}) {
+  wall(len, h, d, { x = 0, y = 0, z = 0, course = 0.5, block = 1.1, ruin = null, ...o } = {}) {
     const rows = Math.max(1, Math.round(h / course));
     const ch = h / rows;
+    // ruin：残墙的轮廓 { h 平均残高, vary 起伏, debris 其余石块散落在地的比例 }。
+    // 石头从地面往上连续留到一条起伏的线为止，线以上的才散落或无存 —— 这样残墙上不会有悬空的石块。
+    // 起伏要缓（vary 不超过 1.1 上下），否则错缝的上一皮会压在缺口上
+    const ph = ruin ? [this.rng.next() * 6.283, this.rng.next() * 6.283] : null;
+    const top = (xc) => Math.max(0, ruin.h + ruin.vary * (0.62 * Math.sin(xc * 0.42 + ph[0]) + 0.38 * Math.sin(xc * 1.27 + ph[1])));
     for (let r = 0; r < rows; r++) {
       const cols = Math.max(1, Math.round(len / block));
       const off = r % 2 ? 0.5 : 0;
@@ -498,7 +516,9 @@ export class Builder {
         x0 = Math.max(x0, -len / 2);
         x1 = Math.min(x1, len / 2);
         if (x1 - x0 < 0.05) continue;
-        this.box(x1 - x0 - 0.008, ch - 0.008, d, { x: x + (x0 + x1) / 2, y: y + r * ch, z, ...o });
+        const xc = (x0 + x1) / 2;
+        const fate = ruin ? { fate: (r + 0.7) * ch <= top(xc) ? 'survive' : [0, ruin.debris ?? 0.25] } : null;
+        this.box(x1 - x0 - 0.008, ch - 0.008, d, { x: x + xc, y: y + r * ch, z, ...o, ...fate });
       }
     }
     return this;

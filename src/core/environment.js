@@ -38,7 +38,9 @@ export const ENV_KEYS = {
     envIntensity: 0.8, exposure: 0.3,
     bloomThreshold: 6.5, bloomStrength: 0.12,
     fogDensity: 0.0019, fogMul: 0.95,
-    ground: [0.16, 0.19, 0.09],
+    // 大地往上反的光：晴天里晒着的石板地和草地并不暗（约为天空亮度的三分之一），背阴的墙面靠它补光；
+    // 给得太暗，背阴处就只剩下天光，白石头会蓝得像刷了漆
+    ground: [0.46, 0.43, 0.31],
     sat: 1.04, con: 1.06, tint: [1.045, 1.0, 0.94], lift: [0, 0, 0], vig: 0.22, grain: 0.012,
   },
 };
@@ -129,6 +131,24 @@ export class Environment {
     this.probeCam = new THREE.PerspectiveCamera(9, 1, 1, 20000);
     this.probeBuf = new Float32Array(8 * 8 * 4);
     this.horizon = new THREE.Color(0.5, 0.55, 0.6);
+  }
+
+  /**
+   * 阴影贴图只有一张，照不全两个院子：镜头看哪个院子，就把它对准哪个院子；从高处俯瞰全景时放宽到罩住两院（精度低一些）。
+   * 返回是否换了位置（换了就要重画阴影）。
+   */
+  focusShadow(mode) {
+    if (mode === this._shadowMode) return false;
+    this._shadowMode = mode;
+    const F = { east: [0, 14, 95], west: [-134, 8, 95], wide: [-68, 10, 178] }[mode];
+    const cam = this.sun.shadow.camera;
+    cam.left = cam.bottom = -F[2];
+    cam.right = cam.top = F[2];
+    cam.updateProjectionMatrix();
+    this.sun.target.position.set(F[0], 0, F[1]);
+    this.sun.target.updateMatrixWorld();
+    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 320);
+    return true;
   }
 
   setShadowSize(size) {

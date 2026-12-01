@@ -19,6 +19,7 @@ import { buildWaterworks } from './world/waterworks.js';
 import { buildGuanshuifa } from './world/guanshuifa.js';
 import { buildGarden } from './world/garden.js';
 import { buildEnclosure } from './world/enclosure.js';
+import { buildHaiyantang } from './world/haiyantang.js';
 import { Fountain, setupFountain } from './world/fountain.js';
 import { createVegetation } from './world/vegetation.js';
 import { createUI } from './ui.js';
@@ -110,7 +111,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI * 0.497;
 controls.minDistance = 3;
-controls.maxDistance = 260;
+controls.maxDistance = 320;
 controls.zoomSpeed = 0.7;
 const director = new Director(camera, controls);
 const ambience = new Ambience();
@@ -128,13 +129,14 @@ const water = buildWaterworks(pieces);
 buildGuanshuifa(pieces);
 buildGarden(pieces);
 buildEnclosure(pieces);
+const hyt = buildHaiyantang(pieces, scene, materials);
 stage('搭建几何');
 const stats = pieces.build(scene, materials);
 relief.release();
 stage('合批');
 await say('栽树引水');
 const fountain = new Fountain(scene, textures, camera, reflection);
-const drops = setupFountain(fountain, water, niche);
+const drops = setupFountain(fountain, water, niche, hyt);
 const vegetation = createVegetation(scene, ground, ground.uniforms);
 stage('喷泉与植被');
 // 倒影里不画：天空（水面那里用环境贴图）、水面自己、贴在水面上的涟漪，
@@ -229,6 +231,7 @@ const ui = createUI({
     setProgress(p);
   },
   goView: (id) => director.goView(id, progress),
+  region: () => (controls.target.x < -64 ? 'west' : 'east'),
   flyTo: (pos, tgt) => director.flyTo(pos, tgt),
   setQuality,
   toggleSound: () => ambience.toggle(),
@@ -310,6 +313,7 @@ function warmUp() {
 let lastT = performance.now();
 let elapsed = 0;
 let frameNo = 0;
+let shadowMode = 'east';
 function frame() {
   const now = performance.now();
   const rawMs = now - lastT;
@@ -364,6 +368,15 @@ function frame() {
   // 1860 年前后：画面泛起火光
   const fire = Math.exp(-Math.pow((progress - 0.53) / 0.075, 2));
   pipeline.gradeUniforms.uFlash.value.set(1.0, 0.4, 0.1, fire * 0.34);
+  // 阴影对准镜头正在看的院子；升到高处俯瞰时放宽到两院
+  {
+    const tx = controls.target.x;
+    const mode = camera.position.y > 34 ? 'wide' : tx < -72 ? 'west' : tx > -56 ? 'east' : shadowMode;
+    if (mode !== shadowMode) {
+      shadowMode = mode;
+      if (env.focusShadow(mode)) shadowDirty = true;
+    }
+  }
   // 阴影贴图重画很贵：播放途中每三帧画一次，停下后补一次精确的
   if (shadowDirty && (!anim || frameNo % 3 === 0)) {
     renderer.shadowMap.needsUpdate = true;

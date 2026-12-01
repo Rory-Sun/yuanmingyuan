@@ -29,7 +29,20 @@ export const L = {
   guan: { x: 0, z: 55 },
   // 西洋楼景区围墙范围（之外是树林与远山）
   site: { x0: -64, x1: 64, z0: -58, z1: 70 },
+  // 海晏堂所在的西院：与大水法这一院隔一道墙，墙上开门相通（门的位置是推测）
+  court: { x0: -206, x1: -64, z0: -46, z1: 62 },
+  // 海晏堂：坐东朝西。x、z 是正楼的中心；正楼面阔（南北向）w、进深 d
+  hyt: { x: -122, z: 8, w: 46, d: 13 },
+  // 两院之间的门洞（在西墙 x = site.x0 上，z 的范围）
+  gate: { z0: 4, z1: 12 },
 };
+
+/** 场地的中轴线段：从大水法到海晏堂。很多"离场地多远"的判断要按到这条线段的距离算，而不是到一个点 */
+export function distToAxis(x, z) {
+  const ax = L.hyt.x - 18;
+  const t = Math.min(0, Math.max(ax, x));
+  return Math.hypot(x - t, z - 8);
+}
 
 const smooth = (a, b, t) => {
   const k = Math.min(1, Math.max(0, (t - a) / (b - a)));

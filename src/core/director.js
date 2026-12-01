@@ -16,7 +16,9 @@ export const VIEWS = [
   { id: 'throne', name: '御座观水', pos: [0, 3.1, 50.6], tgt: [0, 7.6, -6] },
   { id: 'niche', name: '石龛近景', pos: [7.5, 3.4, 13], tgt: [0, 6.4, -1] },
   { id: 'hall', name: '远瀛观', pos: [-10, 7.4, -4.2], tgt: [0, 10.6, -19] },
-  { id: 'aerial', name: '鸟瞰全景', pos: [-48, 46, 80], tgt: [0, 3, 6] },
+  { id: 'hyt', name: '海晏堂', pos: [-178, 8.5, 31], tgt: [-134, 5.5, 8] },
+  { id: 'zodiac', name: '十二生肖', pos: [-161, 8.5, 8], tgt: [-140, 2.2, 8] },
+  { id: 'aerial', name: '鸟瞰全景', pos: [-78, 96, 140], tgt: [-72, 0, 8] },
 ];
 
 /**

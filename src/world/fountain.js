@@ -7,6 +7,21 @@ import { RNG } from '../lib/rng.js';
 const G = 9.8;
 const RIBBON_SEG = 18;
 
+// 海晏堂的十二生肖按时辰轮流喷水：每个喷口带一个"时辰"编号（子 0、丑 1 …… 亥 11；-1 = 一直喷）。
+// uHour 是当前的时辰（0..12 的小数）；午时（6）十二个一齐喷。每个时辰的头尾各有一小段渐起渐收
+const GATE_GLSL = /* glsl */ `
+uniform float uHour;
+float yGate( float g ) {
+  if ( g < -0.5 ) return 1.0;
+  float cur = floor( uHour );
+  float on = max( 1.0 - step( 0.5, abs( cur - 6.0 ) ), 1.0 - step( 0.5, abs( cur - g ) ) );
+  float f = fract( uHour );
+  return on * smoothstep( 0.0, 0.1, f ) * ( 1.0 - smoothstep( 0.88, 1.0, f ) );
+}
+`;
+/** 一个时辰演多少秒（真的一个时辰是两小时；这里把一昼夜压成一分钟上下） */
+export const HOUR_SECONDS = 5;
+
 /**
  * 水：池面与喷泉。
  *   水面 —— 物理材质 + 三层流动的涟漪法线，反射天空，并按菲涅耳混入建筑的倒影；浅水透出池底。
@@ -28,9 +43,9 @@ export class Fountain {
     this.fill = 0;
     this.waterY = 0;
     this.surfaces = [];
-    this.buf = { origin: [], vel: [], param: [] };
-    this.rib = { origin: [], vel: [], param: [], life: [] };
-    this.ring = { center: [], param: [] };
+    this.buf = { origin: [], vel: [], param: [], gate: [] };
+    this.rib = { origin: [], vel: [], param: [], life: [], gate: [] };
+    this.ring = { center: [], param: [], gate: [] };
     this.veil = { pos: [], uv: [] };
 
     // ---------- 水面材质 ----------
@@ -112,6 +127,7 @@ export class Fountain {
       uFlow: { value: 0 },
       uTint: { value: new THREE.Color(1, 1, 1) },
       uWaterTex: this.waterUniforms.uWaterTex,
+      uHour: { value: 0 }, // 当前的时辰（0..12）
       uPx: { value: 0.001 }, // 一米远处一个像素有多宽（米）：用来保证远处的水带不细于一个像素
       uSunDirV: { value: new THREE.Vector3(0, 1, 0) }, // 太阳方向（视空间）：水柱的明暗、高光、逆光发亮都靠它
       uSunCol: shared.uSunColor,
@@ -130,6 +146,8 @@ export class Fountain {
         attribute vec3 aOrigin;
         attribute vec3 aVel;
         attribute vec4 aParam; // x: 相位  y: 飞行时间  z: 水珠大小（负值为水雾）  w: 落点高度
+        attribute float aGate;
+        ${GATE_GLSL}
         uniform float uTime;
         uniform float uFlow;
         uniform vec3 uSunDirV;
@@ -162,6 +180,7 @@ export class Fountain {
           // 水柱的前半程由水带表现，水珠主要出现在散开之后
           float body = mix( 0.3, 0.8, smoothstep( 0.18, 0.5, k ) );
           vAlpha = alive * smoothstep( 0.0, 0.04, k ) * ( 1.0 - smoothstep( 0.78, 1.0, k ) ) * mix( body, 0.05 * ( 1.0 + 1.6 * back ), isMist );
+          vAlpha *= yGate( aGate );
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uSunCol;
@@ -197,6 +216,9 @@ export class Fountain {
         attribute vec4 aParam; // x: 随机数  y: 画到飞行时间的几成  z: 喷口处的半宽  w: 落点高度
         attribute float aLife; // 飞行时间上限（射向目标的水柱到目标为止）
         attribute float aBreak; // 沿程多远处被别的水柱撞上（2 = 没有）
+        attribute float aGate;
+        ${GATE_GLSL}
+        varying float vGate;
         uniform float uTime;
         uniform float uFlow;
         uniform float uPx;
@@ -245,6 +267,7 @@ export class Fountain {
           mv.xyz += side * ( position.x * max( w, wMin ) + sway );
           gl_Position = projectionMatrix * mv;
           vUv = vec3( position.x, s, aParam.x );
+          vGate = yGate( aGate );
           vDist = t * length( v0 );
           vS = side;
           vF = fwd;
@@ -263,6 +286,7 @@ export class Fountain {
         varying float vAimed;
         varying float vGlass;
         varying float vBrk;
+        varying float vGate;
         varying vec3 vS;
         varying vec3 vF;
         varying vec3 vVp;
@@ -296,6 +320,7 @@ export class Fountain {
           vec3 rgb = white * aA + sky * cA + uSunCol * ( sp * 0.2 );
           float a = clamp( aA + cA, 0.0, 1.0 );
           float fade = smoothstep( 0.0, 0.03, s ) * ( 1.0 - smoothstep( mix( 0.86, 0.62, vAimed ), 1.0, s ) ) * smoothstep( 0.0, 0.08, uFlow ) * vThin;
+          fade *= vGate;
           rgb *= fade;
           a *= fade;
           if ( a < 0.004 && rgb.r + rgb.g + rgb.b < 0.02 ) discard;
@@ -311,11 +336,15 @@ export class Fountain {
       vertexShader: /* glsl */ `
         attribute vec3 aCenter;
         attribute vec3 aRing; // x: 半径  y: 相位  z: 每秒荡开几圈
+        attribute float aGate;
+        ${GATE_GLSL}
+        varying float vGate;
         varying vec2 vQ;
         varying vec3 vR;
         void main() {
           vQ = position.xy;
           vR = aRing;
+          vGate = yGate( aGate );
           vec3 p = aCenter + vec3( position.x, 0.0, position.y ) * aRing.x;
           gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 );
         }`,
@@ -326,6 +355,7 @@ export class Fountain {
         uniform float uFlow;
         varying vec2 vQ;
         varying vec3 vR;
+        varying float vGate;
         void main() {
           float r = length( vQ );
           if ( r > 1.0 ) discard;
@@ -339,7 +369,7 @@ export class Fountain {
           // 落点正中一团翻滚的白沫
           float n = texture2D( uWaterTex, vQ * 0.8 + vR.y * 7.0 + uTime * vec2( 0.07, -0.05 ) ).b;
           float froth = smoothstep( 0.4, 0.0, r ) * ( 0.35 + 0.65 * smoothstep( 0.3, 0.7, n ) );
-          float alpha = ( a * 0.3 + froth * 0.5 ) * smoothstep( 0.3, 0.9, uFlow );
+          float alpha = ( a * 0.3 + froth * 0.5 ) * smoothstep( 0.3, 0.9, uFlow ) * vGate;
           if ( alpha < 0.004 ) discard;
           gl_FragColor = vec4( uTint, alpha );
         }`,
@@ -378,7 +408,7 @@ export class Fountain {
    *   splash  落点溅起的水花颗数
    *   life    飞行时间上限：射向某个目标的水柱，到目标为止
    */
-  jet(x, y, z, vx, vy, vz, { n = 30, size = 0.16, spread = 0.12, land = 0.3, mist = 0, ribbon = 0, ring = 0, splash = 0, life: maxLife = Infinity } = {}) {
+  jet(x, y, z, vx, vy, vz, { n = 30, size = 0.16, spread = 0.12, land = 0.3, mist = 0, ribbon = 0, ring = 0, splash = 0, gate = -1, life: maxLife = Infinity } = {}) {
     const disc = vy * vy + 2 * G * Math.max(0, y - land);
     const life = Math.min(maxLife, (vy + Math.sqrt(disc)) / G);
     const r = this.rng;
@@ -413,6 +443,10 @@ export class Fountain {
       this.ring.param.push(ring, r.next(), r.range(0.5, 0.8));
     }
     if (splash > 0) this.burst(lx, land + 0.03, lz, splash, 1.9, size * 0.7);
+    // 这道水柱的水珠、水带、涟漪、水花都记上同一个时辰
+    while (this.buf.gate.length < this.buf.param.length / 4) this.buf.gate.push(gate);
+    while (this.rib.gate.length < this.rib.life.length) this.rib.gate.push(gate);
+    while (this.ring.gate.length < this.ring.param.length / 3) this.ring.gate.push(gate);
   }
 
   /** 一小簇向四周溅开的水花（落水处、水柱打在铜像上的地方） */
@@ -513,6 +547,7 @@ export class Fountain {
         const b = curves[j];
         if (a.lo[0] > b.hi[0] + NEAR || b.lo[0] > a.hi[0] + NEAR || a.lo[1] > b.hi[1] + NEAR || b.lo[1] > a.hi[1] + NEAR || a.lo[2] > b.hi[2] + NEAR || b.lo[2] > a.hi[2] + NEAR) continue;
         if (Math.hypot(a.o[0] - b.o[0], a.o[1] - b.o[1], a.o[2] - b.o[2]) < 0.5) continue; // 同一个喷口出来的两股不算
+        if ((R.gate[i] ?? -1) >= 0 || (R.gate[j] ?? -1) >= 0) continue;
         let found = false;
         // 刚出喷口的一小段不算：那里水柱还是紧的
         for (let ka = 2; ka < N && !found; ka++) {
@@ -544,6 +579,7 @@ export class Fountain {
     geo.setAttribute('aOrigin', new THREE.InstancedBufferAttribute(new Float32Array(this.buf.origin), 3));
     geo.setAttribute('aVel', new THREE.InstancedBufferAttribute(new Float32Array(this.buf.vel), 3));
     geo.setAttribute('aParam', new THREE.InstancedBufferAttribute(new Float32Array(this.buf.param), 4));
+    geo.setAttribute('aGate', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => this.buf.gate[i] ?? -1), 1));
     geo.instanceCount = n;
     this.points = new THREE.Mesh(geo, this.dropMat);
     this.points.frustumCulled = false;
@@ -571,6 +607,7 @@ export class Fountain {
       rg.setAttribute('aParam', new THREE.InstancedBufferAttribute(new Float32Array(this.rib.param), 4));
       rg.setAttribute('aLife', new THREE.InstancedBufferAttribute(new Float32Array(this.rib.life), 1));
       rg.setAttribute('aBreak', new THREE.InstancedBufferAttribute(cross.brk, 1));
+      rg.setAttribute('aGate', new THREE.InstancedBufferAttribute(Float32Array.from({ length: nr }, (_, i) => this.rib.gate[i] ?? -1), 1));
       rg.instanceCount = nr;
       this.ribbons = new THREE.Mesh(rg, this.ribbonMat);
       this.ribbons.frustumCulled = false;
@@ -589,6 +626,7 @@ export class Fountain {
       qg.setIndex([0, 1, 2, 0, 2, 3]);
       qg.setAttribute('aCenter', new THREE.InstancedBufferAttribute(new Float32Array(this.ring.center), 3));
       qg.setAttribute('aRing', new THREE.InstancedBufferAttribute(new Float32Array(this.ring.param), 3));
+      qg.setAttribute('aGate', new THREE.InstancedBufferAttribute(Float32Array.from({ length: ng }, (_, i) => this.ring.gate[i] ?? -1), 1));
       qg.instanceCount = ng;
       this.rings = new THREE.Mesh(qg, this.ringMat);
       this.rings.frustumCulled = false;
@@ -664,6 +702,9 @@ export class Fountain {
 
   /** viewportHeight：画面的像素高度（用来算远处一个像素有多宽） */
   update(viewportHeight) {
+    // 时辰往前走：子时从 0 起，一圈十二个时辰
+    this.hour = (shared.uTime.value / HOUR_SECONDS) % 12;
+    this.dropUniforms.uHour.value = this.hour;
     // 水珠的亮度跟着日光走
     const sun = shared.uSunColor.value;
     const amb = shared.uAmbient.value;
@@ -674,7 +715,7 @@ export class Fountain {
 }
 
 /** 按史料布置全部喷口 */
-export function setupFountain(fountain, water, niche) {
+export function setupFountain(fountain, water, niche, hyt = null) {
   const { jets, waters } = water;
   for (const w of waters) fountain.addSurface(w);
   const W = L.pool.water;
@@ -772,5 +813,32 @@ export function setupFountain(fountain, water, niche) {
       fountain.jet(tp.x + Math.cos(a) * (tp.r - 2.0), W, tp.z + Math.sin(a) * (tp.r - 2.0), 0, 9, 0, { n: 44, size: 0.4, spread: 0.24, land: W, mist: 5, ribbon: 0.08, ring: 1.0, splash: 5 });
     }
   }
+  if (hyt) setupHaiyantang(fountain, hyt);
   return fountain.build();
+}
+
+/** 海晏堂：蚌壳涌水、叠落的水帘、池中的小喷泉，和按时辰轮流喷水的十二生肖 */
+function setupHaiyantang(fountain, hyt) {
+  const W = L.pool.water;
+  for (const w of hyt.waters) fountain.addSurface(w);
+  // 蚌壳里涌出的水（海晏堂朝西：往 -x 淌）
+  fountain.jet(hyt.shell[0], hyt.shell[1], hyt.shell[2], -1.3, 0.5, 0, { n: 26, size: 0.3, spread: 0.06, land: hyt.shell[1] - 1.1, ribbon: 0.16, splash: 4 });
+  for (const v of hyt.veils) {
+    fountain.veilQuad([v.a[0], v.yTop, v.a[1]], [v.b[0], v.yTop, v.b[1]], [v.b[0] - 0.06, v.yBot, v.b[1]], [v.a[0] - 0.06, v.yBot, v.a[1]]);
+  }
+  for (const f of hyt.falls) fountain.jet(f.at[0], f.at[1], f.at[2], -0.75, 0.15, 0, { n: 9, size: 0.26, spread: 0.12, land: f.land, ribbon: 0.11, splash: 2, ring: f.land <= W + 0.01 ? 0.5 : 0 });
+  for (const j of hyt.pool) fountain.jet(j.at[0], W, j.at[2], 0, j.v, 0, { n: 30, size: 0.32, spread: 0.2, land: W, mist: 5, ribbon: j.r, ring: 0.9, splash: 4 });
+  // 十二生肖：各自朝水池中线喷一道弧线
+  for (const z of hyt.zodiac) {
+    const from = z.at;
+    // 落点：自己到水池中线的垂足再往前一点
+    const to = [hyt.centre[0] + (from[0] - hyt.centre[0]) * 0.35, W, hyt.centre[1] + (from[2] - hyt.centre[1]) * 0.22];
+    const dx = to[0] - from[0];
+    const dz = to[2] - from[2];
+    const d = Math.hypot(dx, dz);
+    const e = 0.42;
+    const c = Math.cos(e);
+    const v = Math.sqrt((G * d * d) / (2 * c * c * (d * Math.tan(e) - (W - from[1]))));
+    fountain.jet(from[0], from[1], from[2], (dx / d) * v * c, v * Math.sin(e), (dz / d) * v * c, { n: 26, size: 0.24, spread: 0.05, land: W, ribbon: 0.036, ring: 0.6, splash: 4, gate: z.slot });
+  }
 }

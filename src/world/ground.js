@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { createNoise2D } from '../lib/noise.js';
-import { L, poolOutline, moundRuinHeight } from './layout.js';
+import { L, distToAxis, poolOutline, moundRuinHeight } from './layout.js';
 
 // 地面遮罩覆盖的世界范围（正方形）
-const MASK = { x0: -100, z0: -80, size: 200, res: 1024 };
+// 每米 5 个像素
+const MASK = { x0: -220, z0: -80, w: 320, h: 200, k: 5 };
 
 const smooth = (a, b, t) => {
   const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -15,20 +16,22 @@ const smooth = (a, b, t) => {
  * 用 2D 画布把总平面直接"画"出来，着色器按遮罩混合材质。
  */
 function drawMask() {
-  const res = MASK.res;
+  const rw = MASK.w * MASK.k;
+  const rh = MASK.h * MASK.k;
   const mk = () => {
     const c = document.createElement('canvas');
-    c.width = c.height = res;
+    c.width = rw;
+    c.height = rh;
     const g = c.getContext('2d');
     g.fillStyle = '#000';
-    g.fillRect(0, 0, res, res);
+    g.fillRect(0, 0, rw, rh);
     g.fillStyle = '#fff';
     g.strokeStyle = '#fff';
     g.lineCap = 'round';
     g.lineJoin = 'round';
     return [c, g];
   };
-  const k = res / MASK.size;
+  const k = MASK.k;
   const X = (x) => (x - MASK.x0) * k;
   const Z = (z) => (z - MASK.z0) * k;
   const rect = (g, x0, z0, x1, z1) => g.fillRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k);
@@ -70,10 +73,21 @@ function drawMask() {
   disc(gR, L.guan.x, L.guan.z - 3.5, 11); // 观水法前月台
   rect(gR, -14, L.guan.z - 3, 14, L.guan.z + 3);
   for (const s of [-1, 1]) rect(gR, s * 27 - 4.5, -1, s * 27 + 4.5, 6); // 大台阶落脚处
+  // 西院（海晏堂）：从门洞向西的甬路，绕楼一圈的散水，楼前的大月台
+  const H = L.hyt;
+  const C = L.court;
+  rect(gR, C.x1 - 1, L.gate.z0 - 0.5, P.x0 + 5, L.gate.z1 + 0.5); // 穿过院墙，接上东院的边路
+  rect(gR, H.x + 8, H.z - 3, C.x1, H.z + 3); // 门洞到蓄水楼
+  rect(gR, H.x - 10, H.z - H.w / 2 - 6, H.x + 46, H.z - H.w / 2 - 2); // 楼北的路
+  rect(gR, H.x - 10, H.z + H.w / 2 + 2, H.x + 46, H.z + H.w / 2 + 6); // 楼南的路
+  rect(gR, H.x + 42, H.z - H.w / 2 - 6, H.x + 46, H.z + H.w / 2 + 6);
+  rect(gR, H.x - 46, H.z - 30, H.x - 6, H.z + 30); // 楼前月台
+  disc(gR, H.x - 46, H.z, 30);
 
   // ---- G：草坪（广场内除铺地以外的部分；着色器里铺地优先） ----
   rect(gG, P.x0, P.z0, P.x1, P.z1);
   rect(gG, L.site.x0, L.site.z0, L.site.x1, L.site.z1);
+  rect(gG, C.x0, C.z0, C.x1, C.z1);
 
   // ---- B：遗址上的裸土 ----
   gB.filter = 'blur(10px)';
@@ -83,18 +97,22 @@ function drawMask() {
   line(gB, 0, 30, 0, 56, 9);
   disc(gB, L.guan.x, L.guan.z, 10);
   for (const t of L.towers) disc(gB, t.x, t.z, 6.5);
+  // 海晏堂遗址：楼前的大蚌壳一带被游人踩实，蓄水楼的土台四周也是裸土
+  rect(gB, H.x - 34, H.z - 16, H.x - 4, H.z + 16);
+  rect(gB, H.x + 6, H.z - 14, H.x + 44, H.z + 14);
+  line(gB, C.x1 + 6, 28, H.x - 30, H.z + 22, 7); // 从东院过来的游人道
 
-  const dR = gR.getImageData(0, 0, res, res).data;
-  const dG = gG.getImageData(0, 0, res, res).data;
-  const dB = gB.getImageData(0, 0, res, res).data;
-  const out = new Uint8Array(res * res * 4);
-  for (let i = 0; i < res * res; i++) {
+  const dR = gR.getImageData(0, 0, rw, rh).data;
+  const dG = gG.getImageData(0, 0, rw, rh).data;
+  const dB = gB.getImageData(0, 0, rw, rh).data;
+  const out = new Uint8Array(rw * rh * 4);
+  for (let i = 0; i < rw * rh; i++) {
     out[i * 4] = dR[i * 4];
     out[i * 4 + 1] = dG[i * 4];
     out[i * 4 + 2] = dB[i * 4];
     out[i * 4 + 3] = 255;
   }
-  const tex = new THREE.DataTexture(out, res, res, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(out, rw, rh, THREE.RGBAFormat);
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
@@ -107,7 +125,7 @@ const FRAG_PARS = /* glsl */ `
 uniform sampler2D uGDetail;
 uniform sampler2D uGMask;
 uniform float uGroundP;
-uniform vec3 uGRect;
+uniform vec4 uGRect; // 遮罩覆盖的范围：左上角 xy，宽高的倒数 zw
 varying vec3 vGW;
 float gHash( vec2 p ) {
   vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
@@ -131,7 +149,7 @@ vec4 g1 = texture2D( uGDetail, gp * 0.37 );
 vec4 g2 = texture2D( uGDetail, gp * 0.047 + vec2( 0.37, 0.11 ) );
 vec4 g3 = texture2D( uGDetail, gp * 0.0083 + vec2( 0.71, 0.53 ) );
 vec4 g0 = texture2D( uGDetail, gp * 2.3 + vec2( 0.13, 0.57 ) ); // 草叶尺度的细颗粒
-vec2 gmuv = ( gp - uGRect.xy ) * uGRect.z;
+vec2 gmuv = ( gp - uGRect.xy ) * uGRect.zw;
 vec4 gm = vec4( 0.0 );
 if ( gmuv.x > 0.0 && gmuv.x < 1.0 && gmuv.y > 0.0 && gmuv.y < 1.0 ) gm = texture2D( uGMask, gmuv );
 float gPatch = g2.b * 0.6 + g3.b * 0.4;
@@ -199,7 +217,7 @@ export function createGround(scene, textures) {
 
   // 场地本身是平的；远处是长春园北部的土山，把地平线遮住
   const terrainHeight = (x, z) => {
-    const r = Math.hypot(x, z - 8);
+    const r = distToAxis(x, z);
     const far = smooth(105, 330, r);
     if (far <= 0) return 0;
     const hills = hillNoise.fbm(x * 0.0042 + 3.1, z * 0.0042 + 7.7, 256, 4, 0.5) * 0.5 + 0.5;
@@ -212,7 +230,7 @@ export function createGround(scene, textures) {
     uGDetail: { value: textures.ground },
     uGMask: { value: drawMask() },
     uGroundP: { value: 0 },
-    uGRect: { value: new THREE.Vector3(MASK.x0, MASK.z0, 1 / MASK.size) },
+    uGRect: { value: new THREE.Vector4(MASK.x0, MASK.z0, 1 / MASK.w, 1 / MASK.h) },
   };
   // 草和土几乎没有镜面反射：把高光压低，否则掠射角下整片地面会泛出天空的蓝光
   const material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 1, metalness: 0, specularIntensity: 0.12 });

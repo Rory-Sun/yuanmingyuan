@@ -4,10 +4,23 @@ import hound0 from '../assets/hound0.bin?inline';
 import hound1 from '../assets/hound1.bin?inline';
 import hound2 from '../assets/hound2.bin?inline';
 import lionData from '../assets/lion.bin?inline';
+import zodiacBodyData from '../assets/zodiac_body.bin?inline';
+import zodiac0 from '../assets/zodiac_0.bin?inline';
+import zodiac1 from '../assets/zodiac_1.bin?inline';
+import zodiac2 from '../assets/zodiac_2.bin?inline';
+import zodiac3 from '../assets/zodiac_3.bin?inline';
+import zodiac4 from '../assets/zodiac_4.bin?inline';
+import zodiac5 from '../assets/zodiac_5.bin?inline';
+import zodiac6 from '../assets/zodiac_6.bin?inline';
+import zodiac7 from '../assets/zodiac_7.bin?inline';
+import zodiac8 from '../assets/zodiac_8.bin?inline';
+import zodiac9 from '../assets/zodiac_9.bin?inline';
+import zodiac10 from '../assets/zodiac_10.bin?inline';
+import zodiac11 from '../assets/zodiac_11.bin?inline';
 
 /**
- * 铜鹿、铜犬与吐水的狮首。
- * 这三件是在 Blender 里雕塑出来的（tools/blender/make_statues.py），导出成很紧凑的二进制，
+ * 铜鹿、铜犬、吐水的狮首，和海晏堂的十二生肖。
+ * 都是在 Blender 里雕塑出来的（tools/blender/make_statues.py、make_zodiac.py），导出成很紧凑的二进制，
  * 构建时以 base64 内联进页面 —— 所以仍然是"一个 html 文件，双击就能看"。
  *
  * 数据格式（小端）：
@@ -65,3 +78,17 @@ export const houndStatue = (pose = 0) => decode([hound0, hound1, hound2][pose]);
 export const HOUND_MOUTH = [[1.1, 0.98], [1.12, 0.89], [1.06, 1.08]];
 /** 张口吐水的狮首，连鬃毛宽约 1.5 米 */
 export const lionMask = () => decode(lionData);
+
+/** 十二生肖，按地支排：子鼠 丑牛 寅虎 卯兔 辰龙 巳蛇 午马 未羊 申猴 酉鸡 戌狗 亥猪 */
+export const ZODIAC = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
+const ZODIAC_HEADS = [zodiac0, zodiac1, zodiac2, zodiac3, zodiac4, zodiac5, zodiac6, zodiac7, zodiac8, zodiac9, zodiac10, zodiac11];
+
+/** 生肖的人身：穿袍端坐、双手拢在袖里的石像（tools/blender/make_zodiac.py）。面朝 +z，脚踩在 y = 0，连颈高约 1.3 米 */
+export const zodiacBody = () => decode(zodiacBodyData);
+/** 第 i 个生肖的铜兽首：与人身同一坐标，脖子插在石身的领口里 */
+export const zodiacHead = (i) => decode(ZODIAC_HEADS[i]);
+/** 各兽首口的位置：[向前, 离脚底的高度]（米）—— 水从这里喷出 */
+export const ZODIAC_MOUTH = [
+  [0.362, 1.411], [0.342, 1.314], [0.275, 1.384], [0.295, 1.397], [0.423, 1.417], [0.456, 1.485],
+  [0.456, 1.276], [0.358, 1.346], [0.237, 1.387], [0.295, 1.451], [0.355, 1.417], [0.349, 1.397],
+];

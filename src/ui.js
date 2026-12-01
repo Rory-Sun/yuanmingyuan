@@ -69,6 +69,30 @@ const SPOTS = [
     then: '大水法左右前方各有一座方形十三级喷水塔，塔顶喷出水柱，塔身四周八十八根铜管一齐喷水。据记载喷泉全开时"声闻里许"，近处说话须打手势。',
     now: '仅存最下面几层塔基。',
   },
+  {
+    name: '海晏堂',
+    at: [-124, 17.5, 8],
+    fly: { pos: [-178, 8.5, 31], tgt: [-134, 5.5, 8] },
+    when: '乾隆二十四年 · 1759',
+    then: '西洋楼里最大的一组建筑，取"河清海晏"之意。正楼坐东朝西，上下两层十一间，正门开在二层，门外左右两道石阶呈"八"字环抱水池；月台石壁上嵌一只大石蚌，水自蚌壳涌出，层层跌落池中。',
+    now: '楼已无存。遗址上还能看到那只大石蚌、水池的池壁和满地的雕花石件。',
+  },
+  {
+    name: '十二生肖',
+    at: [-143, 5.2, 8],
+    fly: { pos: [-161, 8.5, 8], tgt: [-140, 2.2, 8] },
+    when: '乾隆二十四年 · 1759',
+    then: '水池两侧的石台上"八"字排开十二尊兽首人身像，铜首石身，各主一个时辰：每到一个时辰，当值的那一尊口中喷水；正午十二尊一齐喷水 —— 这是一座水力钟。由郎世宁设计、蒋友仁主持水法。（这里把一昼夜压成了一分钟。）',
+    now: '1860 年后兽首流散海外。牛、猴、虎、猪、马、鼠、兔七尊已先后回归，龙、蛇、羊、鸡、狗至今下落不明 —— 这五尊的样子是按同一路手法推想的。',
+  },
+  {
+    name: '蓄水楼',
+    at: [-94, 12.5, 8],
+    fly: { pos: [-66, 17, 36], tgt: [-96, 6, 6] },
+    when: '乾隆二十四年 · 1759',
+    then: '海晏堂主楼之后的"工"字形高台。台上砌一座包锡的大水池，俗称"锡海"，可蓄水约一百八十立方米；水车房里的机械把水提上高台，再经地下的铜管送往大水法等处的喷泉。',
+    now: '外包的砖石被拆走，三合土夯成的高台还在，是西洋楼遗址上最高大的一座土台。',
+  },
 ];
 
 /** 把 HTML 界面接到应用上。api 由 main.js 提供 */
@@ -84,6 +108,7 @@ export function createUI(api) {
   let scrubbing = false;
   let lastYear = -1;
   let lastCaption = '';
+  let lastHeading = '';
   let lastCta = '';
   let openSpot = null;
 
@@ -193,12 +218,18 @@ export function createUI(api) {
         lastYear = y;
         elYear.textContent = y;
         elReign.textContent = reignOf(y);
-        elHeading.textContent = p < 0.5 ? '大水法遗址' : '大水法 · 远瀛观';
         const era = ERAS.find((e) => y >= e.until) || ERAS[ERAS.length - 1];
         if (era.text !== lastCaption) {
           lastCaption = era.text;
           elCaption.textContent = era.text;
         }
+      }
+
+      // 标题跟着镜头走：看着西院时是海晏堂
+      const heading = api.region() === 'west' ? (p < 0.5 ? '海晏堂遗址' : '海晏堂 · 十二生肖') : p < 0.5 ? '大水法遗址' : '大水法 · 远瀛观';
+      if (heading !== lastHeading) {
+        lastHeading = heading;
+        elHeading.textContent = heading;
       }
 
       // 按钮文字

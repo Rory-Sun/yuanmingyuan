@@ -12,10 +12,22 @@ export const yawOf = (dx, dz) => Math.atan2(-dz, dx);
  * 沿折线布置一道西式宝瓶栏杆（望柱 + 地栿 + 瓶柱 + 扶手）。
  * pts 为 [[x, z], ...]（搭建助手当前坐标系），y 为栏杆底面标高。
  */
-export function balustrade(b, pts, { y = 0, h = 1.02, bay = 2.3, closed = false, mat = 'marble', ...o } = {}) {
+export function balustrade(b, pts, { y = 0, h = 1.02, bay = 2.3, closed = false, mat = 'marble', lod = false, ...o } = {}) {
   const P = b.pieces;
-  const gBal = P.geo('baluster', () => balusterGeo(0.6, 0.1));
-  const gPost = P.geo(`bal-post-${h}`, () => {
+  // lod：屋顶、高台上那些只会从远处看的栏杆用简化的瓶柱和望柱，省下四分之三的三角形
+  const gBal = lod
+    ? P.geo('baluster-lo', () => new THREE.LatheGeometry([[0, 0], [0.09, 0], [0.05, 0.09], [0.1, 0.24], [0.04, 0.46], [0.085, 0.57], [0.085, 0.6], [0, 0.6]].map((p) => new THREE.Vector2(p[0], p[1])), 5).deleteAttribute('uv'))
+    : P.geo('baluster', () => balusterGeo(0.6, 0.1));
+  const gPost = lod
+    ? P.geo(`bal-post-lo-${h}`, () => {
+        const shaft = new THREE.BoxGeometry(0.34, h + 0.06, 0.34);
+        shaft.translate(0, (h + 0.06) / 2, 0);
+        const cap = new THREE.ConeGeometry(0.2, 0.42, 4);
+        cap.rotateY(Math.PI / 4);
+        cap.translate(0, h + 0.27, 0);
+        return merge([shaft, cap]);
+      })
+    : P.geo(`bal-post-${h}`, () => {
     const shaft = new THREE.BoxGeometry(0.34, h + 0.06, 0.34);
     shaft.translate(0, (h + 0.06) / 2, 0);
     const cap = new THREE.CylinderGeometry(0.06, 0.24, 0.22, 4);
