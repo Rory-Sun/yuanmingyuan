@@ -167,25 +167,48 @@ export class Environment {
    * 复原过程中只是换贴图、插值颜色，不再有任何额外的渲染或回读 —— 实测在核显上现烘一次要 25ms，
    * 过渡途中每秒烘八次会造成明显的周期性卡顿。
    */
+  /** 烘第 i 档天色的环境贴图。会改写天空参数：之后要重新套用当前进度 */
+  _bakeStep(i) {
+    const s = this._applySky(i / (this.baked.length - 1));
+    const rt = this.pmrem.fromScene(this.envScene, 0, 1, 12000, { size: 128 });
+    this._probeHorizon();
+    this.baked[i] = {
+      rt,
+      fog: this.horizon.clone().multiplyScalar(s.fogMul),
+      ambient: shared.uAmbient.value.clone(),
+    };
+  }
+
+  /** 全部重烘（调天色参数时用） */
   prebake(steps = 9) {
-    if (this.baked) for (const b of this.baked) b.rt.dispose();
-    this.baked = [];
-    for (let i = 0; i < steps; i++) {
-      const s = this._applySky(i / (steps - 1));
-      const rt = this.pmrem.fromScene(this.envScene, 0, 1, 12000, { size: 128 });
-      this._probeHorizon();
-      this.baked.push({
-        rt,
-        fog: this.horizon.clone().multiplyScalar(s.fogMul),
-        ambient: shared.uAmbient.value.clone(),
-      });
-    }
+    if (this.baked) for (const b of this.baked) if (b) b.rt.dispose();
+    this.baked = new Array(steps).fill(null);
+    for (let i = 0; i < steps; i++) this._bakeStep(i);
+  }
+
+  /**
+   * 补烘一档还没烘过的。启动时只烘眼前用得上的两档，其余的等画面出来以后每帧补一档。
+   * 返回是否烘了：烘了的话调用方要再 setProgress 一次，把天色套回当前进度。
+   */
+  bakeNext() {
+    if (!this.baked) return false;
+    const i = this.baked.indexOf(null);
+    if (i < 0) return false;
+    this._bakeStep(i);
+    return true;
   }
 
   // p: 0 = 遗址, 1 = 盛世
   setProgress(p) {
     // 预烘会逐档改写天空参数，必须先做，再套用当前进度的天色
-    if (!this.baked) this.prebake();
+    if (!this.baked) this.baked = new Array(9).fill(null);
+    {
+      const fp = Math.min(1, Math.max(0, p)) * (this.baked.length - 1);
+      const a = Math.floor(fp);
+      const b = Math.min(this.baked.length - 1, a + 1);
+      if (!this.baked[a]) this._bakeStep(a);
+      if (!this.baked[b]) this._bakeStep(b);
+    }
     const s = this._applySky(p);
 
     this.sun.color.setRGB(s.sunColor[0], s.sunColor[1], s.sunColor[2]);

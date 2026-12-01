@@ -32,6 +32,10 @@ const stage = (name) => {
   boot.last = now;
 };
 
+// 调试开关：?cold 让着色器绕开浏览器的磁盘缓存（模拟第一次打开）；?sync 改回逐个同步编译，用来对比
+const FLAGS = new URLSearchParams(location.search);
+if (FLAGS.has('cold')) THREE.ShaderChunk.common += `\n// ${Math.random()}\n`;
+
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
@@ -40,13 +44,45 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+// 逐个检查着色器的编译日志会让每个程序都同步等一次，正式版里不查（开发时照查）
+renderer.debug.checkShaderErrors = import.meta.env.DEV;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, 1, 0.4, 2600);
 camera.position.set(-17, 2.4, 25);
 
+// 画质：上次手动选过的就照旧；否则从"均衡"起步 —— 带不动时运行中的帧率看护会自动降档，带得动的稍后会升到"精细"。
+// （原先是启动那一刻测几帧来定档，可那时着色器刚编译完、贴图还在上传，量出来偏慢，好机器也常被判到最低一档）
+let savedQ = null;
+try {
+  savedQ = localStorage.getItem('ymy-quality');
+} catch (e) {
+  savedQ = null;
+}
+if (!QUALITY[savedQ]) savedQ = null;
+const initialQ = savedQ || 'medium';
+
+// 片头上的进度提示。每换一句就让出主线程一次，让浏览器把字画出来
+const loadEl = document.getElementById('load');
+const nextPaint = () =>
+  new Promise((resolve) => {
+    let done = false;
+    const go = () => {
+      if (!done) {
+        done = true;
+        resolve();
+      }
+    };
+    requestAnimationFrame(() => setTimeout(go, 0));
+    setTimeout(go, 60); // 页面在后台时浏览器不给画帧的机会
+  });
+const say = async (text) => {
+  if (loadEl) loadEl.textContent = text;
+  await nextPaint();
+};
+
 stage('上下文');
-const pipeline = new Pipeline(renderer, scene, camera, 'medium');
+const pipeline = new Pipeline(renderer, scene, camera, initialQ);
 stage('管线');
 const env = new Environment(renderer, scene, pipeline);
 const reflection = new PlanarReflection(renderer, scene);
@@ -56,10 +92,12 @@ const applyReflectionQuality = () => {
 };
 applyReflectionQuality();
 stage('环境');
+// 石材、地面、水波三张贴图在后台线程里算（textures.ready），主线程同时往下走
 const textures = createTextures(renderer);
 shared.uDetail.value = textures.stone;
 shared.uPaintTex.value = textures.paint;
-stage('渲染器');
+stage('彩画与贴图启动');
+await say('雕刻石纹');
 const relief = getRelief();
 stage('浮雕图集');
 shared.uRelief.value = relief.texture;
@@ -79,6 +117,7 @@ const ambience = new Ambience();
 
 // ---------- 搭建世界 ----------
 stage('材质');
+await say('垒石筑台');
 const ground = createGround(scene, textures);
 const pieces = new Pieces({ groundY: ground.groundY, seed: 20241 });
 pieces.zone('default', { cx: 0, cz: 10, rx: 30, rz: 20 });
@@ -93,6 +132,7 @@ stage('搭建几何');
 const stats = pieces.build(scene, materials);
 relief.release();
 stage('合批');
+await say('栽树引水');
 const fountain = new Fountain(scene, textures, camera, reflection);
 const drops = setupFountain(fountain, water, niche);
 const vegetation = createVegetation(scene, ground, ground.uniforms);
@@ -200,53 +240,72 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// ---------- 启动：预热着色器，按实测耗时选画质 ----------
-// 把盛世状态先离屏画两帧，让所有材质提前编译好，避免复原途中卡顿；顺便量一下这台机器画一帧要多久。
-function warmUpAndCalibrate() {
-  const gl = renderer.getContext();
-  const px = new Uint8Array(4);
-  const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  setProgress(1);
-  stage('天空预烘焙');
-  director.update(0, 1);
-  controls.update();
-  renderer.shadowMap.needsUpdate = true;
-  renderFrame(0, true);
-  sync();
-  stage('编译着色器');
-  renderFrame(0, true);
-  sync();
-  stage('第二帧');
-  let saved = null;
-  try {
-    saved = localStorage.getItem('ymy-quality');
-  } catch (e) {
-    saved = null;
-  }
-  if (saved && QUALITY[saved]) setQuality(saved);
-  else {
-    // 量两轮取较快的一次：头几帧还在上传缓冲、编译着色器，不能作数
-    const ms = gpuFrameMs(3, 2);
-    // 这种慢镜头的漫游有二十五帧就够看：优先保住倒影、抗锯齿与光影，只有明显带不动才用"流畅"。
-    // 选高了也不要紧，下面的帧率看护会按实际情况再降
-    const pick = ms > 40 ? 'low' : ms < 9 ? 'high' : 'medium';
-    console.info(`[圆明园] 实测每帧 ${ms.toFixed(1)}ms → 画质：${QUALITY[pick].label}`);
-    stage('测速');
-    setQuality(pick);
-    stage('定画质');
-  }
-  setProgress(0.55);
-  renderFrame(0);
-  setProgress(0);
-  director.update(0, 0);
-  controls.update();
-  renderer.shadowMap.needsUpdate = true;
-}
+// ---------- 启动：先把今天的遗址画出来 ----------
+// 复原之后才用得上的东西 —— 其余几档天色、水面与喷泉的着色器 —— 不在这里准备，
+// 等画面出来以后趁片头淡出的那一会儿在后台补上（见下面的 warmUp）。这样能早一秒多看到画面。
 stage('界面');
-warmUpAndCalibrate();
-stage('回到遗址');
+await say('点亮天光');
+await textures.ready;
+stage('等贴图');
+setQuality(initialQ);
+director.update(0, 0);
+controls.update();
+// 着色器：全场几十个程序一次交给显卡驱动并行编译，编译期间主线程空着（片头的进度条照常走）。
+// 逐个同步编译的话，第一次打开要在这里卡上好几秒到十几秒 —— 这是整个启动里最慢的一步。
+// 编译的是"画到离屏缓冲"的那一套，所以先把渲染目标切过去，程序的参数才对得上。
+if (!FLAGS.has('sync')) {
+  try {
+    const quad = new THREE.Scene();
+    const plane = new THREE.PlaneGeometry(2, 2);
+    for (const m of pipeline.passMaterials()) quad.add(new THREE.Mesh(plane, m));
+    renderer.setRenderTarget(pipeline.sceneRT);
+    const a = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(pipeline.composer.renderTarget1);
+    const b = renderer.compileAsync(quad, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1));
+    renderer.setRenderTarget(null);
+    await Promise.all([a, b]);
+    plane.dispose();
+  } catch (e) {
+    console.warn('[圆明园] 并行编译着色器失败，改为逐个编译', e);
+    renderer.setRenderTarget(null);
+  }
+}
+stage('编译着色器');
+renderer.shadowMap.needsUpdate = true;
+renderFrame(0, true);
+renderer.getContext().readPixels(0, 0, 1, 1, renderer.getContext().RGBA, renderer.getContext().UNSIGNED_BYTE, syncPixel);
+stage('第一帧');
 boot.total = Math.round(performance.now() - boot.t0);
+boot.threadedTextures = textures.threaded;
 console.info('[圆明园] 启动耗时', JSON.stringify(boot.stages), '合计', boot.total, 'ms');
+
+// 后台预热：每帧补烘一档天色；都烘完后，把盛世状态离屏画一帧，让水面、喷泉的着色器提前编译好，复原途中就不会卡。
+// 顺便量一下这台机器画一帧盛世要多久：够快就升到"精细"。
+const warm = { done: false, frameMs: 0 };
+function warmUp() {
+  if (env.bakeNext()) {
+    env.setProgress(progress);
+    return;
+  }
+  const t0 = performance.now();
+  const p = progress;
+  setProgress(1);
+  renderer.shadowMap.needsUpdate = true;
+  renderFrame(0, true);
+  renderer.getContext().readPixels(0, 0, 1, 1, renderer.getContext().RGBA, renderer.getContext().UNSIGNED_BYTE, syncPixel);
+  let upgrade = false;
+  if (!savedQ && !guard.manual && pipeline.qualityName === 'medium') {
+    warm.frameMs = gpuFrameMs(3, 1);
+    upgrade = warm.frameMs < 10;
+  }
+  setProgress(p);
+  warm.done = true;
+  boot.warm = Math.round(performance.now() - t0);
+  if (upgrade) {
+    console.info(`[圆明园] 盛世每帧 ${warm.frameMs.toFixed(1)}ms，画质升为：${QUALITY.high.label}`);
+    setQuality('high');
+  }
+}
 
 let lastT = performance.now();
 let elapsed = 0;
@@ -258,6 +317,7 @@ function frame() {
   lastT = now;
   elapsed += dt;
   frameNo++;
+  if (!warm.done && frameNo > 4 && !anim) warmUp();
   // 超过 250ms 的帧是浏览器在后台限速，不算数
   if (guard.hold > 0) guard.hold--;
   else if (frameNo > 40 && rawMs < 250 && !document.hidden && !guard.manual && guard.downs < 2) {
@@ -268,11 +328,11 @@ function frame() {
       guard.n = 0;
       guard.sum = 0;
       const next = pipeline.qualityName === 'high' ? 'medium' : pipeline.qualityName === 'medium' ? 'low' : null;
-      if (avg > 45 && next) {
+      if (avg > 55 && next) {
         // 帧与帧隔得久，不一定是显卡慢：窗口被别的窗口遮住时，浏览器也会主动给页面限速。
         // 所以降档之前真画几帧量一量 —— 确实慢才降，否则过一阵再看
         const ms = gpuFrameMs(3, 2); // 两轮取快的：单独一轮里可能正好赶上重画阴影
-        if (ms > 36) {
+        if (ms > 48) {
           guard.downs++;
           console.info(`[圆明园] 实际每帧 ${ms.toFixed(0)}ms，画质自动降为：${QUALITY[next].label}`);
           setQuality(next);

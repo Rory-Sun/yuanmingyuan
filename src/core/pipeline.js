@@ -13,7 +13,7 @@ export const QUALITY = {
 // reflect：水面倒影贴图相对画面的边长比例（0 = 不画倒影，水面只映天空）；reflectEvery：每几帧重画一次倒影。
   high: { label: '高', maxPixels: 2.4e6, msaa: 4, ao: 0.5, aoSamples: 10, bloom: true, shadow: 4096, reflect: 0.5, reflectEvery: 1 },
   medium: { label: '中', maxPixels: 1.3e6, msaa: 2, ao: 0.4, aoSamples: 6, bloom: true, shadow: 4096, reflect: 0.4, reflectEvery: 2 },
-  low: { label: '低', maxPixels: 0.85e6, msaa: 0, ao: 0, aoSamples: 0, bloom: false, shadow: 2048, reflect: 0, reflectEvery: 1 },
+  low: { label: '低', maxPixels: 1.1e6, msaa: 0, ao: 0, aoSamples: 0, bloom: false, shadow: 2048, reflect: 0, reflectEvery: 1 },
 };
 
 // 最后一道调色：遗址偏冷灰、盛世偏暖艳；暗角是"乘暗"而不是往灰色上混，避免蒙雾。
@@ -129,6 +129,25 @@ export class Pipeline {
     if (q.msaa === 0) this.composer.addPass(new FXAAPass());
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
+  }
+
+  /**
+   * 后期各道工序（环境光遮蔽、辉光、色调映射……）用到的全部材质：启动时交给渲染器并行编译。
+   * 各个 Pass 把材质放在不同名字的属性里，这里不挑名字，是材质就收。
+   */
+  passMaterials() {
+    const set = new Set();
+    const add = (m) => {
+      if (m && m.isMaterial) set.add(m);
+    };
+    for (const pass of this.composer.passes) {
+      for (const key of Object.keys(pass)) {
+        const v = pass[key];
+        if (Array.isArray(v)) v.forEach(add);
+        else add(v);
+      }
+    }
+    return [...set];
   }
 
   get gradeUniforms() {

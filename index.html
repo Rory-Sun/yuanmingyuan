@@ -24,6 +24,7 @@
       #veil.gone { opacity: 0; pointer-events: none; }
       #veil .seal { font-family: var(--kai); font-size: clamp(40px, 8vw, 84px); letter-spacing: 0.3em; text-indent: 0.3em; color: var(--paper); }
       #veil .sub { font-size: 14px; letter-spacing: 0.5em; text-indent: 0.5em; color: var(--gold); }
+      #veil .load { min-height: 1.4em; font-size: 12px; letter-spacing: 0.35em; text-indent: 0.35em; color: rgba(255, 255, 255, 0.42); }
       #veil .bar { width: 180px; height: 1px; background: var(--line); overflow: hidden; }
       #veil .bar i { display: block; width: 40%; height: 100%; background: var(--gold); animation: slide 1.4s ease-in-out infinite; }
       @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
@@ -104,6 +105,7 @@
       <div class="seal">圆明园</div>
       <div class="sub">长春园 · 西洋楼 · 大水法</div>
       <div class="bar"><i></i></div>
+      <div class="load" id="load">正在载入</div>
     </div>
 
     <header id="title">
