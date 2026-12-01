@@ -18,6 +18,10 @@ export function createMaterials() {
   M.marble = patchSurface(new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: 0.46 }), {
     detailScale: 0.9, bump: 0.17, mottle: 0.14, lived: livedMarble,
   });
+  // 石像（生肖的人身）：同一种汉白玉，但颗粒按雕像的尺度来，不像砌墙的石块那样粗
+  M.marbleFine = patchSurface(new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: 0.5 }), {
+    detailScale: 2.8, bump: 0.06, mottle: 0.12, lived: livedMarble,
+  });
   // 整件的大构件（喷水塔的塔身）：划出错缝的石块
   M.marbleAshlar = patchSurface(new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: 0.46 }), {
     detailScale: 0.9, bump: 0.17, mottle: 0.14, lived: livedMarble, ashlar: [100, 1.15],
@@ -109,6 +113,14 @@ export function createMaterials() {
   M.bronze = patchSurface(new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.4, metalness: 1 }), {
     detailScale: 2.0, bump: 0.16, mottle: 0.2, weather: 0, topDirt: 0, streak: 0, bronze: { verdigris: 1.0, patina: 0.58 },
   });
+  // 十二生肖的兽首：精炼红铜，色深而润、不大生锈；毛发是一丝丝錾出来的（蛇和龙没有毛，用不带细纹的那个）。
+  // 与上面的青铜是同一个着色器，只是参数不同，不多编译一份
+  const zodiacBronze = (fur) =>
+    patchSurface(new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.4, metalness: 1 }), {
+      detailScale: 2.0, bump: 0.12, mottle: 0.2, weather: 0, topDirt: 0, streak: 0, bronze: { verdigris: 0.22, patina: 0.5, red: 1, fur },
+    });
+  M.bronzeFur = zodiacBronze(1);
+  M.bronzeRed = zodiacBronze(0);
   // 喷嘴之类的小铜件：没有烘焙数据，就是一色的深铜
   M.brass = patchSurface(new THREE.MeshStandardMaterial({ color: 0x6b4520, roughness: 0.42, metalness: 1 }), {
     detailScale: 2.0, bump: 0.1, mottle: 0.25, weather: 0.3, topDirt: 0, streak: 0,

@@ -379,8 +379,9 @@ export function buildHaiyantang(pieces, scene, materials) {
           const t = 1.7 + k * 2.25;
           // 人身（石）与兽首（铜）：面朝水池
           const face = 0;
-          bb.add(gBody, { x: X(t), y: 1.41, z: zf * 1.0, ry: face, mat: 'marble', group: 'hyt-top', fate: 'pop' });
-          bb.add(gHeads[idx], { x: X(t), y: 1.41, z: zf * 1.0, ry: face, mat: 'bronze', group: 'hyt-bronze', fate: 'pop' });
+          bb.add(gBody, { x: X(t), y: 1.41, z: zf * 1.0, ry: face, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
+          // 龙（4）和蛇（5）身上是鳞不是毛：用不带毛发细纹的红铜
+          bb.add(gHeads[idx], { x: X(t), y: 1.41, z: zf * 1.0, ry: face, mat: idx === 4 || idx === 5 ? 'bronzeRed' : 'bronzeFur', group: 'hyt-bronze', fate: 'pop' });
           // 口的位置（世界坐标）与喷水的方向：朝着水池中央
           const [mf, mh] = ZODIAC_MOUTH[idx];
           const lx = s * (A[0] + ux * t - uz * (1.0 + mf));

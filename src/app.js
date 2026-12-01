@@ -110,7 +110,7 @@ controls.target.set(1.5, 5.2, -3);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI * 0.497;
-controls.minDistance = 3;
+controls.minDistance = 2;
 controls.maxDistance = 320;
 controls.zoomSpeed = 0.7;
 const director = new Director(camera, controls);

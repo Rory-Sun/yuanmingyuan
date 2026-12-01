@@ -25,11 +25,12 @@ import zodiac11 from '../assets/zodiac_11.bin?inline';
  *
  * 数据格式（小端）：
  *   "YMY2" | 顶点数 u32 | 索引数 u32 | 包围盒最小角 3×f32 | 包围盒尺寸 3×f32
+ *   （十二生肖的兽首左右对称，只存 x ≥ 0 的半边，解码时镜像；正中缝上的顶点 x 量化后恰为 0）
  *   位置：每顶点 3×u16（在包围盒内归一化） | 法线：每顶点 3×i8 | 凹处：每顶点 u8 | 棱角：每顶点 u8 | 顶点数为奇数时补 1 字节 | 索引 u16
  * "凹处"和"棱角"是在 Blender 里对着形体算好的：铜绿长在凹处，鼓出来的棱被磨得发亮（见 materials/patch.js 的 bronze）。
  * 坐标已是 three.js 的习惯：y 朝上，鹿和犬头朝 +x、脚踩在 y = 0，狮首的脸朝 +z、原点在脸的正中。
  */
-function decode(dataUrl) {
+function decode(dataUrl, mirror = false) {
   const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -48,10 +49,21 @@ function decode(dataUrl) {
     const x = dv.getInt8(o + i * 3);
     const y = dv.getInt8(o + i * 3 + 1);
     const z = dv.getInt8(o + i * 3 + 2);
-    const l = Math.hypot(x, y, z) || 1;
-    nor[i * 3] = x / l;
-    nor[i * 3 + 1] = y / l;
-    nor[i * 3 + 2] = z / l;
+    const l = Math.hypot(x, y, z);
+    if (l > 0) {
+      nor[i * 3] = x / l;
+      nor[i * 3 + 1] = y / l;
+      nor[i * 3 + 2] = z / l;
+    } else {
+      // 零法线进了着色器会算出无效值（一块黑，还会被泛光扩开）：换成从形体中心朝外的方向
+      const ox = pos[i * 3] - (min[0] + size[0] / 2);
+      const oy = pos[i * 3 + 1] - (min[1] + size[1] / 2);
+      const oz = pos[i * 3 + 2] - (min[2] + size[2] / 2);
+      const ol = Math.hypot(ox, oy, oz);
+      nor[i * 3] = ol > 0 ? ox / ol : 0;
+      nor[i * 3 + 1] = ol > 0 ? oy / ol : 1;
+      nor[i * 3 + 2] = ol > 0 ? oz / ol : 0;
+    }
   }
   o += nv * 3;
   const bake = new Float32Array(nv * 2);
@@ -63,10 +75,51 @@ function decode(dataUrl) {
   const idx = new Uint16Array(ni);
   for (let i = 0; i < ni; i++) idx[i] = dv.getUint16(o + i * 2, true);
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.setAttribute('aBake', new THREE.BufferAttribute(bake, 2));
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  if (!mirror) {
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('aBake', new THREE.BufferAttribute(bake, 2));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    return g;
+  }
+  // 只存了右半边（x ≥ 0）：左半边镜像出来。x 量化后为 0 的顶点在正中的缝上，两半共用
+  const map = new Uint32Array(nv);
+  let extra = 0;
+  for (let i = 0; i < nv; i++) map[i] = dv.getUint16(36 + i * 6, true) === 0 ? i : nv + extra++;
+  const n2 = nv + extra;
+  const pos2 = new Float32Array(n2 * 3);
+  const nor2 = new Float32Array(n2 * 3);
+  const bake2 = new Float32Array(n2 * 2);
+  pos2.set(pos);
+  nor2.set(nor);
+  bake2.set(bake);
+  for (let i = 0; i < nv; i++) {
+    const j = map[i];
+    if (j === i) {
+      pos2[i * 3] = 0;
+      continue;
+    }
+    pos2[j * 3] = -pos[i * 3];
+    pos2[j * 3 + 1] = pos[i * 3 + 1];
+    pos2[j * 3 + 2] = pos[i * 3 + 2];
+    nor2[j * 3] = -nor[i * 3];
+    nor2[j * 3 + 1] = nor[i * 3 + 1];
+    nor2[j * 3 + 2] = nor[i * 3 + 2];
+    bake2[j * 2] = bake[i * 2];
+    bake2[j * 2 + 1] = bake[i * 2 + 1];
+  }
+  const idx2 = new Uint16Array(ni * 2);
+  idx2.set(idx);
+  for (let t = 0; t < ni; t += 3) {
+    // 镜像后三角形的绕向反了：换两个顶点的次序
+    idx2[ni + t] = map[idx[t]];
+    idx2[ni + t + 1] = map[idx[t + 2]];
+    idx2[ni + t + 2] = map[idx[t + 1]];
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(pos2, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor2, 3));
+  g.setAttribute('aBake', new THREE.BufferAttribute(bake2, 2));
+  g.setIndex(new THREE.BufferAttribute(idx2, 1));
   return g;
 }
 
@@ -85,10 +138,10 @@ const ZODIAC_HEADS = [zodiac0, zodiac1, zodiac2, zodiac3, zodiac4, zodiac5, zodi
 
 /** 生肖的人身：穿袍端坐、双手拢在袖里的石像（tools/blender/make_zodiac.py）。面朝 +z，脚踩在 y = 0，连颈高约 1.3 米 */
 export const zodiacBody = () => decode(zodiacBodyData);
-/** 第 i 个生肖的铜兽首：与人身同一坐标，脖子插在石身的领口里 */
-export const zodiacHead = (i) => decode(ZODIAC_HEADS[i]);
+/** 第 i 个生肖的铜兽首：与人身同一坐标，脖子插在石身的领口里。兽首左右对称，文件里只存了半边 */
+export const zodiacHead = (i) => decode(ZODIAC_HEADS[i], true);
 /** 各兽首口的位置：[向前, 离脚底的高度]（米）—— 水从这里喷出 */
 export const ZODIAC_MOUTH = [
-  [0.362, 1.411], [0.342, 1.314], [0.275, 1.384], [0.295, 1.397], [0.423, 1.417], [0.456, 1.485],
-  [0.456, 1.276], [0.358, 1.346], [0.237, 1.387], [0.295, 1.451], [0.355, 1.417], [0.349, 1.397],
+  [0.376, 1.427], [0.323, 1.349], [0.275, 1.381], [0.294, 1.408], [0.423, 1.421], [0.456, 1.489],
+  [0.463, 1.303], [0.361, 1.357], [0.243, 1.405], [0.302, 1.454], [0.358, 1.419], [0.353, 1.411],
 ];

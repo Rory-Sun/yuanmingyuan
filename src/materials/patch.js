@@ -88,10 +88,11 @@ uniform sampler2D uPaintTex; // 额枋彩画（一个开间一幅，可左右相
 #endif
 float yGloss; // 屋瓦：每块瓦釉面的光亮略有不同；彩画：贴金的地方发亮
 #ifdef Y_BRONZE
-uniform vec4 uYBronze; // x: 铜绿的多少  y: 包浆的深浅  z、w: 备用
+uniform vec4 uYBronze; // x: 铜绿的多少  y: 包浆的深浅  z: 红铜（生肖兽首）  w: 錾刻的毛发细纹
 varying vec2 vYBake;
 float yBrM;
 float yBrR;
+vec3 yFurG; // 毛发细纹的高度梯度（给法线用）
 #endif
 #ifdef Y_LIVED
 uniform vec4 uYLived;     // x: 整体深浅  y: 云纹强度  z: 使用痕迹强度  w: 块间色差
@@ -202,14 +203,39 @@ diffuseColor.rgb = mix( yFresh, yAged, yAge );
   // 凹处、朝天的面和水常年淌过的地方生出一层发乌的铜绿。凹处与棱角是在 Blender 里对着形体算好的
   float bCav = vYBake.x;
   float bEdge = vYBake.y * 2.0 - 1.0;
-  float bPat = clamp( uYBronze.y + bCav * 0.9 - max( bEdge, 0.0 ) * 1.5 + ( yMac - 0.5 ) * 0.7 + ( yDet.b - 0.5 ) * 0.25, 0.0, 1.0 );
-  vec3 bMetal = mix( vec3( 0.56, 0.33, 0.13 ), vec3( 0.1, 0.064, 0.036 ), bPat );
+  // 生肖兽首用的是精炼的红铜：色更红更深，润而不贼亮
+  vec3 bBright = mix( vec3( 0.56, 0.33, 0.13 ), vec3( 0.44, 0.19, 0.085 ), uYBronze.z );
+  vec3 bDark = mix( vec3( 0.1, 0.064, 0.036 ), vec3( 0.066, 0.03, 0.019 ), uYBronze.z );
+  // 錾刻的毛发：顺着毛的走向（从口鼻往后、略往下）一道道细线；棱上被磨平，离远了自己淡出，免得闪
+  yFurG = vec3( 0.0 );
+  float bFur = 0.0;
+  if ( uYBronze.w > 0.0 ) {
+    // 毛向后、略向下披。线 = 表面被一组平行平面切出来的交线：头顶和脸的正面用竖直的平面（x = 常数），
+    // 两侧用另一组与毛向平行的平面；两组按表面朝向过渡。（位置要先减掉每件构件各自的随机偏移）
+    vec3 fP = vYLocalPos - vYFx.z * vec3( 13.7, 7.3, 19.1 );
+    vec3 fN = normalize( vYLocalNrm );
+    vec3 fA = vec3( 0.0, -0.94, 0.33 );
+    float fW = smoothstep( 0.25, 0.75, fN.x * fN.x );
+    float fK = 1000.0;
+    float fWob = yMac * 16.0; // 手錾的线不会笔直等距：让它微微弯
+    float fU1 = fP.x * fK + fWob;
+    float fU2 = dot( fP, fA ) * fK + fWob;
+    float fAlong = abs( dot( fN, vec3( 0.0, -0.33, -0.94 ) ) ); // 表面正对着毛的走向（鼻尖、后脑勺）：没有线可刻
+    float fPx = length( fwidth( fP ) ) * fK / 6.2832; // 一个像素跨过几分之几道纹：太密就淡出，免得闪
+    float fOn = uYBronze.w * ( 1.0 - smoothstep( 0.8, 0.97, fAlong ) ) * ( 1.0 - smoothstep( 0.2, 0.5, fPx ) ) * ( 1.0 - smoothstep( 0.4, 0.95, max( bEdge, 0.0 ) ) );
+    // 一刀一刀錾的：每道线沿着毛向时深时浅，隔一段断一下
+    fOn *= 0.62 + 0.38 * sin( dot( fP, vec3( 0.0, -0.33, -0.94 ) ) * 150.0 + sin( mix( fU1, fU2, fW ) * 0.23 ) * 5.0 );
+    bFur = mix( 0.5 - 0.5 * sin( fU1 ), 0.5 - 0.5 * sin( fU2 ), fW ) * fOn;
+    yFurG = mix( vec3( 1.0, 0.0, 0.0 ) * cos( fU1 ), fA * cos( fU2 ), fW ) * fK * 0.0003 * fOn;
+  }
+  float bPat = clamp( uYBronze.y + bCav * 0.9 - max( bEdge, 0.0 ) * 1.5 + ( yMac - 0.5 ) * 0.7 + ( yDet.b - 0.5 ) * 0.25 + bFur * 0.4, 0.0, 1.0 );
+  vec3 bMetal = mix( bBright, bDark, bPat ) * ( 1.0 - 0.3 * bFur * bFur );
   float bVerd = smoothstep( 0.2, 0.62, bCav ) * 0.75 + yUp * 0.22 + smoothstep( 0.5, 0.85, yStreakN ) * ( 1.0 - yUp ) * 0.45 + ( yPatN - 0.5 ) * 1.1 - 0.22 - max( bEdge, 0.0 ) * 0.6;
   bVerd = clamp( bVerd, 0.0, 1.0 ) * uYBronze.x;
   diffuseColor.rgb = mix( bMetal, vec3( 0.16, 0.33, 0.28 ) * ( 0.65 + 0.7 * yDet.b ), bVerd );
   diffuseColor.rgb *= 1.0 - 0.45 * smoothstep( 0.3, 0.9, bCav ); // 凹处本来就暗
   yBrM = ( 1.0 - bVerd * 0.9 ) * mix( 1.0, 0.7, bPat );
-  yBrR = mix( mix( 0.26, 0.56, bPat ), 0.92, bVerd );
+  yBrR = mix( mix( 0.26, 0.56, bPat ) + 0.1 * uYBronze.z, 0.92, bVerd );
 }
 #endif
 yGloss = 0.0;
@@ -320,6 +346,12 @@ const FRAG_NORMAL = /* glsl */ `
   vec2 yDH = vec2( dot( yGrad, dFdx( vYLocalPos ) ), dot( yGrad, dFdy( vYLocalPos ) ) ) * uYDetail.z * ( 1.0 + yAge * 1.4 );
   normal = yPerturb( - vViewPosition, normal, yDH, faceDirection );
 }
+#ifdef Y_BRONZE
+{
+  vec2 yFH = vec2( dot( yFurG, dFdx( vYLocalPos ) ), dot( yFurG, dFdy( vYLocalPos ) ) );
+  normal = yPerturb( - vViewPosition, normal, yFH, faceDirection );
+}
+#endif
 #ifdef Y_LEAFY
 {
   // 叶面朝向各异：篱面在阳光下是碎闪的，不是一块平整的毡子
@@ -361,7 +393,7 @@ export function patchSurface(mat, opts = {}) {
     leafy: 0, // > 0：表面贴一层小叶（绿篱、整形树），数值为每米平铺次数
     lived: null, // 落成之后的样子：{ tone 整体深浅, tint 本色, cloud 云纹, grime 使用痕迹, block 块间色差, floors 两层地面标高 }
     ashlar: null, // [一皮石高, 一块石长]：给整件的大构件划出错缝的石块
-    bronze: null, // { verdigris 铜绿的多少, patina 包浆的深浅 }：几何体需带 aBake（Blender 雕像才有）
+    bronze: null, // { verdigris 铜绿的多少, patina 包浆的深浅, red 红铜, fur 錾刻的毛发细纹 }：几何体需带 aBake（Blender 雕像才有）
     uvMode: null, // 'tile' 屋瓦 | 'soffit' 檐底的椽子 | 'paint' 额枋彩画：几何体需带 uv（见 geo/roof.js）
     ...opts,
   };
@@ -392,7 +424,7 @@ export function patchSurface(mat, opts = {}) {
   if (o.bronze) {
     const br = { verdigris: 0.7, patina: 0.6, ...o.bronze };
     mat.defines = { ...(mat.defines || {}), Y_BRONZE: 1 };
-    uniforms.uYBronze = { value: new THREE.Vector4(br.verdigris, br.patina, 0, 0) };
+    uniforms.uYBronze = { value: new THREE.Vector4(br.verdigris, br.patina, br.red || 0, br.fur || 0) };
   }
   if (o.ashlar) {
     mat.defines = { ...(mat.defines || {}), Y_ASHLAR: 1 };
