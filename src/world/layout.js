@@ -1,0 +1,77 @@
+// 场地总平面（单位：米）。原点在大水法石龛正面基座中央；+x 为东，+z 为南，建筑群坐北朝南。
+// 尺寸依据遗址现状照片与乾隆朝铜版画的比例推定，属于有据的艺术复原，而非测绘数据。
+
+export const L = {
+  // 大水法石龛
+  // 比例取自正面照片：石墩中距 S，墩宽≈0.31S，墩高（含涡卷座、柱帽）≈1.24S，券顶≈1.64S
+  niche: { baseTop: 2.1, baseHalfW: 13, baseZ0: -2.4, baseZ1: 1.7, pierZ: -1.0, pierD: 1.15, pierW: 1.2, span: 3.7, sideX: 5.3 },
+  // 石龛雕刻构件的尺寸：几何体与浮雕画法共用，保证画出来的卷草正好落在石头的涡卷上
+  carve: {
+    console: { tw: 0.6, bw: 1.42, H: 1.85 },
+    arch: { a: 1.25, rise: 0.45, xout: 2.5, htop: 1.02, rr: 0.55 },
+    ramp: { len: 5.3, h0: 2.3, er: 0.5 },
+  },
+  // 远瀛观高台
+  terrace: { x0: -27, x1: 27, z0: -44, z1: -2.4, top: 4.2 },
+  // 远瀛观主殿（台上）
+  yyg: { x: 0, z: -25 },
+  // 菊花式喷水池
+  pool: { cx: 0, cz: 10.6, a: 15.2, b: 8.2, lobes: 14, k: 0.045, zMin: 2.2, water: 0.34, rim: 0.66 },
+  // 两座十三级喷水塔
+  towers: [
+    { x: -24, z: 23 },
+    { x: 24, z: 23 },
+  ],
+  towerPoolR: 7.4,
+  // 水法广场
+  plaza: { x0: -40, x1: 40, z0: 1.7, z1: 62 },
+  // 观水法（宝座与石屏风，坐南朝北）
+  guan: { x: 0, z: 55 },
+  // 西洋楼景区围墙范围（之外是树林与远山）
+  site: { x0: -64, x1: 64, z0: -58, z1: 70 },
+};
+
+const smooth = (a, b, t) => {
+  const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+
+/** 菊花式水池的池岸线（逆时针一圈的 [x, z]）。offset 向外扩张，用于池沿、铺地等同心轮廓 */
+export function poolOutline(n = 168, offset = 0, lobeScale = 1) {
+  const { cx, cz, a, b, lobes, zMin } = L.pool;
+  const k = L.pool.k * lobeScale;
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    const s = 1 + k * Math.cos(lobes * t);
+    const x = cx + (a + offset) * Math.cos(t) * s;
+    let z = cz + (b + offset) * Math.sin(t) * s;
+    z = Math.max(z, zMin - offset * 0.5);
+    pts.push([x, z]);
+  }
+  return pts;
+}
+
+/** 点是否在水池内（含 offset） */
+export function inPool(x, z, offset = 0) {
+  const { cx, cz, a, b, lobes, k, zMin } = L.pool;
+  if (z < zMin - offset * 0.5) return false;
+  const dx = x - cx;
+  const dz = z - cz;
+  const t = Math.atan2(dz / (b + offset), dx / (a + offset));
+  const s = 1 + k * Math.cos(lobes * t);
+  const ex = dx / ((a + offset) * s);
+  const ez = dz / ((b + offset) * s);
+  return ex * ex + ez * ez < 1;
+}
+
+/** 远瀛观高台在遗址状态下的土丘高度：台基包砌的石料被拆运一空，只剩夯土坍成的缓坡 */
+export function moundRuinHeight(x, z, noise) {
+  const t = L.terrace;
+  const dx = Math.max(t.x0 + 3 - x, 0, x - (t.x1 - 3));
+  const dz = Math.max(t.z0 + 3 - z, 0, z - (t.z1 - 2.2));
+  const d = Math.hypot(dx, dz);
+  const n = noise ? noise(x, z) : 0;
+  const talus = 1 - smooth(0, 7.5 + n * 2.2, d);
+  return Math.max(0, (t.top - 0.35 + n * 0.5) * talus);
+}

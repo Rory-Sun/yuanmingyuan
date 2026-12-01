@@ -1,0 +1,126 @@
+import * as THREE from 'three';
+import { patchSurface } from './patch.js';
+import { L } from '../world/layout.js';
+
+/**
+ * 材质库。颜色取自实物与史料：
+ *   汉白玉 —— 新料暖白，风化后灰黄并带黑色水渍（遗址现状照片）；
+ *   琉璃瓦 —— 西洋楼出土有黄、蓝、绿、紫等色琉璃构件，远瀛观主顶按通行复原取孔雀蓝配黄剪边；
+ *   灰墙  —— 砖墙抹灰，取略带粉调的暖白，与白石柱拉开层次。
+ */
+export function createMaterials() {
+  const M = {};
+  // 落成之后的样子（见 patch.js 的 lived）：墙脚的潮气从两层地面往上 —— 广场，和远瀛观的高台
+  const floors = [0, L.terrace.top];
+  const livedMarble = { tone: 0.9, tint: [1.0, 0.985, 0.95], cloud: 0.13, grime: 1.0, block: 0.1, floors };
+  const livedStone = { tone: 0.8, tint: [0.96, 0.97, 0.94], cloud: 0.12, grime: 1.0, block: 0.14, floors };
+
+  M.marble = patchSurface(new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: 0.46 }), {
+    detailScale: 0.9, bump: 0.17, mottle: 0.14, lived: livedMarble,
+  });
+  // 整件的大构件（喷水塔的塔身）：划出错缝的石块
+  M.marbleAshlar = patchSurface(new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: 0.46 }), {
+    detailScale: 0.9, bump: 0.17, mottle: 0.14, lived: livedMarble, ashlar: [100, 1.15],
+  });
+
+  // 带雕刻的汉白玉：同一种石头，多一层浮雕（最高处凸起约 5 厘米）
+  M.marbleRelief = patchSurface(new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: 0.46 }), {
+    detailScale: 0.9, bump: 0.17, mottle: 0.14, relief: 0.05, reliefShade: 0.4, lived: livedMarble,
+  });
+
+  // 基座、台帮用的青白石：比汉白玉略灰
+  M.stone = patchSurface(new THREE.MeshStandardMaterial({ color: 0xd4d0c4, roughness: 0.68 }), {
+    detailScale: 0.8, bump: 0.4, mottle: 0.2, ageTint: [0.66, 0.64, 0.58], lived: livedStone,
+  });
+  // 整件的大构件（台阶的垂带）：划出错缝的石块
+  M.stoneAshlar = patchSurface(new THREE.MeshStandardMaterial({ color: 0xd4d0c4, roughness: 0.68 }), {
+    detailScale: 0.8, bump: 0.4, mottle: 0.2, ageTint: [0.66, 0.64, 0.58], lived: livedStone, ashlar: [0.6, 1.5],
+  });
+
+  // 铺地条石
+  M.paving = patchSurface(new THREE.MeshStandardMaterial({ color: 0xbdb8aa, roughness: 0.78 }), {
+    detailScale: 0.7, bump: 0.35, mottle: 0.22, streak: 0, topDirt: 1.4, lived: { tone: 0.9, tint: [0.98, 0.98, 0.96], cloud: 0.12, grime: 0.9, block: 0.16, floors },
+  });
+
+  // 夯土：台基与基座的内芯，石料被拆走后裸露出来
+  M.earth = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5a4c3b, roughness: 1 }), {
+    detailScale: 0.6, bump: 0.6, mottle: 0.4, weather: 0,
+  });
+
+  M.plaster = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe3c5b4, roughness: 0.86 }), {
+    detailScale: 0.5, bump: 0.12, mottle: 0.08, weather: 0.5, topDirt: 0.2, lived: { tone: 0.97, tint: [1, 1, 1], cloud: 0.035, grime: 1.3, block: 0, floors },
+  });
+
+  // 琉璃瓦：釉面清漆层的粗糙度不能太低，否则曲面屋顶上总有一小片把太阳反射成过曝的白针
+  const glaze = (color) =>
+    patchSurface(
+      new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0, clearcoat: 0.85, clearcoatRoughness: 0.32, vertexColors: true }),
+      { detailScale: 0.6, bump: 0.1, mottle: 0.22, weather: 0.35, streak: 0.6, topDirt: 0 },
+    );
+  // 瓦面：同样的釉，另按 uv 分出一块块瓦（见 patch.js 的 tile）。脊件、吻兽没有 uv，仍用上面的素釉
+  const tiles = (color) =>
+    patchSurface(
+      new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0, clearcoat: 0.85, clearcoatRoughness: 0.32, vertexColors: true }),
+      { detailScale: 0.6, bump: 0.1, mottle: 0.22, weather: 0.35, streak: 0.6, topDirt: 0, uvMode: 'tile' },
+    );
+  M.tileBlue = tiles(0x1f4f9a);
+  M.tileYellow = tiles(0xd99a1a);
+  M.glazeBlue = glaze(0x1f4f9a);
+  M.glazeYellow = glaze(0xd99a1a);
+  M.glazeGreen = glaze(0x2f7a4c);
+
+  // 园墙：红墙身、青灰瓦顶
+  M.redwall = patchSurface(new THREE.MeshStandardMaterial({ color: 0x8e3626, roughness: 0.92 }), {
+    detailScale: 0.5, bump: 0.25, mottle: 0.22, weather: 0.3, topDirt: 0,
+  });
+  M.tileGrey = patchSurface(new THREE.MeshStandardMaterial({ color: 0x4b4f52, roughness: 0.8 }), {
+    detailScale: 2.0, bump: 0.6, mottle: 0.3, weather: 0.2,
+  });
+
+  // 修剪的绿篱与盆栽柏：靠很强的凹凸读出枝叶的碎影
+  M.hedge = patchSurface(new THREE.MeshStandardMaterial({ color: 0x3d5a2c, roughness: 0.9 }), {
+    detailScale: 1.4, bump: 0.5, mottle: 0.5, weather: 0, leafy: 1.9,
+  });
+
+  // 檐底彩画：青绿为主
+  M.soffit = patchSurface(new THREE.MeshStandardMaterial({ color: 0x2c6a5c, roughness: 0.7, side: THREE.DoubleSide }), {
+    detailScale: 1.2, bump: 0.1, mottle: 0.2, weather: 0.3, topDirt: 0, uvMode: 'soffit',
+  });
+  // 额枋彩画：青绿地、金线的旋子彩画
+  M.caihua = patchSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62 }), {
+    detailScale: 1.4, bump: 0.08, mottle: 0.1, weather: 0.3, topDirt: 0, streak: 0, uvMode: 'paint',
+  });
+  // 斗栱：一攒青、一攒绿（颜色由每件的 tint 给）
+  M.dougong = patchSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.66 }), {
+    detailScale: 1.6, bump: 0.1, mottle: 0.18, weather: 0.3, topDirt: 0, streak: 0,
+  });
+
+  // 檐下木构：朱红油饰
+  M.wood = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7a2318, roughness: 0.6 }), {
+    detailScale: 1.4, bump: 0.15, mottle: 0.12, weather: 0.4, topDirt: 0,
+  });
+
+  // 宝座上的明黄缎垫
+  M.silk = patchSurface(new THREE.MeshStandardMaterial({ color: 0xd9a420, roughness: 0.55 }), {
+    detailScale: 3, bump: 0.1, mottle: 0.1, weather: 0,
+  });
+
+  // 铜像：褐色包浆的青铜，凹处生铜绿、棱上露亮铜。只能用在带 aBake 的 Blender 雕像上
+  M.bronze = patchSurface(new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.4, metalness: 1 }), {
+    detailScale: 2.0, bump: 0.16, mottle: 0.2, weather: 0, topDirt: 0, streak: 0, bronze: { verdigris: 1.0, patina: 0.58 },
+  });
+  // 喷嘴之类的小铜件：没有烘焙数据，就是一色的深铜
+  M.brass = patchSurface(new THREE.MeshStandardMaterial({ color: 0x6b4520, roughness: 0.42, metalness: 1 }), {
+    detailScale: 2.0, bump: 0.1, mottle: 0.25, weather: 0.3, topDirt: 0, streak: 0,
+  });
+
+  M.gold = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe2b34a, roughness: 0.28, metalness: 1 }), {
+    detailScale: 2.0, bump: 0.05, mottle: 0.1, weather: 0.2, topDirt: 0, streak: 0,
+  });
+
+  M.glass = patchSurface(new THREE.MeshStandardMaterial({ color: 0x1b2a33, roughness: 0.08, metalness: 0.2 }), {
+    detailScale: 0.4, bump: 0.0, mottle: 0.05, weather: 0.2, topDirt: 0, streak: 0,
+  });
+
+  return M;
+}

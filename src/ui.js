@@ -1,0 +1,226 @@
+import * as THREE from 'three';
+import { VIEWS } from './core/director.js';
+import { QUALITY } from './core/pipeline.js';
+
+// ---------- 年代 ----------
+const CN = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+function cnNum(n) {
+  if (n === 1) return '元';
+  if (n < 10) return CN[n];
+  if (n < 20) return `十${n % 10 ? CN[n % 10] : ''}`;
+  return `${CN[Math.floor(n / 10)]}十${n % 10 ? CN[n % 10] : ''}`;
+}
+
+/** 复原进度 → 公元年。时间轴中点对应 1860 年（焚毁） */
+export function yearOf(p) {
+  return Math.round(p <= 0.5 ? 2026 - (p / 0.5) * (2026 - 1860) : 1860 - ((p - 0.5) / 0.5) * (1860 - 1783));
+}
+
+const REIGNS = [[1912, '民国'], [1909, '宣统'], [1875, '光绪'], [1862, '同治'], [1851, '咸丰'], [1821, '道光'], [1796, '嘉庆'], [1736, '乾隆']];
+export function reignOf(y) {
+  if (y >= 2026) return '今日';
+  if (y >= 1949) return '公元';
+  for (const [start, name] of REIGNS) if (y >= start) return `${name}${cnNum(y - start + 1)}年`;
+  return '';
+}
+
+// 时间轴上的历史字幕（按年份自近而远）
+const ERAS = [
+  { until: 1977, text: '今日 · 遗址公园。1977 年，流散在外的五扇石屏风与两座方塔运回原位。' },
+  { until: 1901, text: '二十世纪上半叶：劫后残存的石料、砖瓦被陆续拆运变卖，史称"石劫"。' },
+  { until: 1861, text: '光绪二十六年（1900 年）八国联军入京，园中尚存的殿宇与古木再遭毁掠。' },
+  { until: 1859, text: '咸丰十年（1860 年）十月，英法联军劫掠圆明园，继而纵火，大火三日不灭。' },
+  { until: 1794, text: '蒋友仁去世后水法机械渐次失修，逢皇帝临幸，才以人力提水蓄池、开闸喷放。' },
+  { until: 1784, text: '乾隆五十八年（1793 年），英国使臣马戛尔尼一行曾到此观赏水法。' },
+  { until: 0, text: '乾隆四十八年（1783 年），远瀛观落成，西洋楼景区至此全部建成。' },
+];
+
+// ---------- 景点 ----------
+const SPOTS = [
+  {
+    name: '大水法',
+    at: [0, 9.6, -1],
+    fly: { pos: [7.5, 3.4, 13], tgt: [0, 6.4, -1] },
+    when: '乾隆二十四年 · 1759',
+    then: '西洋楼最壮观的一组喷泉，由法国传教士蒋友仁设计。主体是一座石龛式建筑，形如门洞：龛内狮首吐水，跌落成七层水帘；前方菊花式水池中立一只铜梅花鹿，鹿角喷水八道，两侧十只铜犬口吐水柱直射鹿身，俗称"猎狗逐鹿"。',
+    now: '今存石龛的两根巨墩与卷耳券顶、东侧一墩、两翼的涡卷石和三层条石基座。这组残石是圆明园遗址最广为人知的形象。',
+  },
+  {
+    name: '远瀛观',
+    at: [0, 17, -22],
+    fly: { pos: [-10, 7.4, -4.2], tgt: [0, 10.6, -19] },
+    when: '乾隆四十六至四十八年 · 1781–1783',
+    then: '大水法北侧高台上的西洋钟楼式大殿，平面呈倒"凹"字形。中部三间拱券大门，上覆重檐琉璃瓦顶，檐间嵌钟；两翼顶上各立一座小钟楼。门窗镶嵌玻璃一千二百零六块。',
+    now: '砖木荡然无存，仅余正门一带数根汉白玉石柱立在土台上。正门两侧的圆柱满刻下垂式葡萄纹，刻工极精。',
+  },
+  {
+    name: '观水法',
+    at: [0, 5.4, 57],
+    fly: { pos: [-10, 3.4, 42], tgt: [0, 2.8, 56] },
+    when: '乾隆二十四年 · 1759',
+    then: '皇帝观赏喷泉的地方，坐南朝北，正对大水法。宝座之后立五扇石雕屏风，浮雕西洋军旗、甲胄、刀剑、枪炮；两侧是巴洛克式石门与汉白玉方塔。',
+    now: '五扇石屏风与两座方塔清末被运往朗润园，1977 年运回原位，今天仍立在这里。',
+  },
+  {
+    name: '喷水塔',
+    at: [-24, 10.4, 23],
+    fly: { pos: [-36, 6, 40], tgt: [-24, 5, 23] },
+    when: '乾隆二十四年 · 1759',
+    then: '大水法左右前方各有一座方形十三级喷水塔，塔顶喷出水柱，塔身四周八十八根铜管一齐喷水。据记载喷泉全开时"声闻里许"，近处说话须打手势。',
+    now: '仅存最下面几层塔基。',
+  },
+];
+
+/** 把 HTML 界面接到应用上。api 由 main.js 提供 */
+export function createUI(api) {
+  const $ = (id) => document.getElementById(id);
+  const elYear = $('year');
+  const elReign = $('reign');
+  const elHeading = $('heading');
+  const elCaption = $('caption');
+  const elCta = $('cta');
+  const elScrub = $('scrub');
+  const elCard = $('card');
+  let scrubbing = false;
+  let lastYear = -1;
+  let lastCaption = '';
+  let lastCta = '';
+  let openSpot = null;
+
+  // ---------- 复原按钮与时间轴 ----------
+  elCta.addEventListener('click', () => {
+    elCta.classList.remove('pulse');
+    api.toggle();
+  });
+  elScrub.addEventListener('pointerdown', () => {
+    scrubbing = true;
+  });
+  window.addEventListener('pointerup', () => {
+    scrubbing = false;
+  });
+  elScrub.addEventListener('input', () => {
+    elCta.classList.remove('pulse');
+    api.scrub(Number(elScrub.value) / 1000);
+  });
+
+  // ---------- 机位 ----------
+  const elViews = $('views');
+  for (const v of VIEWS) {
+    const b = document.createElement('button');
+    b.textContent = v.name;
+    b.addEventListener('click', () => api.goView(v.id));
+    elViews.appendChild(b);
+  }
+
+  // ---------- 画质 / 声音 / 全屏 ----------
+  const elQuality = $('quality');
+  const qButtons = {};
+  for (const [id, label] of [['low', '流畅'], ['medium', '均衡'], ['high', '精细']]) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.title = `画质：${QUALITY[id].label}`;
+    b.addEventListener('click', () => api.setQuality(id, true));
+    elQuality.appendChild(b);
+    qButtons[id] = b;
+  }
+  const elSound = $('btn-sound');
+  elSound.addEventListener('click', () => {
+    const on = api.toggleSound();
+    elSound.textContent = on ? '声音 · 开' : '声音 · 关';
+    elSound.classList.toggle('on', on);
+  });
+  $('btn-full').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.();
+  });
+
+  // ---------- 景点标签 ----------
+  const elSpots = $('spots');
+  const spots = SPOTS.map((s) => {
+    const el = document.createElement('button');
+    el.className = 'spot hidden';
+    el.innerHTML = `<i></i><span>${s.name}</span>`;
+    el.addEventListener('click', () => {
+      openSpot = s;
+      $('card-title').textContent = s.name;
+      $('card-when').textContent = `建于 ${s.when}`;
+      $('card-then').textContent = s.then;
+      $('card-now').textContent = `今日：${s.now}`;
+      elCard.classList.add('show');
+      api.flyTo(s.fly.pos, s.fly.tgt);
+    });
+    elSpots.appendChild(el);
+    return { ...s, el, v: new THREE.Vector3(...s.at) };
+  });
+  const closeCard = () => {
+    openSpot = null;
+    elCard.classList.remove('show');
+  };
+  $('card-close').addEventListener('click', closeCard);
+
+  // ---------- 键盘 ----------
+  window.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      elCta.click();
+    } else if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('ui-off');
+    else if (e.key === 'Escape') closeCard();
+  });
+
+  const hint = $('hint');
+  const hideHint = () => {
+    hint.style.opacity = '0';
+  };
+  setTimeout(hideHint, 9000);
+  window.addEventListener('pointerdown', hideHint, { once: true });
+
+  const tmp = new THREE.Vector3();
+  return {
+    ready() {
+      $('veil').classList.add('gone');
+    },
+    setQualityLabel(id) {
+      for (const k of Object.keys(qButtons)) qButtons[k].classList.toggle('on', k === id);
+    },
+    update(camera, width, height) {
+      const p = api.progress();
+      const playing = api.playing();
+
+      // 年代
+      const y = yearOf(p);
+      if (y !== lastYear) {
+        lastYear = y;
+        elYear.textContent = y;
+        elReign.textContent = reignOf(y);
+        elHeading.textContent = p < 0.5 ? '大水法遗址' : '大水法 · 远瀛观';
+        const era = ERAS.find((e) => y >= e.until) || ERAS[ERAS.length - 1];
+        if (era.text !== lastCaption) {
+          lastCaption = era.text;
+          elCaption.textContent = era.text;
+        }
+      }
+
+      // 按钮文字
+      const cta = playing > 0 ? '时光倒流 · 一七八三' : playing < 0 ? '流年似水 · 二〇二六' : p < 0.5 ? '复原 · 重返乾隆盛世' : '回到今天';
+      if (cta !== lastCta) {
+        lastCta = cta;
+        elCta.textContent = cta;
+      }
+
+      // 时间轴
+      if (!scrubbing) elScrub.value = String(Math.round(p * 1000));
+      elScrub.style.setProperty('--fill', `${(p * 100).toFixed(1)}%`);
+
+      // 景点标签跟随三维位置
+      for (const s of spots) {
+        tmp.copy(s.v).project(camera);
+        const x = (tmp.x * 0.5 + 0.5) * width;
+        const yy = (-tmp.y * 0.5 + 0.5) * height;
+        const visible = tmp.z < 1 && tmp.z > -1 && x > 20 && x < width - 90 && yy > 70 && yy < height - 150 && playing === 0 && camera.position.distanceTo(s.v) < 190;
+        s.el.classList.toggle('hidden', !visible);
+        if (visible) s.el.style.transform = `translate(${x.toFixed(1)}px, ${yy.toFixed(1)}px) translate(-5px, -50%)`;
+      }
+    },
+  };
+}

@@ -1,0 +1,441 @@
+import * as THREE from 'three';
+import { shared } from '../core/shared.js';
+import { RELIEF_GRAD_K, RELIEF_SIZE } from './relief.js';
+
+export { shared };
+
+const VERT_PARS = /* glsl */ `
+attribute vec4 aFx; // x: 流光强度  y: 隐藏量(0=完全显现)  z: 随机种子  w: 额外污损(倒地的石头更脏)
+attribute float aH; // 构件自身高度归一化 0..1，用于"自下而上显现"
+varying vec3 vYLocalPos;
+varying vec3 vYLocalNrm;
+varying vec3 vYWorldNrm;
+varying vec3 vYWorldPos;
+varying vec4 vYFx;
+varying float vYH;
+#ifdef Y_UV
+varying vec2 vYUv2; // 屋瓦、檐底、彩画用的 uv
+#endif
+#ifdef Y_BRONZE
+attribute vec2 aBake; // x: 凹处  y: 棱角（0.5 为平）
+varying vec2 vYBake;
+#endif
+#ifdef Y_RELIEF
+attribute vec4 aTile; // 这个面在浮雕图集里占的格子（原点 + 尺寸）
+varying vec4 vYTile;
+varying vec2 vYUv;
+#endif
+`;
+
+const VERT_MAIN = /* glsl */ `
+vYFx = aFx;
+vYH = aH;
+vec3 ySc = vec3( 1.0 );
+vec3 yNw = normal;
+vec4 yWp = vec4( position, 1.0 );
+#ifdef USE_INSTANCING
+  ySc = vec3( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ), length( instanceMatrix[2].xyz ) );
+  yWp = instanceMatrix * yWp;
+  yNw = mat3( instanceMatrix ) * ( normal / ( ySc * ySc ) );
+#endif
+vYLocalPos = position * ySc + aFx.z * vec3( 13.7, 7.3, 19.1 );
+vYLocalNrm = normalize( normal / ySc );
+vYWorldNrm = normalize( mat3( modelMatrix ) * yNw );
+vYWorldPos = ( modelMatrix * yWp ).xyz;
+#ifdef Y_BRONZE
+  vYBake = aBake;
+#endif
+#ifdef Y_UV
+  vYUv2 = uv;
+#endif
+#ifdef Y_RELIEF
+  vYTile = aTile;
+  vYUv = uv;
+#endif
+`;
+
+const FRAG_PARS = /* glsl */ `
+uniform sampler2D uDetail;
+uniform float uWeather;
+uniform float uTime;
+uniform vec3 uGlowColor;
+uniform vec4 uYDetail;   // x: 细节密度  y: 宏观密度  z: 凹凸强度  w: 斑驳强度
+uniform vec4 uYWeatherP; // x: 风化总量  y: 顶面苔土  z: 垂直水渍  w: 粗糙度增量
+uniform vec3 uYAgeTint;
+varying vec3 vYLocalPos;
+varying vec3 vYLocalNrm;
+varying vec3 vYWorldNrm;
+varying vec3 vYWorldPos;
+varying vec4 vYFx;
+varying float vYH;
+#ifdef Y_LEAFY
+uniform sampler2D uHedgeTex; // 满铺的小叶，可无缝平铺：R 明暗  GB 叶面朝向
+uniform float uYLeaf;        // 每米平铺几次
+vec3 yLeafG;
+#endif
+#ifdef Y_RELIEF
+uniform sampler2D uRelief; // R: 高度  GB: 梯度  A: 遮蔽
+uniform vec2 uYReliefP;    // x: 梯度换算成"米/单位 uv"的系数  y: 凹处压暗的强度
+varying vec4 vYTile;
+varying vec2 vYUv;
+#endif
+
+#ifdef Y_UV
+varying vec2 vYUv2;
+#endif
+#ifdef Y_PAINT
+uniform sampler2D uPaintTex; // 额枋彩画（一个开间一幅，可左右相接）
+#endif
+float yGloss; // 屋瓦：每块瓦釉面的光亮略有不同；彩画：贴金的地方发亮
+#ifdef Y_BRONZE
+uniform vec4 uYBronze; // x: 铜绿的多少  y: 包浆的深浅  z、w: 备用
+varying vec2 vYBake;
+float yBrM;
+float yBrR;
+#endif
+#ifdef Y_LIVED
+uniform vec4 uYLived;     // x: 整体深浅  y: 云纹强度  z: 使用痕迹强度  w: 块间色差
+uniform vec3 uYLivedTint; // 石料的本色偏向
+uniform vec2 uYFloor;     // 两层地面的标高：广场、高台 —— 墙脚的潮气从这里往上
+#endif
+#ifdef Y_ASHLAR
+uniform vec2 uYAshlar;    // x: 一皮石的高度  y: 一块石的长度（米）
+#endif
+float yHash( vec2 p ) {
+  vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
+  q += dot( q, q.yzx + 33.33 );
+  return fract( ( q.x + q.y ) * q.z );
+}
+
+// Mikkelsen 表面梯度法：不需要切线空间，位移与距离无关
+vec3 yPerturb( vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir ) {
+  vec3 sx = dFdx( surfPos );
+  vec3 sy = dFdy( surfPos );
+  vec3 r1 = cross( sy, surfNorm );
+  vec3 r2 = cross( surfNorm, sx );
+  float det = dot( sx, r1 ) * faceDir;
+  vec3 grad = sign( det ) * ( dHdxy.x * r1 + dHdxy.y * r2 );
+  return normalize( abs( det ) * surfNorm - grad );
+}
+`;
+
+// 颜色阶段：三向投影采样细节，叠加斑驳与风化；同时处理"自下而上显现"的裁切
+const FRAG_COLOR = /* glsl */ `
+float yReveal = 1.0 - vYFx.y;
+float yEdge = 0.0;
+vec3 yW = pow( abs( vYLocalNrm ), vec3( 6.0 ) );
+yW /= ( yW.x + yW.y + yW.z + 1e-5 );
+vec3 yP = vYLocalPos * uYDetail.x;
+vec4 ySx = texture2D( uDetail, yP.zy );
+vec4 ySy = texture2D( uDetail, yP.xz );
+vec4 ySz = texture2D( uDetail, yP.xy );
+vec4 yDet = ySx * yW.x + ySy * yW.y + ySz * yW.z;
+if ( vYFx.y > 0.001 ) {
+  float yCut = yReveal * 1.12 - 0.06 + ( yDet.b - 0.5 ) * 0.07;
+  if ( vYH > yCut ) discard;
+  yEdge = smoothstep( yCut - 0.07, yCut, vYH );
+}
+// 浮雕：凹处的遮蔽与积垢、凸处的磨亮
+float yRAO = 1.0;
+float yRHt = 0.0;
+#ifdef Y_RELIEF
+  vec2 yRuv = vYTile.xy + fract( vYUv ) * vYTile.zw;
+  vec4 yRel = textureGrad( uRelief, yRuv, dFdx( vYUv ) * vYTile.zw, dFdy( vYUv ) * vYTile.zw );
+  yRAO = yRel.a;
+  yRHt = yRel.r;
+#endif
+vec3 yPm = vYLocalPos * uYDetail.y;
+float yMac = texture2D( uDetail, yPm.zy ).b * yW.x + texture2D( uDetail, yPm.xz ).b * yW.y + texture2D( uDetail, yPm.xy ).b * yW.z;
+vec3 yGrad = vec3( 0.0, ySx.g, ySx.r ) * yW.x + vec3( ySy.r, 0.0, ySy.g ) * yW.y + vec3( ySz.r, ySz.g, 0.0 ) * yW.z;
+yGrad = yGrad * 2.0 - vec3( yW.y + yW.z, yW.x + yW.z, yW.x + yW.y );
+
+float yUp = clamp( vYWorldNrm.y, 0.0, 1.0 );
+// aFx.w 的整数部分：这件构件在乾隆四十八年已经立了多少年（十分之几的风化）；小数部分：倒地石头的额外污损
+float yKeep = floor( vYFx.w ) * 0.1;
+float yDirt = clamp( ( fract( vYFx.w ) - 0.001 ) / 0.99, 0.0, 1.0 );
+float yStain = smoothstep( 0.42 - yDirt * 0.14, 0.72, yMac * 0.75 + yDet.b * 0.25 );
+float yStreakN = texture2D( uDetail, vec2( dot( vYWorldPos.xz, vec2( 0.71, 0.71 ) ) * 0.55, vYWorldPos.y * 0.045 ) ).b;
+float yStreak = smoothstep( 0.5, 0.8, yStreakN ) * ( 1.0 - yUp ) * uYWeatherP.z;
+float yTop = yUp * smoothstep( 0.3 - yDirt * 0.2, 0.65, yDet.b * 0.6 + yMac * 0.4 ) * uYWeatherP.y * ( 1.0 + yDirt );
+float yAge = min( 1.0, max( uWeather, yKeep ) * uYWeatherP.x * ( 1.0 + yDirt * 0.5 ) );
+vec3 yBase = diffuseColor.rgb;
+vec3 yAged = yBase * uYAgeTint;
+float yPatN = texture2D( uDetail, yPm.yx * 1.7 + 0.31 ).b * yW.z + texture2D( uDetail, yPm.zx * 1.7 + 0.31 ).b * yW.y + texture2D( uDetail, yPm.yz * 1.7 + 0.31 ).b * yW.x;
+float yPatina = smoothstep( 0.4, 0.7, yPatN );
+yAged = mix( yAged, yBase * vec3( 0.66, 0.55, 0.36 ), yPatina * 0.42 );
+yAged = mix( yAged, yBase * vec3( 0.3, 0.29, 0.26 ), yStain * 0.78 );
+yAged = mix( yAged, yBase * vec3( 0.26, 0.25, 0.23 ), yStreak * 0.65 );
+// 两百多年的灰垢积在雕刻的凹处，凸起的地方反而被雨水冲得发白 —— 遗址上的石雕就是这样"自带勾线"
+yAged = mix( yAged, yBase * vec3( 0.15, 0.145, 0.13 ), clamp( ( 1.0 - yRAO ) * 1.5, 0.0, 1.0 ) * 0.86 );
+yAged *= 1.0 + yRHt * 0.2;
+yAged = mix( yAged, vec3( 0.105, 0.11, 0.06 ), yTop * 0.55 );
+// 刚落成的石头也不是一块白塑料：石料自己有云纹和色差，用了几年就有雨痕、墙脚的潮气、顶面的浮尘
+vec3 yFresh = yBase;
+#ifdef Y_LIVED
+{
+  yFresh *= uYLivedTint * uYLived.x;
+  // 每块石料出自不同的荒料：深浅、冷暖略有不同
+  float yB1 = fract( vYFx.z * 7.31 ) - 0.5;
+  float yB2 = fract( vYFx.z * 3.77 );
+  yFresh *= ( 1.0 + yB1 * uYLived.w ) * mix( vec3( 1.0 ), vec3( 1.06, 1.0, 0.88 ), yB2 * uYLived.w * 3.0 );
+  // 云纹：大片的深浅、细细的灰脉、局部泛黄
+  float yVein = 1.0 - smoothstep( 0.0, 0.03, abs( yPatN - 0.5 + ( yDet.b - 0.5 ) * 0.07 ) );
+  yFresh *= 1.0 + ( yMac - 0.5 ) * uYLived.y * 1.8;
+  yFresh = mix( yFresh, yFresh * vec3( 0.76, 0.77, 0.8 ), min( 1.0, yVein * uYLived.y * 3.4 ) ); // 汉白玉的纹很淡，不是大花白
+  yFresh = mix( yFresh, yFresh * vec3( 1.04, 0.97, 0.82 ), smoothstep( 0.52, 0.78, yPatN ) * uYLived.y * 3.2 );
+  // 立面上的雨痕
+  float yVert = 1.0 - abs( vYWorldNrm.y );
+  float yRain2 = texture2D( uDetail, vec2( dot( vYWorldPos.xz, vec2( 0.71, 0.71 ) ) * 2.1 + 0.37, vYWorldPos.y * 0.12 ) ).b;
+  yFresh *= 1.0 - ( smoothstep( 0.4, 0.8, yStreakN ) * 0.24 + smoothstep( 0.5, 0.85, yRain2 ) * 0.2 ) * yVert * uYLived.z;
+  // 墙脚：潮气和雨水溅起的泥，贴地最重，往上半米渐渐没有
+  float yGh = vYWorldPos.y - ( vYWorldPos.y > uYFloor.y - 0.02 ? uYFloor.y : uYFloor.x );
+  float yDamp = ( 1.0 - smoothstep( 0.03, 0.2 + 0.5 * yMac, yGh ) ) * yVert;
+  yFresh = mix( yFresh, yFresh * vec3( 0.58, 0.6, 0.52 ), yDamp * 0.8 * uYLived.z );
+  // 朝天的面落灰
+  yFresh *= 1.0 - yUp * 0.08 * uYLived.z;
+}
+#endif
+diffuseColor.rgb = mix( yFresh, yAged, yAge );
+#ifdef Y_BRONZE
+{
+  // 露天二十多年的青铜不是金子：通体一层褐色的包浆，只有鼓出来的棱 —— 脊背、肩头、耳尖、角 —— 被水冲、被手摸得露出亮铜；
+  // 凹处、朝天的面和水常年淌过的地方生出一层发乌的铜绿。凹处与棱角是在 Blender 里对着形体算好的
+  float bCav = vYBake.x;
+  float bEdge = vYBake.y * 2.0 - 1.0;
+  float bPat = clamp( uYBronze.y + bCav * 0.9 - max( bEdge, 0.0 ) * 1.5 + ( yMac - 0.5 ) * 0.7 + ( yDet.b - 0.5 ) * 0.25, 0.0, 1.0 );
+  vec3 bMetal = mix( vec3( 0.56, 0.33, 0.13 ), vec3( 0.1, 0.064, 0.036 ), bPat );
+  float bVerd = smoothstep( 0.2, 0.62, bCav ) * 0.75 + yUp * 0.22 + smoothstep( 0.5, 0.85, yStreakN ) * ( 1.0 - yUp ) * 0.45 + ( yPatN - 0.5 ) * 1.1 - 0.22 - max( bEdge, 0.0 ) * 0.6;
+  bVerd = clamp( bVerd, 0.0, 1.0 ) * uYBronze.x;
+  diffuseColor.rgb = mix( bMetal, vec3( 0.16, 0.33, 0.28 ) * ( 0.65 + 0.7 * yDet.b ), bVerd );
+  diffuseColor.rgb *= 1.0 - 0.45 * smoothstep( 0.3, 0.9, bCav ); // 凹处本来就暗
+  yBrM = ( 1.0 - bVerd * 0.9 ) * mix( 1.0, 0.7, bPat );
+  yBrR = mix( mix( 0.26, 0.56, bPat ), 0.92, bVerd );
+}
+#endif
+yGloss = 0.0;
+#ifdef Y_TILE
+{
+  // 琉璃瓦是一块一块烧出来、一块压一块铺上去的：每块的釉色深浅冷暖略有不同，搭接处一道暗线，垄沟里积着灰
+  float tOn = step( 0.0, vYUv2.y );
+  float tV = vYUv2.y / 0.3;
+  float tF = fract( tV );
+  vec2 tId = vec2( floor( vYUv2.x ), floor( tV ) );
+  float tH = yHash( tId );
+  float tH2 = yHash( tId + 31.7 );
+  diffuseColor.rgb *= mix( 1.0, 0.76 + 0.48 * tH, tOn ) * mix( vec3( 0.9, 0.97, 1.1 ), vec3( 1.1, 1.03, 0.84 ), tH2 );
+  float tW = fwidth( tV );
+  float tJoint = ( 1.0 - smoothstep( 0.0, 0.07 + tW, tF ) ) * tOn / ( 1.0 + tW * 5.0 );
+  diffuseColor.rgb *= ( 1.0 - 0.55 * tJoint ) * mix( 1.0, 0.88 + 0.24 * tF, tOn );
+  float tA = fract( vYUv2.x );
+  float tTrough = 1.0 - smoothstep( 0.02, 0.3, min( tA, 1.0 - tA ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.46, 0.44, 0.38 ), tTrough * ( 0.3 + 0.6 * yMac ) );
+  yGloss = - ( tH - 0.5 ) * 0.3 - tTrough * 0.3;
+}
+#endif
+#ifdef Y_SOFFIT
+{
+  // 檐底：一根根椽子（外半截是方的飞椽，里半截是圆的檐椽），椽子之间是红色的望板
+  float sF = fract( vYUv2.x / 0.23 ) * 2.0 - 1.0;
+  float sV = vYUv2.y;
+  float sW = fwidth( vYUv2.x / 0.23 ) * 2.0;
+  float sFly = step( sV, 0.46 );
+  float sHalf = mix( 0.5, 0.58, sFly );
+  float sRaf = ( 1.0 - smoothstep( sHalf - sW, sHalf + sW, abs( sF ) ) );
+  float sRound = mix( sqrt( max( 0.0, 1.0 - sF * sF / 0.3 ) ), 0.9, sFly );
+  vec3 sCol = mix( vec3( 0.09, 0.34, 0.25 ), vec3( 0.09, 0.2, 0.5 ), sFly );
+  sCol = mix( sCol, vec3( 0.55, 0.42, 0.13 ), step( sV, 0.06 ) * step( abs( sF ), 0.34 ) ); // 椽头贴金
+  sCol *= 1.0 - 0.45 * smoothstep( 0.4, 0.46, sV ) * ( 1.0 - smoothstep( 0.46, 0.56, sV ) ); // 飞椽压着檐椽的那道影
+  vec3 sBoard = vec3( 0.36, 0.08, 0.05 );
+  vec3 sPat = mix( sBoard, sCol * ( 0.45 + 0.65 * sRound ), sRaf );
+  // 远了椽子细过一个像素：换成平均色，免得起摩尔纹
+  sPat = mix( sPat, mix( sBoard, sCol, 0.55 ), smoothstep( 0.5, 1.6, sW ) );
+  diffuseColor.rgb = sPat * ( 0.75 + 0.5 * yDet.b );
+}
+#endif
+#ifdef Y_PAINT
+{
+  vec4 pT = texture2D( uPaintTex, vYUv2 );
+  diffuseColor.rgb = pT.rgb * ( 0.78 + 0.44 * yDet.b ) * ( 0.9 + 0.2 * yMac );
+  yGloss = smoothstep( 0.3, 0.45, pT.g ) * smoothstep( 0.25, 0.45, pT.r - pT.b ); // 沥粉贴金的线
+}
+#endif
+#ifdef Y_ASHLAR
+{
+  // 大件不是一整块石头凿出来的：按世界坐标划出一皮一皮错缝的石块，每块深浅不同，缝里是暗的
+  vec3 yAn = abs( vYWorldNrm );
+  vec2 yAuv = yAn.y > 0.7 ? vYWorldPos.xz / vec2( uYAshlar.y, uYAshlar.y * 0.62 ) : vec2( ( yAn.x > yAn.z ? vYWorldPos.z : vYWorldPos.x ) / uYAshlar.y, vYWorldPos.y / uYAshlar.x );
+  vec2 yAw = fwidth( yAuv );
+  yAuv.x += floor( yAuv.y ) * 0.5 + fract( vYFx.z * 1.37 );
+  vec2 yAf = fract( yAuv );
+  vec2 yAd = min( yAf, 1.0 - yAf );
+  vec2 yAj = vec2( 0.007 / uYAshlar.y, 0.007 / uYAshlar.x );
+  float yJoint = max( 1.0 - smoothstep( yAj.x, yAj.x + yAw.x * 1.5, yAd.x ), 1.0 - smoothstep( yAj.y, yAj.y + yAw.y * 1.5, yAd.y ) );
+  yJoint /= 1.0 + max( yAw.x, yAw.y ) * 30.0; // 远了缝就看不清了
+  float yAb = yHash( floor( yAuv ) + 17.0 );
+  diffuseColor.rgb *= ( 0.9 + 0.2 * yAb ) * mix( vec3( 1.0 ), vec3( 1.05, 1.0, 0.9 ), fract( yAb * 7.0 ) * 0.6 ) * ( 1.0 - 0.55 * yJoint );
+}
+#endif
+diffuseColor.rgb *= 1.0 + ( yDet.b - 0.5 ) * uYDetail.w + ( yMac - 0.5 ) * uYDetail.w * 0.8;
+diffuseColor.rgb *= 1.0 - yDet.a * 0.12;
+#ifdef Y_RELIEF
+  diffuseColor.rgb *= mix( 1.0 - uYReliefP.y, 1.0, yRAO );
+#endif
+#ifdef Y_LEAFY
+{
+  // 绿篱：表面是一层密密的小叶。按朝向最正的那个轴把满铺小叶的贴图投上去
+  vec3 yLp = vYLocalPos * uYLeaf;
+  float yAx = step( max( yW.y, yW.z ), yW.x );
+  float yAy = ( 1.0 - yAx ) * step( yW.z, yW.y );
+  vec2 yLuv = yAx > 0.5 ? yLp.zy : ( yAy > 0.5 ? yLp.xz : yLp.xy );
+  vec4 yLf = texture2D( uHedgeTex, yLuv );
+  // 再用同一张图放大几倍取一个"长势"：一丛密一丛疏、一片深一片浅，盖住平铺的重复感
+  float yLm = texture2D( uHedgeTex, yLuv.yx * 0.173 + 0.31 ).r;
+  // 叶片有明有暗，亮的偏黄；叶隙里是篱内的暗处
+  diffuseColor.rgb *= ( 0.5 + 0.85 * yLf.r ) * mix( vec3( 0.92, 0.99, 1.08 ), vec3( 1.12, 1.05, 0.78 ), yLf.r ) * ( 0.72 + 0.56 * yLm );
+  // 每片叶子自己的朝向，换回这个面所在的三维方向
+  vec2 yLn = ( yLf.gb * 2.0 - 1.0 ) * 1.1;
+  yLeafG = yAx > 0.5 ? vec3( 0.0, yLn.y, yLn.x ) : ( yAy > 0.5 ? vec3( yLn.x, 0.0, yLn.y ) : vec3( yLn.x, yLn.y, 0.0 ) );
+}
+#endif
+`;
+
+const FRAG_ROUGH = /* glsl */ `
+roughnessFactor = clamp( roughnessFactor + yAge * uYWeatherP.w + ( yDet.b - 0.5 ) * 0.12, 0.04, 1.0 );
+#ifdef Y_LIVED
+  roughnessFactor = clamp( roughnessFactor + ( yMac - 0.5 ) * 0.3 * ( 1.0 - yAge ), 0.04, 1.0 );
+#endif
+#ifdef Y_BRONZE
+  roughnessFactor = clamp( yBrR + ( yDet.b - 0.5 ) * 0.14, 0.06, 1.0 );
+#endif
+#ifdef Y_TILE
+  roughnessFactor = clamp( roughnessFactor - yGloss, 0.06, 1.0 );
+#endif
+#ifdef Y_PAINT
+  roughnessFactor = mix( roughnessFactor, 0.34, yGloss );
+#endif
+`;
+
+const FRAG_NORMAL = /* glsl */ `
+{
+  vec2 yDH = vec2( dot( yGrad, dFdx( vYLocalPos ) ), dot( yGrad, dFdy( vYLocalPos ) ) ) * uYDetail.z * ( 1.0 + yAge * 1.4 );
+  normal = yPerturb( - vViewPosition, normal, yDH, faceDirection );
+}
+#ifdef Y_LEAFY
+{
+  // 叶面朝向各异：篱面在阳光下是碎闪的，不是一块平整的毡子
+  vec2 yLH = vec2( dot( yLeafG, dFdx( vYLocalPos ) ), dot( yLeafG, dFdy( vYLocalPos ) ) ) * 0.7;
+  normal = yPerturb( - vViewPosition, normal, yLH, faceDirection );
+}
+#endif
+#ifdef Y_RELIEF
+{
+  vec2 yRg = ( yRel.gb * 2.0 - 1.0 ) * uYReliefP.x * vYTile.zw;
+  vec2 yRH = vec2( dot( yRg, dFdx( vYUv ) ), dot( yRg, dFdy( vYUv ) ) );
+  normal = yPerturb( - vViewPosition, normal, yRH, faceDirection );
+}
+#endif
+`;
+
+const FRAG_EMISSIVE = /* glsl */ `
+totalEmissiveRadiance += uGlowColor * ( vYFx.x * 1.4 + yEdge * 5.0 );
+`;
+
+/**
+ * 给标准 PBR 材质加上：无 UV 的三向细节、风化、流光与显现裁切。
+ * 所有程序化构件（石、灰泥、木、瓦）都走这一套，保证质感一致。
+ * relief > 0 时再叠一层浮雕（数值为浮雕最高处的凸起，单位米）：几何体需带 uv 与 aTile。
+ */
+export function patchSurface(mat, opts = {}) {
+  const o = {
+    detailScale: 1.0, // 每米平铺次数
+    macroScale: 0.13,
+    bump: 0.35,
+    mottle: 0.16,
+    weather: 1.0,
+    topDirt: 1.0,
+    streak: 1.0,
+    roughAge: 0.22,
+    ageTint: [0.72, 0.7, 0.64],
+    relief: 0,
+    reliefShade: 0.42,
+    leafy: 0, // > 0：表面贴一层小叶（绿篱、整形树），数值为每米平铺次数
+    lived: null, // 落成之后的样子：{ tone 整体深浅, tint 本色, cloud 云纹, grime 使用痕迹, block 块间色差, floors 两层地面标高 }
+    ashlar: null, // [一皮石高, 一块石长]：给整件的大构件划出错缝的石块
+    bronze: null, // { verdigris 铜绿的多少, patina 包浆的深浅 }：几何体需带 aBake（Blender 雕像才有）
+    uvMode: null, // 'tile' 屋瓦 | 'soffit' 檐底的椽子 | 'paint' 额枋彩画：几何体需带 uv（见 geo/roof.js）
+    ...opts,
+  };
+  const uniforms = {
+    uYDetail: { value: new THREE.Vector4(o.detailScale, o.macroScale, o.bump, o.mottle) },
+    uYWeatherP: { value: new THREE.Vector4(o.weather, o.topDirt, o.streak, o.roughAge) },
+    uYAgeTint: { value: new THREE.Vector3(...o.ageTint) },
+  };
+  if (o.relief > 0) {
+    mat.defines = { ...(mat.defines || {}), Y_RELIEF: 1 };
+    // 贴图里存的是"每像素高度差 × K"；乘上图集边长、除以 K、再乘真实凸起高度，得到"米 / 单位图集 uv"
+    uniforms.uYReliefP = { value: new THREE.Vector2((o.relief * RELIEF_SIZE) / RELIEF_GRAD_K, o.reliefShade) };
+  }
+  if (o.leafy > 0) {
+    mat.defines = { ...(mat.defines || {}), Y_LEAFY: 1 };
+    uniforms.uYLeaf = { value: o.leafy };
+  }
+  if (o.lived) {
+    const l = { tone: 1, tint: [1, 1, 1], cloud: 0.1, grime: 1, block: 0.08, floors: [0, 0], ...o.lived };
+    mat.defines = { ...(mat.defines || {}), Y_LIVED: 1 };
+    uniforms.uYLived = { value: new THREE.Vector4(l.tone, l.cloud, l.grime, l.block) };
+    uniforms.uYLivedTint = { value: new THREE.Vector3(...l.tint) };
+    uniforms.uYFloor = { value: new THREE.Vector2(...l.floors) };
+  }
+  if (o.uvMode) {
+    mat.defines = { ...(mat.defines || {}), Y_UV: 1, [{ tile: 'Y_TILE', soffit: 'Y_SOFFIT', paint: 'Y_PAINT' }[o.uvMode]]: 1 };
+  }
+  if (o.bronze) {
+    const br = { verdigris: 0.7, patina: 0.6, ...o.bronze };
+    mat.defines = { ...(mat.defines || {}), Y_BRONZE: 1 };
+    uniforms.uYBronze = { value: new THREE.Vector4(br.verdigris, br.patina, 0, 0) };
+  }
+  if (o.ashlar) {
+    mat.defines = { ...(mat.defines || {}), Y_ASHLAR: 1 };
+    uniforms.uYAshlar = { value: new THREE.Vector2(...o.ashlar) };
+  }
+  mat.userData.yUniforms = uniforms;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uDetail = shared.uDetail;
+    shader.uniforms.uWeather = shared.uWeather;
+    shader.uniforms.uTime = shared.uTime;
+    shader.uniforms.uGlowColor = shared.uGlowColor;
+    if (o.relief > 0) shader.uniforms.uRelief = shared.uRelief;
+    if (o.leafy > 0) shader.uniforms.uHedgeTex = shared.uHedgeTex;
+    if (o.uvMode === 'paint') shader.uniforms.uPaintTex = shared.uPaintTex;
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${FRAG_COLOR}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n#ifdef Y_BRONZE\n  metalnessFactor *= yBrM;\n#endif\n#ifdef Y_PAINT\n  metalnessFactor = mix( metalnessFactor, 1.0, yGloss );\n#endif')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
+  };
+  mat.customProgramCacheKey = () => 'ymy-surface-3' + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '');
+  return mat;
+}
+
+// 阴影也要跟着"显现"裁切，否则还没出现的墙会先投下影子
+let revealDepth = null;
+export function getRevealDepthMaterial() {
+  if (revealDepth) return revealDepth;
+  revealDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  revealDepth.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aFx;\nattribute float aH;\nvarying float vYHide;\nvarying float vYH;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvYHide = aFx.y;\nvYH = aH;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vYHide;\nvarying float vYH;')
+      .replace('void main() {', 'void main() {\n  if ( vYHide > 0.001 && vYH > ( 1.0 - vYHide ) * 1.12 - 0.06 ) discard;');
+  };
+  revealDepth.customProgramCacheKey = () => 'ymy-reveal-depth';
+  return revealDepth;
+}

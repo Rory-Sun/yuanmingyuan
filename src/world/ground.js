@@ -1,0 +1,281 @@
+import * as THREE from 'three';
+import { createNoise2D } from '../lib/noise.js';
+import { L, poolOutline, moundRuinHeight } from './layout.js';
+
+// 地面遮罩覆盖的世界范围（正方形）
+const MASK = { x0: -100, z0: -80, size: 200, res: 1024 };
+
+const smooth = (a, b, t) => {
+  const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+
+/**
+ * 地面遮罩：R = 条石铺地，G = 草坪，B = 今日遗址上被踩实的裸土。
+ * 用 2D 画布把总平面直接"画"出来，着色器按遮罩混合材质。
+ */
+function drawMask() {
+  const res = MASK.res;
+  const mk = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = res;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, res, res);
+    g.fillStyle = '#fff';
+    g.strokeStyle = '#fff';
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    return [c, g];
+  };
+  const k = res / MASK.size;
+  const X = (x) => (x - MASK.x0) * k;
+  const Z = (z) => (z - MASK.z0) * k;
+  const rect = (g, x0, z0, x1, z1) => g.fillRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k);
+  const poly = (g, pts) => {
+    g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1]))));
+    g.closePath();
+    g.fill();
+  };
+  const disc = (g, x, z, r) => {
+    g.beginPath();
+    g.arc(X(x), Z(z), r * k, 0, Math.PI * 2);
+    g.fill();
+  };
+  const line = (g, x0, z0, x1, z1, w) => {
+    g.lineWidth = w * k;
+    g.beginPath();
+    g.moveTo(X(x0), Z(z0));
+    g.lineTo(X(x1), Z(z1));
+    g.stroke();
+  };
+
+  const P = L.plaza;
+  const [cR, gR] = mk();
+  const [cG, gG] = mk();
+  const [cB, gB] = mk();
+
+  // ---- R：铺地 ----
+  poly(gR, poolOutline(120, 3.4, 0)); // 池畔（外缘取平滑的椭圆，不跟着菊花瓣起伏）
+  rect(gR, -14.5, L.niche.baseZ0, 14.5, 4.2); // 石龛前
+  rect(gR, -2.7, 17, 2.7, 50); // 中轴御路
+  rect(gR, P.x0 + 2, 33.4, P.x1 - 2, 37.4); // 东西横路
+  for (const t of L.towers) {
+    disc(gR, t.x, t.z, L.towerPoolR + 3.4); // 喷水塔环路
+  }
+  rect(gR, P.x0 + 1.5, 3, P.x0 + 5, P.z1 - 3); // 东西两条边路
+  rect(gR, P.x1 - 5, 3, P.x1 - 1.5, P.z1 - 3);
+  rect(gR, P.x0 + 1.5, P.z1 - 6.5, P.x1 - 1.5, P.z1 - 3); // 南边路
+  disc(gR, L.guan.x, L.guan.z - 3.5, 11); // 观水法前月台
+  rect(gR, -14, L.guan.z - 3, 14, L.guan.z + 3);
+  for (const s of [-1, 1]) rect(gR, s * 27 - 4.5, -1, s * 27 + 4.5, 6); // 大台阶落脚处
+
+  // ---- G：草坪（广场内除铺地以外的部分；着色器里铺地优先） ----
+  rect(gG, P.x0, P.z0, P.x1, P.z1);
+  rect(gG, L.site.x0, L.site.z0, L.site.x1, L.site.z1);
+
+  // ---- B：遗址上的裸土 ----
+  gB.filter = 'blur(10px)';
+  rect(gB, -70, 24, 70, 33); // 游人走出来的东西向土路
+  poly(gB, poolOutline(60, 1.5)); // 干涸的水池
+  rect(gB, -16, -3, 16, 5);
+  line(gB, 0, 30, 0, 56, 9);
+  disc(gB, L.guan.x, L.guan.z, 10);
+  for (const t of L.towers) disc(gB, t.x, t.z, 6.5);
+
+  const dR = gR.getImageData(0, 0, res, res).data;
+  const dG = gG.getImageData(0, 0, res, res).data;
+  const dB = gB.getImageData(0, 0, res, res).data;
+  const out = new Uint8Array(res * res * 4);
+  for (let i = 0; i < res * res; i++) {
+    out[i * 4] = dR[i * 4];
+    out[i * 4 + 1] = dG[i * 4];
+    out[i * 4 + 2] = dB[i * 4];
+    out[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(out, res, res, THREE.RGBAFormat);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const FRAG_PARS = /* glsl */ `
+uniform sampler2D uGDetail;
+uniform sampler2D uGMask;
+uniform float uGroundP;
+uniform vec3 uGRect;
+varying vec3 vGW;
+float gHash( vec2 p ) {
+  vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
+  q += dot( q, q.yzx + 33.33 );
+  return fract( ( q.x + q.y ) * q.z );
+}
+vec3 gPerturb( vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir ) {
+  vec3 sx = dFdx( surfPos );
+  vec3 sy = dFdy( surfPos );
+  vec3 r1 = cross( sy, surfNorm );
+  vec3 r2 = cross( surfNorm, sx );
+  float det = dot( sx, r1 ) * faceDir;
+  vec3 grad = sign( det ) * ( dHdxy.x * r1 + dHdxy.y * r2 );
+  return normalize( abs( det ) * surfNorm - grad );
+}
+`;
+
+const FRAG_COLOR = /* glsl */ `
+vec2 gp = vGW.xz;
+vec4 g1 = texture2D( uGDetail, gp * 0.37 );
+vec4 g2 = texture2D( uGDetail, gp * 0.047 + vec2( 0.37, 0.11 ) );
+vec4 g3 = texture2D( uGDetail, gp * 0.0083 + vec2( 0.71, 0.53 ) );
+vec4 g0 = texture2D( uGDetail, gp * 2.3 + vec2( 0.13, 0.57 ) ); // 草叶尺度的细颗粒
+vec2 gmuv = ( gp - uGRect.xy ) * uGRect.z;
+vec4 gm = vec4( 0.0 );
+if ( gmuv.x > 0.0 && gmuv.x < 1.0 && gmuv.y > 0.0 && gmuv.y < 1.0 ) gm = texture2D( uGMask, gmuv );
+float gPatch = g2.b * 0.6 + g3.b * 0.4;
+
+// 遗址：深秋的枯草与裸土（草色压得比直觉更暗，低角度阳光下才不会发荧光）
+vec3 gDry = mix( vec3( 0.15, 0.118, 0.056 ), vec3( 0.32, 0.25, 0.118 ), g1.a * 0.55 + g0.a * 0.45 );
+gDry = mix( gDry, vec3( 0.095, 0.10, 0.05 ), smoothstep( 0.5, 0.78, gPatch ) );
+gDry = mix( gDry, vec3( 0.29, 0.25, 0.14 ), smoothstep( 0.6, 0.9, g3.b ) * 0.5 );
+vec3 gEarth = mix( vec3( 0.16, 0.122, 0.08 ), vec3( 0.285, 0.228, 0.155 ), g1.b );
+float gBare = clamp( gm.b * 1.15 + ( g2.b - 0.5 ) * 0.9 * gm.b + smoothstep( 0.68, 0.8, g2.b ) * 0.22, 0.0, 1.0 );
+vec3 gRuin = mix( gDry, gEarth, gBare );
+
+// 盛世：修剪齐整的草坪与条石铺地
+// 草坪不是一块绿塑料，但也没有一条深一条浅的剪草条纹 —— 那是十九世纪有了滚筒剪草机以后的事，乾隆年间是用镰刀打草：
+//   几米见方的地方长势不匀，有深有浅、有偏黄的；
+//   凑近了是一粒粒草叶的明暗；压低了看，远处的草面泛白（看到的多是草尖）。
+float gGrow = smoothstep( 0.28, 0.72, g2.b * 0.55 + g1.b * 0.45 );
+vec3 gLawn = mix( vec3( 0.06, 0.097, 0.031 ), vec3( 0.097, 0.14, 0.045 ), gGrow );
+gLawn *= 0.56 + 0.52 * g0.a + 0.36 * g1.a;
+gLawn = mix( gLawn, vec3( 0.135, 0.15, 0.05 ), smoothstep( 0.58, 0.85, g3.b ) * 0.3 );
+gLawn = mix( gLawn, vec3( 0.048, 0.082, 0.03 ), smoothstep( 0.6, 0.9, 1.0 - g3.b ) * 0.3 );
+float gGraze = pow( 1.0 - abs( dot( normalize( vViewPosition ), viewMatrix[1].xyz ) ), 3.0 );
+gLawn = mix( gLawn, gLawn * 1.5 + vec3( 0.012, 0.014, 0.004 ), gGraze * 0.7 );
+vec3 gMeadow = mix( vec3( 0.048, 0.07, 0.028 ), vec3( 0.095, 0.105, 0.046 ), gPatch );
+vec2 gsp = gp / vec2( 1.25, 0.62 );
+gsp.x += floor( gsp.y ) * 0.5;
+vec2 gsf = fract( gsp );
+float gJoint = smoothstep( 0.0, 0.025, gsf.x ) * smoothstep( 1.0, 0.975, gsf.x ) * smoothstep( 0.0, 0.05, gsf.y ) * smoothstep( 1.0, 0.95, gsf.y );
+vec3 gPaveC = vec3( 0.50, 0.468, 0.41 ) * ( 0.84 + 0.26 * gHash( floor( gsp ) ) ) * ( 0.82 + 0.36 * g1.b );
+gPaveC *= mix( 0.5, 1.0, gJoint );
+vec3 gRest = mix( gMeadow, gLawn, gm.g );
+gRest = mix( gRest, gPaveC, gm.r );
+// 草坪与铺地交界处一道深色的土边
+gRest *= 1.0 - 0.4 * smoothstep( 0.04, 0.3, gm.r ) * ( 1.0 - smoothstep( 0.3, 0.8, gm.r ) ) * gm.g;
+float gLawnK = gm.g * ( 1.0 - gm.r );
+
+// 复原像潮水一样从中轴向四周漫开
+float gDist = length( gp - vec2( 0.0, 14.0 ) );
+float gL = clamp( ( uGroundP * 330.0 - gDist ) / 46.0, 0.0, 1.0 );
+gL = gL * gL * ( 3.0 - 2.0 * gL );
+diffuseColor.rgb = mix( gRuin, gRest, gL );
+float gPave = gm.r * gL;
+gLawnK *= gL;
+// 长着草的地方（遗址上是没被踩秃的地，盛世是铺地以外）：给法线加上草叶尺度的细碎起伏
+float gGrassK = mix( 1.0 - gBare, 1.0 - gm.r, gL );
+`;
+
+const FRAG_ROUGH = /* glsl */ `
+roughnessFactor = mix( 1.0, 0.74, gPave );
+`;
+
+const FRAG_NORMAL = /* glsl */ `
+{
+  vec3 gGrad = vec3( g1.r * 2.0 - 1.0, 0.0, g1.g * 2.0 - 1.0 ) * mix( 0.42, 0.16, gPave ) + vec3( g2.r * 2.0 - 1.0, 0.0, g2.g * 2.0 - 1.0 ) * 0.3 * ( 1.0 - gPave );
+  gGrad += vec3( g0.r * 2.0 - 1.0, 0.0, g0.g * 2.0 - 1.0 ) * 0.5 * gGrassK; // 草叶的细碎起伏
+  vec2 gDH = vec2( dot( gGrad, dFdx( vGW ) ), dot( gGrad, dFdy( vGW ) ) );
+  normal = gPerturb( - vViewPosition, normal, gDH, faceDirection );
+}
+`;
+
+export function createGround(scene, textures) {
+  const hillNoise = createNoise2D(7);
+  const moundNoise2D = createNoise2D(71);
+  const moundNoise = (x, z) => moundNoise2D.fbm(x * 0.09 + 3.3, z * 0.09 + 8.1, 256, 3, 0.5);
+
+  // 场地本身是平的；远处是长春园北部的土山，把地平线遮住
+  const terrainHeight = (x, z) => {
+    const r = Math.hypot(x, z - 8);
+    const far = smooth(105, 330, r);
+    if (far <= 0) return 0;
+    const hills = hillNoise.fbm(x * 0.0042 + 3.1, z * 0.0042 + 7.7, 256, 4, 0.5) * 0.5 + 0.5;
+    const north = 0.35 + 0.65 * smooth(-30, -240, z);
+    return far * hills * 17 * north;
+  };
+  const groundY = (x, z) => Math.max(terrainHeight(x, z), moundRuinHeight(x, z, moundNoise));
+
+  const uniforms = {
+    uGDetail: { value: textures.ground },
+    uGMask: { value: drawMask() },
+    uGroundP: { value: 0 },
+    uGRect: { value: new THREE.Vector3(MASK.x0, MASK.z0, 1 / MASK.size) },
+  };
+  // 草和土几乎没有镜面反射：把高光压低，否则掠射角下整片地面会泛出天空的蓝光
+  const material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 1, metalness: 0, specularIntensity: 0.12 });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${FRAG_COLOR}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`);
+  };
+  material.customProgramCacheKey = () => 'ymy-ground';
+
+  // 大地
+  const geo = new THREE.PlaneGeometry(2600, 2600, 170, 170).rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setY(i, terrainHeight(pos.getX(i), pos.getZ(i)));
+  geo.computeVertexNormals();
+  const ground = new THREE.Mesh(geo, material);
+  ground.receiveShadow = true;
+  ground.matrixAutoUpdate = false;
+  scene.add(ground);
+
+  // 远瀛观高台的土丘：遗址状态是坍塌的夯土缓坡；复原时收拢进包砌的石台里
+  const t = L.terrace;
+  const mx0 = t.x0 - 10;
+  const mx1 = t.x1 + 10;
+  const mz0 = t.z0 - 10;
+  const mz1 = t.z1 + 9;
+  const nx = Math.round(mx1 - mx0);
+  const nz = Math.round(mz1 - mz0);
+  const mgeo = new THREE.PlaneGeometry(mx1 - mx0, mz1 - mz0, nx, nz).rotateX(-Math.PI / 2);
+  mgeo.translate((mx0 + mx1) / 2, 0, (mz0 + mz1) / 2);
+  const mp = mgeo.attributes.position;
+  const hRuin = new Float32Array(mp.count);
+  const hRest = new Float32Array(mp.count);
+  for (let i = 0; i < mp.count; i++) {
+    const x = mp.getX(i);
+    const z = mp.getZ(i);
+    hRuin[i] = moundRuinHeight(x, z, moundNoise) - 0.02;
+    const inside = x > t.x0 + 1.7 && x < t.x1 - 1.7 && z > t.z0 + 1.7 && z < t.z1 - 1.7;
+    hRest[i] = inside ? t.top - 0.5 : -0.6;
+  }
+  const mound = new THREE.Mesh(mgeo, material);
+  mound.receiveShadow = true;
+  mound.castShadow = true;
+  mound.matrixAutoUpdate = false;
+  scene.add(mound);
+
+  let lastMound = -1;
+  const setProgress = (p) => {
+    uniforms.uGroundP.value = smooth(0.04, 0.8, p);
+    const k = Math.round(smooth(0.03, 0.26, p) * 60) / 60;
+    if (k === lastMound) return;
+    lastMound = k;
+    for (let i = 0; i < mp.count; i++) mp.setY(i, hRuin[i] + (hRest[i] - hRuin[i]) * k);
+    mp.needsUpdate = true;
+    mgeo.computeVertexNormals();
+  };
+  setProgress(0);
+
+  return { ground, mound, material, uniforms, groundY, terrainHeight, setProgress };
+}

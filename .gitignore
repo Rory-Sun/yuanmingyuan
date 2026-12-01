@@ -1,0 +1,6 @@
+node_modules
+dist
+shots
+*.stackdump
+# 文档用的原图（十几张，共约 50MB）不进仓库
+docs/*.png

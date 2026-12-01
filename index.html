@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>圆明园 · 大水法 —— 从残垣到盛世</title>
+    <style>
+      :root {
+        --gold: #d8b36a;
+        --gold-dim: rgba(216, 179, 106, 0.55);
+        --ink: rgba(12, 11, 10, 0.62);
+        --line: rgba(255, 244, 220, 0.2);
+        --paper: #f3ead8;
+        --serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+        --kai: 'STKaiti', 'KaiTi', 'Kaiti SC', '楷体', var(--serif);
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #0b0c0e; overflow: hidden; color: var(--paper); font-family: var(--serif); -webkit-font-smoothing: antialiased; }
+      #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+      button { font: inherit; color: inherit; cursor: pointer; }
+
+      /* ---------- 开场 ---------- */
+      #veil { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #0b0b0c; transition: opacity 1.6s ease; }
+      #veil.gone { opacity: 0; pointer-events: none; }
+      #veil .seal { font-family: var(--kai); font-size: clamp(40px, 8vw, 84px); letter-spacing: 0.3em; text-indent: 0.3em; color: var(--paper); }
+      #veil .sub { font-size: 14px; letter-spacing: 0.5em; text-indent: 0.5em; color: var(--gold); }
+      #veil .bar { width: 180px; height: 1px; background: var(--line); overflow: hidden; }
+      #veil .bar i { display: block; width: 40%; height: 100%; background: var(--gold); animation: slide 1.4s ease-in-out infinite; }
+      @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+      /* ---------- 标题 ---------- */
+      #title { position: fixed; left: clamp(16px, 3vw, 44px); top: clamp(14px, 3vh, 36px); z-index: 10; pointer-events: none; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.75); }
+      #title .place { font-size: 13px; letter-spacing: 0.42em; color: var(--gold); }
+      #title h1 { margin: 8px 0 6px; font-family: var(--kai); font-weight: 400; font-size: clamp(32px, 5vw, 58px); letter-spacing: 0.12em; line-height: 1.1; }
+      #title .era { display: flex; align-items: baseline; gap: 14px; font-size: 15px; letter-spacing: 0.2em; }
+      #title .year { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(26px, 3.6vw, 40px); letter-spacing: 0.04em; color: var(--gold); font-variant-numeric: tabular-nums; }
+      #caption { margin-top: 12px; max-width: min(430px, 78vw); font-size: 14px; line-height: 1.9; letter-spacing: 0.06em; color: rgba(243, 234, 216, 0.88); min-height: 3.8em; }
+
+      /* ---------- 底部：复原按钮与时间轴 ---------- */
+      #dock { position: fixed; left: 50%; bottom: clamp(14px, 3.2vh, 34px); z-index: 10; transform: translateX(-50%); width: min(660px, 92vw); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+      #cta { position: relative; padding: 13px 38px 13px 42px; border: 1px solid var(--gold); border-radius: 2px; background: linear-gradient(180deg, rgba(40, 30, 14, 0.78), rgba(14, 11, 7, 0.82)); color: var(--paper); font-family: var(--kai); font-size: clamp(18px, 2.4vw, 23px); letter-spacing: 0.34em; backdrop-filter: blur(6px); transition: background 0.3s, box-shadow 0.3s, transform 0.2s; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 10px 34px rgba(0, 0, 0, 0.5); }
+      #cta::before, #cta::after { content: ''; position: absolute; top: 50%; width: 5px; height: 5px; background: var(--gold); transform: translateY(-50%) rotate(45deg); }
+      #cta::before { left: 16px; }
+      #cta::after { right: 16px; }
+      #cta:hover { background: linear-gradient(180deg, rgba(80, 58, 22, 0.86), rgba(30, 22, 10, 0.88)); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 34px rgba(216, 179, 106, 0.35); transform: translateY(-1px); }
+      #cta:active { transform: translateY(0); }
+      #cta.pulse { animation: breathe 2.8s ease-in-out infinite; }
+      @keyframes breathe { 0%, 100% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 10px rgba(216, 179, 106, 0.15); } 50% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 38px rgba(216, 179, 106, 0.5); } }
+
+      #timeline { width: 100%; padding: 12px 20px 10px; background: var(--ink); border: 1px solid var(--line); border-radius: 2px; backdrop-filter: blur(8px); }
+      #timeline .labels { display: flex; justify-content: space-between; font-size: 12.5px; letter-spacing: 0.14em; color: rgba(243, 234, 216, 0.8); margin-bottom: 8px; }
+      #timeline .labels b { font-weight: 400; color: var(--gold); font-family: Georgia, serif; margin-left: 4px; letter-spacing: 0.02em; }
+      #timeline .labels span:nth-child(2) { color: rgba(232, 150, 110, 0.9); }
+      #scrub { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0; background: transparent; cursor: pointer; }
+      #scrub::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--gold) var(--fill, 0%), rgba(255, 244, 220, 0.28) var(--fill, 0%)); }
+      #scrub::-moz-range-track { height: 2px; background: rgba(255, 244, 220, 0.28); }
+      #scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; background: #17130c; border: 1.5px solid var(--gold); transform: rotate(45deg); box-shadow: 0 0 12px rgba(216, 179, 106, 0.6); }
+      #scrub::-moz-range-thumb { width: 12px; height: 12px; background: #17130c; border: 1.5px solid var(--gold); border-radius: 0; transform: rotate(45deg); }
+
+      /* ---------- 右侧：机位与设置 ---------- */
+      #side { position: fixed; right: clamp(12px, 2.4vw, 34px); top: 50%; z-index: 10; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+      #side .group { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+      #side .head { font-size: 11.5px; letter-spacing: 0.4em; color: var(--gold-dim); text-align: right; margin: 6px 2px 2px; }
+      #side button { padding: 8px 14px 8px 16px; border: 1px solid var(--line); border-radius: 2px; background: var(--ink); font-size: 13.5px; letter-spacing: 0.22em; text-align: right; backdrop-filter: blur(6px); transition: border-color 0.25s, color 0.25s, background 0.25s; }
+      #side button:hover, #side button.on { border-color: var(--gold); color: var(--gold); background: rgba(30, 24, 12, 0.78); }
+      #side .row { display: flex; gap: 6px; justify-content: flex-end; }
+      #side .row button { padding: 7px 10px; letter-spacing: 0.1em; font-size: 12.5px; }
+
+      /* ---------- 景点标签与说明卡 ---------- */
+      #spots { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+      .spot { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; font-size: 13px; letter-spacing: 0.2em; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); white-space: nowrap; transition: opacity 0.4s; will-change: transform; }
+      .spot i { width: 9px; height: 9px; border: 1.5px solid var(--gold); background: rgba(20, 15, 8, 0.6); transform: rotate(45deg); box-shadow: 0 0 10px rgba(216, 179, 106, 0.7); transition: background 0.25s; }
+      .spot:hover i { background: var(--gold); }
+      .spot span { padding: 3px 9px; background: rgba(12, 11, 10, 0.5); border-left: 1px solid var(--gold-dim); }
+      .spot.hidden { opacity: 0; pointer-events: none; }
+      #card { position: fixed; left: clamp(16px, 3vw, 44px); bottom: clamp(120px, 22vh, 190px); z-index: 12; width: min(400px, 86vw); padding: 20px 22px 18px; background: rgba(13, 11, 9, 0.84); border: 1px solid var(--line); border-top: 2px solid var(--gold); backdrop-filter: blur(10px); opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity 0.35s, transform 0.35s; }
+      #card.show { opacity: 1; transform: none; pointer-events: auto; }
+      #card h2 { margin: 0 0 4px; font-family: var(--kai); font-weight: 400; font-size: 26px; letter-spacing: 0.16em; }
+      #card .when { font-size: 12.5px; letter-spacing: 0.2em; color: var(--gold); margin-bottom: 12px; }
+      #card p { margin: 0 0 10px; font-size: 14px; line-height: 1.95; letter-spacing: 0.04em; color: rgba(243, 234, 216, 0.9); }
+      #card .now { padding-top: 10px; border-top: 1px solid var(--line); color: rgba(243, 234, 216, 0.72); }
+      #card .close { position: absolute; right: 10px; top: 8px; width: 28px; height: 28px; border: 0; background: none; font-size: 18px; color: var(--gold-dim); }
+
+      #note { position: fixed; right: clamp(12px, 2.4vw, 34px); bottom: 10px; z-index: 8; font-size: 11px; letter-spacing: 0.08em; color: rgba(243, 234, 216, 0.42); pointer-events: none; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
+      #hint { position: fixed; left: 50%; top: clamp(14px, 3vh, 30px); z-index: 8; transform: translateX(-50%); font-size: 12px; letter-spacing: 0.3em; color: rgba(243, 234, 216, 0.6); pointer-events: none; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); transition: opacity 1s; }
+
+      body.ui-off #title, body.ui-off #dock, body.ui-off #side, body.ui-off #spots, body.ui-off #note, body.ui-off #hint, body.ui-off #card { opacity: 0; pointer-events: none; }
+      #title, #dock, #side, #note { transition: opacity 0.6s; }
+
+      @media (max-width: 760px) {
+        #side { top: auto; bottom: 168px; transform: none; }
+        #side .head, #side .extra { display: none; }
+        #side button { padding: 6px 10px; font-size: 12px; }
+        #caption { font-size: 13px; }
+        #hint, #note { display: none; }
+        #card { bottom: 176px; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene" tabindex="0"></canvas>
+
+    <div id="veil">
+      <div class="seal">圆明园</div>
+      <div class="sub">长春园 · 西洋楼 · 大水法</div>
+      <div class="bar"><i></i></div>
+    </div>
+
+    <header id="title">
+      <div class="place">圆明园 · 长春园西洋楼</div>
+      <h1 id="heading">大水法遗址</h1>
+      <div class="era"><span class="year" id="year">2026</span><span id="reign">今日</span></div>
+      <div id="caption"></div>
+    </header>
+
+    <div id="hint">拖动旋转 · 滚轮缩放 · 右键平移</div>
+
+    <div id="spots"></div>
+    <aside id="card">
+      <button class="close" id="card-close" aria-label="关闭">×</button>
+      <h2 id="card-title"></h2>
+      <div class="when" id="card-when"></div>
+      <p id="card-then"></p>
+      <p class="now" id="card-now"></p>
+    </aside>
+
+    <nav id="side">
+      <div class="group" id="views">
+        <div class="head">机位</div>
+      </div>
+      <div class="group extra">
+        <div class="head">设置</div>
+        <div class="row" id="quality"></div>
+        <div class="row">
+          <button id="btn-sound" title="环境声">声音 · 关</button>
+          <button id="btn-full" title="全屏">全屏</button>
+        </div>
+      </div>
+    </nav>
+
+    <footer id="dock">
+      <button id="cta" class="pulse">复原 · 重返乾隆盛世</button>
+      <div id="timeline">
+        <div class="labels">
+          <span>今日遗址<b>2026</b></span>
+          <span>焚毁<b>1860</b></span>
+          <span>落成<b>1783</b></span>
+        </div>
+        <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="时间轴" />
+      </div>
+    </footer>
+
+    <div id="note">依据乾隆朝西洋楼铜版画与遗址现状所作的艺术复原 · 色彩与细部含推测</div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,1192 @@
+import * as THREE from 'three';
+import { RNG } from '../lib/rng.js';
+import { createNoise2D } from '../lib/noise.js';
+import { shared } from '../core/shared.js';
+import { L, inPool } from './layout.js';
+
+/**
+ * 植被：树、枯草。
+ * 今天的遗址上是油松、侧柏和槐树，深秋草木枯黄；乾隆年间的西洋楼则是修剪齐整的法式园林。
+ * 复原进度同时驱动"季节"：枯黄 → 葱绿；只属于今天的树隐去，只属于盛世的树长出。
+ *
+ * 一棵树 = 枝干 + 几十团"叶簇"。
+ *   叶簇是始终正对镜头的小面片（侧看不会露出纸片的边），贴的是一小枝叶子的图：
+ *   槐树是羽状复叶，油松是一把把针叶，侧柏是扁平的鳞叶小枝 —— 都是用 2D 画布一片片画出来的。
+ *   图里除了明暗，还记着每片叶子各自的朝向：叶片是一片片朝向各异的小平面，
+ *   向阳的亮、侧着的暗、背光的被照透，树冠才有"碎"而"闪"的质感，而不是一团均匀的绿。
+ *   每团叶簇另有一条"树冠向外"的法线和一个"埋得多深"的系数，整个树冠因此像一个体积那样受光。
+ */
+
+// ---------- 叶簇图集（2×2：槐叶 / 松针 / 柏枝 / 树皮） ----------
+// 每格 R = 明暗，G、B = 叶面朝向（x、y），A = 镂空
+const AT = 512;
+
+function makeFoliageAtlas() {
+  const S = AT * 2;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  g.lineCap = 'round';
+  const col = (l, nx = 0, ny = 0) => `rgb(${Math.round(Math.max(0, Math.min(1, l)) * 255)},${Math.round(128 + Math.max(-1, Math.min(1, nx)) * 110)},${Math.round(128 + Math.max(-1, Math.min(1, ny)) * 110)})`;
+  const tile = (ox, oy, fn) => {
+    g.save();
+    g.beginPath();
+    g.rect(ox, oy, AT, AT);
+    g.clip();
+    g.translate(ox, oy);
+    fn();
+    g.restore();
+  };
+  // 一片叶子的随机朝向，再叠上 bias（这片叶子在簇里的位置：越靠外越朝外，整簇因此像鼓起来的一团）
+  const facet = (rng, bias, k = 0.62) => {
+    const a = rng.range(0, Math.PI * 2);
+    const t = rng.range(0.1, 0.8) * k;
+    return [Math.cos(a) * t + bias[0], Math.sin(a) * t + bias[1]];
+  };
+  // 一片尖卵形的小叶：沿中脉微微对折，两半明暗、朝向略有不同
+  const leaflet = (x, y, ang, len, wid, l, n) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(ang);
+    g.fillStyle = col(l, n[0], n[1]);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(len * 0.4, -wid * 1.3, len, 0);
+    g.quadraticCurveTo(len * 0.4, wid * 1.3, 0, 0);
+    g.fill();
+    g.fillStyle = col(l * 0.8, n[0] * 0.55, n[1] * 0.55);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(len * 0.4, wid * 1.3, len, 0);
+    g.closePath();
+    g.fill();
+    g.restore();
+  };
+  const C = AT / 2;
+
+  // 槐：一小枝羽状复叶。暗的先画（靠后），亮的后画（靠前）
+  tile(0, 0, () => {
+    const rng = new RNG(808);
+    const R = AT * 0.46;
+    g.lineWidth = 2.4;
+    for (let i = 0; i < 7; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const r = R * rng.range(0.45, 0.7);
+      g.strokeStyle = col(0.3);
+      g.beginPath();
+      g.moveTo(C + rng.gauss() * 10, C + rng.gauss() * 10);
+      g.quadraticCurveTo(C + Math.cos(a) * r * 0.5 + rng.gauss() * 14, C + Math.sin(a) * r * 0.5 + rng.gauss() * 14, C + Math.cos(a) * r, C + Math.sin(a) * r + r * 0.12);
+      g.stroke();
+    }
+    const leaves = [];
+    for (let i = 0; i < 118; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const r = Math.pow(rng.next(), 0.7) * R * 0.58;
+      leaves.push({ x: C + Math.cos(a) * r, y: C + Math.sin(a) * r * 0.94, out: a, l: rng.next() });
+    }
+    leaves.sort((p, q) => p.l - q.l);
+    for (const lf of leaves) {
+      // 一半朝外，一半随意：都朝外的话整簇像一朵放射的花，重复起来一眼就认得出
+      const dir = rng.chance(0.5) ? lf.out + rng.gauss() * 0.8 : rng.range(0, Math.PI * 2);
+      let dx = Math.cos(dir);
+      let dy = Math.sin(dir) * 0.9 + 0.38; // 下垂
+      const dl = Math.hypot(dx, dy);
+      dx /= dl;
+      dy /= dl;
+      const len = rng.range(36, 70);
+      const l = 0.3 + 0.7 * lf.l;
+      const bias = [((lf.x + dx * len * 0.5 - C) / R) * 0.5, (-(lf.y + dy * len * 0.5 - C) / R) * 0.5];
+      const base = Math.atan2(dy, dx);
+      g.strokeStyle = col(l * 0.5, bias[0], bias[1]);
+      g.lineWidth = 1.3;
+      g.beginPath();
+      g.moveTo(lf.x, lf.y);
+      g.lineTo(lf.x + dx * len, lf.y + dy * len);
+      g.stroke();
+      const pairs = 5 + rng.int(0, 3);
+      for (let k = 0; k <= pairs; k++) {
+        const t = (k + 0.7) / (pairs + 0.9);
+        const px = lf.x + dx * len * t;
+        const py = lf.y + dy * len * t;
+        const ll = len * rng.range(0.2, 0.27) * (1 - 0.25 * t);
+        for (const sgn of [-1, 1]) leaflet(px, py, base + sgn * rng.range(0.85, 1.2), ll, ll * 0.3, l * rng.range(0.82, 1.12), facet(rng, bias));
+      }
+      leaflet(lf.x + dx * len, lf.y + dy * len, base, len * 0.24, len * 0.07, l * 1.06, facet(rng, bias));
+    }
+  });
+
+  // 油松：一把把针叶，生在枝梢的后大半段，朝上的针更亮
+  tile(AT, 0, () => {
+    const rng = new RNG(809);
+    const shoots = [];
+    // 枝梢多而短、朝向各异：整团的轮廓是一蓬毛茸茸的圆，而不是一颗放射的星
+    for (let i = 0; i < 30; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const r0 = Math.sqrt(rng.next()) * 118;
+      const dir = rng.chance(0.6) ? a + rng.gauss() * 0.7 : rng.range(0, Math.PI * 2);
+      shoots.push({ a: dir, x: C + Math.cos(a) * r0, y: C + Math.sin(a) * r0 * 0.86, len: rng.range(56, 92), l: rng.next() });
+    }
+    shoots.sort((p, q) => p.l - q.l);
+    for (const s of shoots) {
+      const dx = Math.cos(s.a);
+      const dy = Math.sin(s.a) * 0.86;
+      const base = Math.atan2(dy, dx);
+      g.strokeStyle = col(0.26);
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(s.x, s.y);
+      g.lineTo(s.x + dx * s.len * 0.8, s.y + dy * s.len * 0.8);
+      g.stroke();
+      const l0 = 0.34 + 0.66 * s.l;
+      g.lineWidth = 1.35;
+      for (let k = 0; k < 64; k++) {
+        const t = rng.range(0.22, 1.0);
+        const px = s.x + dx * s.len * 0.8 * t;
+        const py = s.y + dy * s.len * 0.8 * t;
+        const na = base + rng.range(-1.3, 1.3) * (1 - 0.4 * t);
+        const nl = rng.range(30, 46);
+        const up = -Math.sin(na);
+        const side = rng.chance(0.5) ? 1 : -1;
+        // 针叶是细圆柱：受光方向取垂直于针的方向，再偏向上
+        g.strokeStyle = col(l0 * (0.78 + 0.26 * up) * rng.range(0.85, 1.1), -Math.sin(na) * 0.45 * side, -Math.cos(na) * 0.45 * side + 0.3);
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(px + Math.cos(na) * nl, py + Math.sin(na) * nl);
+        g.stroke();
+      }
+    }
+  });
+
+  // 侧柏：扁平的鳞叶小枝，一片片像小扇子，大多朝上
+  tile(0, AT, () => {
+    const rng = new RNG(810);
+    const sprays = [];
+    for (let i = 0; i < 52; i++) sprays.push({ x: C + rng.gauss() * 56, y: C + 62 + rng.gauss() * 74, a: -Math.PI / 2 + rng.gauss() * 0.42, len: rng.range(84, 136), l: rng.next() });
+    sprays.sort((p, q) => p.l - q.l);
+    for (const s of sprays) {
+      const x0 = Math.max(70, Math.min(AT - 70, s.x));
+      const y0 = Math.max(C - 30, Math.min(AT - 40, s.y));
+      const dx = Math.cos(s.a);
+      const dy = Math.sin(s.a);
+      const l0 = 0.3 + 0.7 * s.l;
+      const bias = [((x0 - C) / C) * 0.55, 0.25];
+      const n = Math.floor(s.len / 6.5);
+      for (let k = 0; k < n; k++) {
+        const t = k / n;
+        const px = x0 + dx * s.len * t;
+        const py = y0 + dy * s.len * t;
+        const bl = (26 - 20 * t) * rng.range(0.75, 1.15);
+        const sgn = k % 2 ? 1 : -1;
+        const ba = s.a + sgn * rng.range(0.55, 0.85);
+        const f = facet(rng, bias, 0.5);
+        g.strokeStyle = col(l0 * rng.range(0.8, 1.12), f[0], f[1]);
+        g.lineWidth = 3.3 - 1.4 * t;
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(px + Math.cos(ba) * bl, py + Math.sin(ba) * bl);
+        g.stroke();
+      }
+      g.strokeStyle = col(l0 * 0.9, bias[0], bias[1]);
+      g.lineWidth = 2.4;
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.lineTo(x0 + dx * s.len, y0 + dy * s.len);
+      g.stroke();
+    }
+  });
+
+  // 树皮：不透明，纵向的裂沟与棱
+  tile(AT, AT, () => {
+    const rng = new RNG(811);
+    g.fillStyle = col(0.5);
+    g.fillRect(0, 0, AT, AT);
+    for (let i = 0; i < 1100; i++) {
+      const dark = rng.chance(0.6);
+      const x = rng.range(0, AT);
+      const y = rng.range(-40, AT);
+      const len = rng.range(18, 90);
+      g.strokeStyle = col(dark ? rng.range(0.24, 0.42) : rng.range(0.54, 0.7), dark ? 0 : rng.range(-0.5, 0.5), 0);
+      g.lineWidth = dark ? rng.range(1, 3) : rng.range(1.5, 4.5);
+      g.beginPath();
+      g.moveTo(x, y);
+      g.bezierCurveTo(x + rng.range(-7, 7), y + len * 0.33, x + rng.range(-7, 7), y + len * 0.66, x + rng.range(-5, 5), y + len);
+      g.stroke();
+    }
+  });
+
+  // 画布 → 贴图。镂空处的颜色填成该格的平均叶色：否则缩小时叶缘会混进黑色，出现黑边
+  const src = g.getImageData(0, 0, S, S).data;
+  const out = new Uint8Array(S * S * 4);
+  const mean = [];
+  for (const [ox, oy] of [[0, 0], [AT, 0], [0, AT], [AT, AT]]) {
+    let r = 0;
+    let gg = 0;
+    let b = 0;
+    let n = 0;
+    for (let y = oy; y < oy + AT; y += 3) {
+      for (let x = ox; x < ox + AT; x += 3) {
+        const i = (y * S + x) * 4;
+        if (src[i + 3] > 200) {
+          r += src[i];
+          gg += src[i + 1];
+          b += src[i + 2];
+          n++;
+        }
+      }
+    }
+    mean.push(n ? [r / n, gg / n, b / n] : [128, 128, 128]);
+  }
+  for (let y = 0; y < S; y++) {
+    const row = (S - 1 - y) * S; // 上下翻转：画布的顶边是贴图的 v = 1
+    for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4;
+      const o = (row + x) * 4;
+      const a = src[i + 3];
+      if (a < 10) {
+        const m = mean[(y >= AT ? 2 : 0) + (x >= AT ? 1 : 0)];
+        out[o] = m[0];
+        out[o + 1] = m[1];
+        out[o + 2] = m[2];
+        out[o + 3] = 0;
+      } else {
+        out[o] = src[i];
+        out[o + 1] = src[i + 1];
+        out[o + 2] = src[i + 2];
+        out[o + 3] = a;
+      }
+    }
+  }
+  const tex = new THREE.DataTexture(out, S, S, THREE.RGBAFormat);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * 绿篱、整形树表面的小叶：密密地铺满整张图，四边能无缝相接（材质里按三个方向平铺）。
+ * 编码与叶簇图集相同：R 明暗，G、B 叶面朝向。
+ */
+function makeHedgeTexture() {
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  const rng = new RNG(606);
+  const col = (l, nx, ny) => `rgb(${Math.round(Math.max(0, Math.min(1, l)) * 255)},${Math.round(128 + Math.max(-1, Math.min(1, nx)) * 110)},${Math.round(128 + Math.max(-1, Math.min(1, ny)) * 110)})`;
+  g.fillStyle = col(0.12, 0, 0); // 叶隙：篱内的暗处
+  g.fillRect(0, 0, S, S);
+  const leaves = [];
+  for (let i = 0; i < 1500; i++) leaves.push({ x: rng.range(0, S), y: rng.range(0, S), a: rng.range(0, Math.PI * 2), len: rng.range(8, 13), l: rng.next() });
+  leaves.sort((p, q) => p.l - q.l); // 暗的先画（靠里），亮的后画（靠外）
+  for (const lf of leaves) {
+    const l = 0.22 + 0.78 * lf.l;
+    const ta = rng.range(0, Math.PI * 2);
+    const tt = rng.range(0.1, 0.75);
+    const nx = Math.cos(ta) * tt;
+    const ny = Math.sin(ta) * tt;
+    // 靠近边缘的叶子在对边再画一遍，贴图才能无缝相接
+    for (const ox of [-S, 0, S]) {
+      for (const oy of [-S, 0, S]) {
+        const x = lf.x + ox;
+        const y = lf.y + oy;
+        if (x < -16 || x > S + 16 || y < -16 || y > S + 16) continue;
+        g.save();
+        g.translate(x, y);
+        g.rotate(lf.a);
+        g.fillStyle = col(l, nx, ny);
+        g.beginPath();
+        g.ellipse(0, 0, lf.len / 2, lf.len * 0.3, 0, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = col(l * 1.18, nx, ny);
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.moveTo(-lf.len / 2, 0);
+        g.lineTo(lf.len / 2, 0);
+        g.stroke();
+        g.restore();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 图集里各小图的 UV 范围（留出边距，避免 mipmap 串色）
+const TILE = {
+  leaf: [0.008, 0.508, 0.492, 0.992],
+  needle: [0.508, 0.508, 0.992, 0.992],
+  cypress: [0.008, 0.008, 0.492, 0.492],
+  bark: [0.54, 0.04, 0.96, 0.46],
+};
+
+// ---------- 树的几何 ----------
+class TreeMesh {
+  constructor() {
+    this.pos = [];
+    this.nor = [];
+    this.uv = [];
+    this.off = [];
+    this.card = [];
+    this.shade = [];
+    this.kind = [];
+    this.idx = [];
+    this.barkRun = 0; // 沿枝干累计走过的长度（米）：让树皮纹理一段接一段连续
+  }
+
+  /** 一段枝干：seg 棱圆台，不封口 */
+  stick(a, b, r0, r1, seg = 5) {
+    const axis = new THREE.Vector3().subVectors(b, a);
+    const len = axis.length();
+    if (len < 1e-4) return;
+    axis.normalize();
+    const ref = Math.abs(axis.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const u = new THREE.Vector3().crossVectors(ref, axis).normalize();
+    const v = new THREE.Vector3().crossVectors(axis, u);
+    const t = TILE.bark;
+    const base = this.pos.length / 3;
+    // 每 5 米走完一遍贴图，到头折返（三角波），所以接头处纹理是连着的
+    const wave = (d) => {
+      const k = (d / 5) % 2;
+      return t[1] + (t[3] - t[1]) * (k > 1 ? 2 - k : k);
+    };
+    const v0 = wave(this.barkRun);
+    this.barkRun += len;
+    const v1 = wave(this.barkRun);
+    for (let k = 0; k <= seg; k++) {
+      const ang = (k / seg) * Math.PI * 2;
+      const n = new THREE.Vector3().addScaledVector(u, Math.cos(ang)).addScaledVector(v, Math.sin(ang));
+      const uu = t[0] + ((t[2] - t[0]) * k) / seg;
+      for (const [p, r, vv] of [[a, r0, v0], [b, r1, v1]]) {
+        this.pos.push(p.x + n.x * r, p.y + n.y * r, p.z + n.z * r);
+        this.nor.push(n.x, n.y, n.z);
+        this.uv.push(uu, vv);
+        this.off.push(0, 0);
+        this.card.push(1, 0, 0);
+        this.shade.push(1);
+        this.kind.push(1);
+      }
+    }
+    for (let k = 0; k < seg; k++) {
+      const i = base + k * 2;
+      this.idx.push(i, i + 2, i + 3, i, i + 3, i + 1);
+    }
+  }
+
+  /**
+   * 一团叶簇：一张正对镜头的面片。
+   *   c 中心；size 宽（米）；aspect 高宽比；n 受光用的"树冠向外"方向；shade 埋得多深（1 = 最外层）；
+   *   roll 允许随机转多大的角度（松针团、柏枝要保持上下方向，只能小转）
+   */
+  puff(c, size, tile, n, shade, rng, aspect = 1, roll = Math.PI) {
+    const a = rng.range(-roll, roll);
+    const flip = rng.chance(0.5) ? -1 : 1;
+    // 面片在树上的朝向是固定的：法线 n 朝树冠外，T 是面片自己的"右"（绕 n 转过 a 角），"上"尽量朝天。
+    // T 的长度兼作标记：2 = 贴图左右镜像
+    const nn = new THREE.Vector3(n.x, n.y, n.z).normalize();
+    const ref = Math.abs(nn.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const t0 = new THREE.Vector3().crossVectors(ref, nn).normalize();
+    const b0 = new THREE.Vector3().crossVectors(nn, t0);
+    const T = t0.multiplyScalar(Math.cos(a)).addScaledVector(b0, Math.sin(a)).multiplyScalar(flip < 0 ? 2 : 1);
+    const h = size / 2;
+    const base = this.pos.length / 3;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const ox = sx * h;
+      const oy = sy * h * aspect;
+      const u = (sx * flip + 1) / 2;
+      const v = (sy + 1) / 2;
+      this.pos.push(c.x, c.y, c.z);
+      this.nor.push(n.x, n.y, n.z);
+      this.uv.push(tile[0] + (tile[2] - tile[0]) * u, tile[1] + (tile[3] - tile[1]) * v);
+      this.off.push(ox, oy);
+      this.card.push(T.x, T.y, T.z);
+      this.shade.push(shade);
+      this.kind.push(0);
+    }
+    this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('aOff', new THREE.Float32BufferAttribute(this.off, 2));
+    g.setAttribute('aCard', new THREE.Float32BufferAttribute(this.card, 3));
+    g.setAttribute('aShade', new THREE.Float32BufferAttribute(this.shade, 1));
+    g.setAttribute('aKind', new THREE.Float32BufferAttribute(this.kind, 1));
+    g.setIndex(this.idx);
+    return g;
+  }
+}
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const randDir = (rng, upBias = 0) => {
+  const v = V(rng.gauss(), rng.gauss() + upBias, rng.gauss());
+  return v.lengthSq() < 1e-6 ? V(0, 1, 0) : v.normalize();
+};
+
+/**
+ * 槐树（阔叶）：约 10 米高。主干一路向上，大枝在三到五米之间错落地分出来，先上扬再平展；
+ * 每根大枝和它的侧枝梢头各托着一团叶，树冠因此是几个圆团攒成的，轮廓有凹有凸，枝干在叶隙里看得见。
+ * far = 远处用的简化版。
+ */
+function broadleaf(seed, far = false) {
+  const rng = new RNG(seed);
+  const m = new TreeMesh();
+  const seg = far ? 5 : 7;
+  // 主干：微微弯着向上，越来越细
+  const lean = V(rng.range(-0.5, 0.5), 0, rng.range(-0.5, 0.5));
+  const ys = [0.3, 1.9, 3.3, 4.6, 5.9, 7.2];
+  const rs = [0.27, 0.22, 0.19, 0.14, 0.085, 0.04];
+  const trunk = ys.map((y, i) => V(lean.x * (y / 7.2) ** 1.4 + (i ? rng.range(-0.12, 0.12) : 0), y, lean.z * (y / 7.2) ** 1.4 + (i ? rng.range(-0.12, 0.12) : 0)));
+  m.stick(V(trunk[0].x, -0.35, trunk[0].z), trunk[0], 0.44, rs[0], seg); // 根部外张
+  for (let i = 0; i < trunk.length - 1; i++) m.stick(trunk[i], trunk[i + 1], rs[i], rs[i + 1], i < 2 ? seg : 5);
+  const trunkAt = (y) => {
+    for (let i = 0; i < trunk.length - 1; i++) {
+      if (y <= trunk[i + 1].y) return trunk[i].clone().lerp(trunk[i + 1], (y - trunk[i].y) / (trunk[i + 1].y - trunk[i].y));
+    }
+    return trunk[trunk.length - 1].clone();
+  };
+  const crown = V(lean.x * 0.8, 6.3, lean.z * 0.8);
+  const lobes = [trunk[trunk.length - 1].clone().add(V(0, 0.5, 0))];
+  const nb = far ? 4 : 6;
+  for (let i = 0; i < nb; i++) {
+    const t = i / (nb - 1);
+    const from = trunkAt(2.9 + 2.5 * t + rng.range(-0.15, 0.15));
+    const a = i * 2.4 + rng.range(-0.35, 0.35); // 黄金角：上下相邻的大枝不朝同一边
+    const len = (3.5 - 1.3 * t) * rng.range(0.88, 1.12); // 下面的长而平，上面的短而陡
+    const rise = 1.0 + 1.3 * t;
+    const dir = V(Math.cos(a), 0, Math.sin(a));
+    const p1 = from.clone().addScaledVector(dir, len * 0.3).add(V(0, rise * 0.55, 0));
+    const p2 = from.clone().addScaledVector(dir, len * 0.68).add(V(rng.range(-0.2, 0.2), rise * 0.9, rng.range(-0.2, 0.2)));
+    const p3 = from.clone().addScaledVector(dir, len).add(V(0, rise, 0));
+    const r0 = 0.12 - 0.035 * t;
+    m.stick(from, p1, r0, r0 * 0.72, 5);
+    m.stick(p1, p2, r0 * 0.72, r0 * 0.48, 4);
+    m.stick(p2, p3, r0 * 0.48, 0.03, 4);
+    lobes.push(p3);
+    if (!far) {
+      const a2 = a + rng.range(0.7, 1.2) * (i % 2 ? 1 : -1);
+      const e2 = p1.clone().add(V(Math.cos(a2) * 1.5, rng.range(0.7, 1.4), Math.sin(a2) * 1.5));
+      m.stick(p1, e2, r0 * 0.5, 0.025, 4);
+      lobes.push(e2);
+    }
+  }
+  // 再补几团填空的（没有画枝，藏在叶子后面）
+  for (let i = 0; i < (far ? 2 : 3); i++) {
+    const d = randDir(rng, 0.6);
+    lobes.push(crown.clone().add(V(d.x * 2.2, d.y * 1.8 + 0.6, d.z * 2.2)));
+  }
+  const per = far ? 4 : 6;
+  for (const lobe of lobes) {
+    for (let j = 0; j < per; j++) {
+      const c = lobe.clone().add(V(rng.gauss() * 0.72, rng.gauss() * 0.5 + 0.15, rng.gauss() * 0.72));
+      const out = c.clone().sub(crown);
+      const depth = Math.min(1, out.length() / 3.6);
+      const hf = Math.min(1, Math.max(0, (c.y - 3.6) / 5.2));
+      const n = V(out.x / 3.8, out.y / 3.0 + 0.3, out.z / 3.8).normalize();
+      m.puff(c, rng.range(1.75, 2.35) * (far ? 1.3 : 1), TILE.leaf, n, (0.4 + 0.6 * depth) * (0.72 + 0.28 * hf), rng);
+    }
+  }
+  return m.build();
+}
+
+/**
+ * 油松：主干向一侧弯，下半截光秃；大枝一轮一轮平展，先微微下垂、梢头再翘起，
+ * 枝的后大半段托着一层层扁平的针叶团，树顶平阔如伞。
+ */
+function pine(seed, far = false) {
+  const rng = new RNG(seed);
+  const m = new TreeMesh();
+  const bend = V(rng.range(-0.9, 0.9), 0, rng.range(-0.9, 0.9));
+  const pts = [V(0, -0.35, 0), V(0, 0.3, 0), V(bend.x * 0.2, 2.6, bend.z * 0.2), V(bend.x * 0.65, 5.2, bend.z * 0.65), V(bend.x * 1.1, 7.6, bend.z * 1.1), V(bend.x * 1.25, 9.0, bend.z * 1.25)];
+  const rad = [0.46, 0.3, 0.26, 0.21, 0.14, 0.07];
+  for (let i = 0; i < pts.length - 1; i++) m.stick(pts[i], pts[i + 1], rad[i], rad[i + 1], far ? 5 : 6);
+  const trunkAt = (y) => {
+    for (let i = 1; i < pts.length - 1; i++) {
+      if (y <= pts[i + 1].y) return pts[i].clone().lerp(pts[i + 1], (y - pts[i].y) / (pts[i + 1].y - pts[i].y));
+    }
+    return pts[pts.length - 1].clone();
+  };
+  const crown = V(bend.x, 7.2, bend.z);
+  const tiers = far ? 3 : 5;
+  for (let i = 0; i < tiers; i++) {
+    const t = i / (tiers - 1);
+    const y = 4.3 + 4.3 * t;
+    const from = trunkAt(y);
+    const top = i === tiers - 1;
+    const nbr = top ? 4 : 3;
+    for (let k = 0; k < nbr; k++) {
+      const a = i * 2.1 + (k / nbr) * Math.PI * 2 + rng.range(-0.5, 0.5);
+      const len = (3.1 - 1.5 * t) * rng.range(0.75, 1.15) + (top ? 0.6 : 0);
+      const dir = V(Math.cos(a), 0, Math.sin(a));
+      const mid = from.clone().addScaledVector(dir, len * 0.55).add(V(rng.range(-0.15, 0.15), -0.14 * (1 - t) + rng.range(-0.08, 0.08), rng.range(-0.15, 0.15)));
+      const end = from.clone().addScaledVector(dir, len).add(V(0, 0.25 + 0.4 * t + rng.range(0, 0.25), 0));
+      const r0 = 0.085 - 0.04 * t;
+      m.stick(from, mid, r0, r0 * 0.6, 4);
+      m.stick(mid, end, r0 * 0.6, 0.02, 3);
+      const np = far ? 4 : 6;
+      for (let j = 0; j < np; j++) {
+        const u = rng.range(0.3, 1.12);
+        const at = u < 0.55 ? from.clone().lerp(mid, u / 0.55) : mid.clone().lerp(end, (u - 0.55) / 0.45);
+        const c = at.add(V(rng.gauss() * 0.5, rng.range(0.1, 0.36), rng.gauss() * 0.5));
+        const n = V((c.x - crown.x) * 0.45, 1, (c.z - crown.z) * 0.45).normalize();
+        m.puff(c, rng.range(1.6, 2.15) * (far ? 1.35 : 1), TILE.needle, n, 0.58 + 0.42 * t + rng.range(-0.06, 0.06), rng, 0.62, 0.3);
+      }
+    }
+  }
+  const tip = pts[pts.length - 1];
+  for (let j = 0; j < (far ? 3 : 5); j++) {
+    m.puff(tip.clone().add(V(rng.gauss() * 0.6, rng.range(0, 0.4), rng.gauss() * 0.6)), rng.range(1.6, 2.0), TILE.needle, V(rng.gauss() * 0.3, 1, rng.gauss() * 0.3).normalize(), 1, rng, 0.62, 0.3);
+  }
+  return m.build();
+}
+
+/** 侧柏：窄而密的树冠，下部鼓、向上收尖；鳞叶小枝一片片竖着 */
+function cypress(seed, far = false) {
+  const rng = new RNG(seed);
+  const m = new TreeMesh();
+  m.stick(V(0, -0.3, 0), V(0, 0.3, 0), 0.32, 0.2, far ? 5 : 6);
+  m.stick(V(0, 0.3, 0), V(0, 2.4, 0), 0.2, 0.12, far ? 5 : 6);
+  const rings = far ? 6 : 9;
+  for (let i = 0; i < rings; i++) {
+    const t = i / (rings - 1);
+    const y = 1.4 + 7.2 * t;
+    const r = 1.25 * Math.sin(Math.min(1, t * 1.15 + 0.2) * Math.PI * 0.6) * (1 - t * 0.62) + 0.1;
+    const n = t > 0.85 ? 2 : far ? 3 : 4;
+    for (let j = 0; j < n; j++) {
+      const a = (j / n) * Math.PI * 2 + i * 1.3 + rng.range(-0.4, 0.4);
+      const c = V(Math.cos(a) * r * 0.7, y + rng.range(-0.25, 0.25), Math.sin(a) * r * 0.7);
+      m.puff(c, rng.range(1.5, 1.9) * (1 - 0.35 * t) * (far ? 1.25 : 1), TILE.cypress, V(Math.cos(a), 0.3, Math.sin(a)).normalize(), 0.55 + 0.45 * t, rng, 1.35, 0.25);
+    }
+  }
+  // 中轴再补一串，免得侧看透光
+  for (let i = 0; i < (far ? 3 : 5); i++) {
+    const y = 2.2 + i * (far ? 2.2 : 1.4);
+    const a = rng.range(0, Math.PI * 2);
+    m.puff(V(0, y, 0), 1.7 * (1 - y / 14), TILE.cypress, V(Math.cos(a), 0.4, Math.sin(a)).normalize(), 0.5, rng, 1.35, 0.25);
+  }
+  return m.build();
+}
+
+// ---------- 材质 ----------
+const TREE_VERT_PARS = /* glsl */ `
+attribute vec2 aOff;   // 叶簇面片的角点偏移（米）；枝干为 0
+attribute vec3 aCard;  // 面片在树上的"右"方向（长度为 2 表示贴图左右镜像）
+attribute float aShade;
+attribute float aKind;
+attribute vec3 aTint; // x: 明暗  y: 入秋后变黄的程度  z: 色相偏移
+attribute vec2 aLife; // x: 今天存在  y: 盛世存在
+uniform float uTime;
+uniform float uGone;
+uniform float uGrow;
+uniform vec3 uSunDirW;
+varying vec2 vLUv;
+varying float vShade;
+varying float vKind;
+varying vec3 vTint;
+varying vec3 vCT; // 面片的右、上、法线（视空间），片元里把贴图上每片叶子的朝向转出来
+varying vec3 vCB;
+varying vec4 vCN; // w: 贴图是否左右镜像
+varying float vDist;
+`;
+const TREE_VERT_MAIN = /* glsl */ `
+vLUv = uv;
+vShade = aShade;
+vKind = aKind;
+vTint = aTint;
+float tLife = max( max( aLife.x * ( 1.0 - uGone ), aLife.y * uGrow ), aLife.x * aLife.y );
+transformed *= tLife;
+#ifdef USE_INSTANCING
+  vec3 tIp = instanceMatrix[3].xyz;
+  float tScale = length( instanceMatrix[0].xyz );
+#else
+  vec3 tIp = vec3( 0.0 );
+  float tScale = 1.0;
+#endif
+float tSway = sin( uTime * 1.1 + tIp.x * 0.31 + tIp.z * 0.27 ) * 0.6 + sin( uTime * 2.3 + tIp.x * 0.7 + position.y * 0.9 ) * 0.3;
+float tHf = clamp( position.y / 10.0, 0.0, 1.2 );
+transformed.x += tSway * 0.07 * tHf * tHf * ( 1.0 - aKind * 0.6 );
+transformed.z += tSway * 0.045 * tHf * tHf * ( 1.0 - aKind * 0.6 );
+`;
+// 叶簇的面片长在树上、朝树冠外，但会向镜头偏过来一些 —— 正对着的不动，侧着的最多偏到正对。
+// 所以绕着树走时，叶子的图案是跟着树转的（不再像贴在镜头上）；同时又不会出现侧看成一条线的纸片。
+const TREE_VERT_BILLBOARD = /* glsl */ `
+{
+  float tFl = sin( uTime * 1.6 + position.x * 3.1 + position.y * 2.3 + tIp.x * 0.9 ) * 0.05;
+  vec2 tO = aOff * ( tScale * tLife );
+  tO = vec2( tO.x - tO.y * tFl, tO.y + tO.x * tFl );
+  vec3 tV = normalize( - mvPosition.xyz );
+  vec3 tNf = normalize( transformedNormal );
+  vec3 tNb = normalize( tV + tNf * ( 0.62 * clamp( dot( tNf, tV ) * 3.0, -1.0, 1.0 ) ) );
+  #ifdef USE_INSTANCING
+    vec3 tT = mat3( modelViewMatrix ) * ( mat3( instanceMatrix ) * aCard );
+  #else
+    vec3 tT = mat3( modelViewMatrix ) * aCard;
+  #endif
+  tT -= tNb * dot( tT, tNb );
+  tT = dot( tT, tT ) > 1e-8 ? normalize( tT ) : vec3( 1.0, 0.0, 0.0 );
+  vec3 tB = cross( tNb, tT );
+  mvPosition.xyz += tT * tO.x + tB * tO.y;
+  gl_Position = projectionMatrix * mvPosition;
+  vDist = - mvPosition.z;
+  vCT = tT;
+  vCB = tB;
+  vCN = vec4( tNb, dot( aCard, aCard ) > 2.25 ? -1.0 : 1.0 );
+}
+`;
+// 查阴影时把叶簇朝太阳方向挪半米：面片正对着光，不挪的话会被自己和紧邻的叶簇挡成一片斑驳
+const TREE_VERT_SHADOW = /* glsl */ `
+#ifdef USE_SHADOWMAP
+  worldPosition.xyz += uSunDirW * ( 0.55 * tScale * ( 1.0 - aKind ) );
+#endif
+`;
+const TREE_FRAG_PARS = /* glsl */ `
+uniform sampler2D uAtlas;
+uniform float uSeason;
+uniform float uThin;
+uniform vec3 uSummer;
+uniform vec3 uAutumn;
+uniform vec3 uBark;
+uniform vec3 uSunDirV;
+uniform vec3 uSunColorF;
+uniform vec3 uAmbient;
+varying vec2 vLUv;
+varying float vShade;
+varying float vKind;
+varying vec3 vTint;
+varying vec3 vCT;
+varying vec3 vCB;
+varying vec4 vCN;
+varying float vDist;
+vec3 tLeaf;
+float tLeafK;
+vec4 tTex;
+`;
+const TREE_FRAG_COLOR = /* glsl */ `
+tTex = texture2D( uAtlas, vLUv );
+tLeafK = 1.0 - vKind;
+{
+  // 深秋落了一部分叶：先掉的是簇里靠后、颜色深的那些，枝条因此露出来
+  float tFall = uThin * vTint.y * ( 1.0 - uSeason );
+  if ( tLeafK > 0.5 && tTex.r < tFall ) discard;
+  // 远处提高保留比例：缩小的贴图里细碎的叶隙会把整团叶子"吃掉"
+  float tThr = mix( 0.5, 0.3, smoothstep( 25.0, 140.0, vDist ) );
+  float tCov = clamp( ( tTex.a - tThr ) / max( fwidth( tTex.a ), 0.0001 ) + 0.5, 0.0, 1.0 );
+  if ( tLeafK > 0.5 && tCov <= 0.0 ) discard;
+  diffuseColor.a = mix( 1.0, tCov, tLeafK );
+}
+vec3 tBase = mix( mix( uSummer, uAutumn, vTint.y ), uSummer, uSeason ) * vTint.x;
+tBase.r *= 1.0 + vTint.z * 0.42;
+tBase.g *= 1.0 + vTint.z * 0.1;
+tBase.b *= 1.0 - vTint.z * 0.3;
+// 亮的叶片偏黄绿，暗的偏青
+tLeaf = tBase * ( 0.22 + 1.2 * tTex.r ) * mix( vec3( 0.86, 0.96, 1.12 ), vec3( 1.2, 1.08, 0.7 ), tTex.r );
+vec3 tBark = uBark * ( 0.4 + 1.0 * tTex.r );
+diffuseColor.rgb = mix( tLeaf * vShade, tBark, vKind );
+`;
+// 法线：树冠向外的方向（给出体积感）掺上贴图里每片叶子自己的朝向（给出碎闪的质感）
+const TREE_FRAG_NORMAL = /* glsl */ `
+normal = normalize( vNormal );
+{
+  vec2 tN = ( tTex.gb * 2.0 - 1.0 ) * 1.16;
+  tN.x *= vCN.w;
+  vec3 tLn = normalize( vCT ) * tN.x + normalize( vCB ) * tN.y + normalize( vCN.xyz ) * sqrt( max( 0.05, 1.0 - dot( tN, tN ) ) );
+  normal = normalize( mix( normal + tLn * ( 0.85 * tLeafK ), normal, vKind ) );
+}
+`;
+const TREE_FRAG_EMISSIVE = /* glsl */ `
+{
+  vec3 tV = normalize( vViewPosition );
+  float tNL = dot( normal, uSunDirV );
+  vec3 tSun = uSunColorF * RECIPROCAL_PI;
+  // 透光：背着太阳的叶片被照透，偏黄绿；迎着太阳看时最明显
+  float tThru = clamp( - tNL, 0.0, 1.0 ) * ( 0.4 + 0.6 * pow( max( dot( tV, - uSunDirV ), 0.0 ), 2.0 ) );
+  totalEmissiveRadiance += tLeaf * vec3( 1.25, 1.1, 0.5 ) * tSun * tThru * 0.5 * tLeafK * vShade;
+  // 明暗交界放软：叶丛不是一个硬球
+  totalEmissiveRadiance += diffuseColor.rgb * tSun * ( clamp( tNL * 0.6 + 0.4, 0.0, 1.0 ) - max( tNL, 0.0 ) ) * 0.55 * tLeafK;
+  // 向阳的叶面有一点蜡质的反光
+  float tSp = pow( max( dot( normal, normalize( uSunDirV + tV ) ), 0.0 ), 22.0 ) * max( tNL, 0.0 );
+  totalEmissiveRadiance += tSun * tSp * 0.1 * tLeafK * vShade;
+  // 天光：朝上的多、朝下的少
+  float tUp = dot( normal, viewMatrix[1].xyz ) * 0.5 + 0.5;
+  totalEmissiveRadiance += diffuseColor.rgb * uAmbient * ( 0.5 + 0.6 * tUp );
+}
+`;
+
+function foliageMaterial(uniforms, { summer, autumn, bark, thin = 0 }) {
+  const u = { ...uniforms, uSummer: { value: new THREE.Color(...summer) }, uAutumn: { value: new THREE.Color(...autumn) }, uBark: { value: new THREE.Color(...bark) }, uThin: { value: thin } };
+  // 树叶用兰伯特光照 + 手动加天光、透光：比整套 PBR 省得多，核显上差别明显
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  mat.alphaToCoverage = true; // 开着多重采样时叶缘是柔的，不是锯齿
+  mat.shadowSide = THREE.DoubleSide;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);
+    shader.uniforms.uAmbient = shared.uAmbient;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${TREE_VERT_PARS}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${TREE_VERT_MAIN}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${TREE_VERT_BILLBOARD}`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n${TREE_VERT_SHADOW}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${TREE_FRAG_PARS}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${TREE_FRAG_COLOR}`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${TREE_FRAG_NORMAL}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${TREE_FRAG_EMISSIVE}`);
+  };
+  mat.customProgramCacheKey = () => 'ymy-foliage-3';
+  return mat;
+}
+
+function foliageDepthMaterial(uniforms) {
+  const mat = new THREE.MeshDepthMaterial();
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uAtlas = uniforms.uAtlas;
+    shader.uniforms.uGone = uniforms.uGone;
+    shader.uniforms.uGrow = uniforms.uGrow;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aOff;\nattribute vec3 aCard;\nattribute float aKind;\nattribute vec2 aLife;\nuniform float uGone;\nuniform float uGrow;\nvarying vec2 vLUv;\nvarying float vKind;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLUv = uv;\nvKind = aKind;\nfloat tLife = max( max( aLife.x * ( 1.0 - uGone ), aLife.y * uGrow ), aLife.x * aLife.y );\ntransformed *= tLife;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        #ifdef USE_INSTANCING
+          float tScale = length( instanceMatrix[0].xyz );
+          vec2 tT = ( mat3( modelViewMatrix ) * ( mat3( instanceMatrix ) * aCard ) ).xy;
+        #else
+          float tScale = 1.0;
+          vec2 tT = ( mat3( modelViewMatrix ) * aCard ).xy;
+        #endif
+        tT = dot( tT, tT ) > 1e-8 ? normalize( tT ) : vec2( 1.0, 0.0 );
+        vec2 tO = aOff * ( tScale * tLife );
+        mvPosition.xy += tT * tO.x + vec2( - tT.y, tT.x ) * tO.y;
+        gl_Position = projectionMatrix * mvPosition;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas;\nvarying vec2 vLUv;\nvarying float vKind;')
+      .replace('void main() {', 'void main() {\n  if ( vKind < 0.5 && texture2D( uAtlas, vLUv ).a < 0.42 ) discard;');
+  };
+  mat.customProgramCacheKey = () => 'ymy-foliage-depth-3';
+  return mat;
+}
+
+// ---------- 枯草丛 ----------
+function makeGrassTexture() {
+  const S = 128;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  const rng = new RNG(515);
+  for (let i = 0; i < 46; i++) {
+    const x0 = S / 2 + rng.gauss() * 16;
+    const lean = rng.gauss() * 26;
+    const hgt = rng.range(60, 122);
+    const l = Math.round(rng.range(0.45, 1) * 255);
+    g.strokeStyle = `rgb(${l},${l},${l})`;
+    g.lineWidth = rng.range(1.6, 3.2);
+    g.beginPath();
+    g.moveTo(x0, S);
+    g.quadraticCurveTo(x0 + lean * 0.3, S - hgt * 0.6, x0 + lean, S - hgt);
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+function grassGeometry() {
+  const pos = [];
+  const uv = [];
+  const nor = [];
+  for (let k = 0; k < 2; k++) {
+    const a = (k / 2) * Math.PI + 0.4;
+    const dx = Math.cos(a) * 0.5;
+    const dz = Math.sin(a) * 0.5;
+    const quad = [[-dx, 0, -dz, 0, 0], [dx, 0, dz, 1, 0], [dx, 0.62, dz, 1, 1], [-dx, 0.62, -dz, 0, 1]];
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      pos.push(quad[i][0], quad[i][1], quad[i][2]);
+      uv.push(quad[i][3], quad[i][4]);
+      nor.push(0, 1, 0);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+
+function grassMaterial(tex, uniforms) {
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGrassTex = { value: tex };
+    shader.uniforms.uAmbient = shared.uAmbient;
+    shader.uniforms.uTime = uniforms.uTime;
+    shader.uniforms.uGroundP = uniforms.uGroundP;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uGroundP;\nvarying vec2 vLUv;\nvarying vec3 vGCol;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vLUv = uv;
+        vGCol = instanceColor;
+        vec3 gIp = instanceMatrix[3].xyz;
+        // 与地面同一道"潮水"：复原漫过之处，荒草退去
+        float gW = clamp( ( uGroundP * 330.0 - length( gIp.xz - vec2( 0.0, 14.0 ) ) ) / 46.0, 0.0, 1.0 );
+        transformed *= 1.0 - gW * gW * ( 3.0 - 2.0 * gW );
+        float gS = sin( uTime * 1.7 + gIp.x * 0.9 + gIp.z * 0.7 ) + 0.5 * sin( uTime * 3.1 + gIp.x * 2.1 );
+        transformed.x += gS * 0.05 * uv.y * uv.y;
+        transformed.z += gS * 0.03 * uv.y * uv.y;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uGrassTex;\nuniform vec3 uAmbient;\nvarying vec2 vLUv;\nvarying vec3 vGCol;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        vec4 gTex = texture2D( uGrassTex, vLUv );
+        if ( gTex.a < 0.3 ) discard;
+        diffuseColor.rgb = vGCol * ( 0.45 + 0.75 * gTex.r ) * ( 0.55 + 0.6 * vLUv.y );
+        totalEmissiveRadiance += diffuseColor.rgb * uAmbient * 0.9;`,
+      )
+      .replace('#include <color_fragment>', '')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal );');
+  };
+  mat.customProgramCacheKey = () => 'ymy-grass';
+  return mat;
+}
+
+// ---------- 近处的草叶 ----------
+// 地面的草是"画"出来的，远看够了，走到跟前就是一张平面。所以在镜头周围十几米见方的范围里长出一根根真实的草叶：
+// 草丛的位置是固定在地上的，只是哪些被画出来随镜头移动（位置对一块方砖取模），走到哪里脚下都有草，数量却不变。
+// 草叶的高矮、颜色跟着地面走：遗址上是稀疏枯黄的荒草，盛世的草坪是又短又密的绿草，铺地和池子里不长。
+const BLADE_TILE = 11;
+
+function createBlades(scene, groundUniforms) {
+  const N = 18000;
+  const rng = new RNG(8128);
+  // 一丛三根：每根是一条两节、上尖下宽、向外弯的小带子
+  const pos = [];
+  const idx = [];
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + 0.5;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const lean = 0.2 + 0.22 * k;
+    const hgt = 1 - 0.22 * k;
+    const base = pos.length / 3;
+    const P = (side, t) => {
+      const w = 0.03 * (1 - t * 0.75) * side;
+      const out = 0.05 + lean * t * t;
+      pos.push(ca * out - sa * w, t * hgt, sa * out + ca * w);
+    };
+    P(-1, 0);
+    P(1, 0);
+    P(-1, 0.55);
+    P(1, 0.55);
+    pos.push(ca * (0.05 + lean), hgt, sa * (0.05 + lean));
+    idx.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 4);
+  }
+  const seed = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) seed.set([rng.next() * BLADE_TILE, rng.next() * BLADE_TILE, rng.next(), rng.next()], i * 4);
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geo.setIndex(idx);
+  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4));
+  geo.instanceCount = N;
+  const T = L.terrace;
+  const uniforms = {
+    uGMask: groundUniforms.uGMask,
+    uGRect: groundUniforms.uGRect,
+    uGroundP: groundUniforms.uGroundP,
+    uTime: shared.uTime,
+    uCamB: { value: new THREE.Vector3() },
+    uTer: { value: new THREE.Vector4(T.x0, T.z0, T.x1, T.z1) },
+    uTerM: { value: 10 }, // 高台四周不长草的范围：遗址上是坍塌的土坡（不是平地），复原后只是台脚
+  };
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.uniforms.uAmbient = shared.uAmbient;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec4 aSeed; // xy: 在方砖里的位置  z、w: 随机数
+        uniform sampler2D uGMask;
+        uniform vec3 uGRect;
+        uniform float uGroundP;
+        uniform float uTime;
+        uniform vec3 uCamB;
+        uniform vec4 uTer;
+        uniform float uTerM;
+        varying vec3 vBCol;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `
+        const float bT = ${BLADE_TILE.toFixed(1)};
+        vec2 bC = uCamB.xz + mod( aSeed.xy - uCamB.xz + bT * 0.5, bT ) - bT * 0.5;
+        float bD = length( bC - uCamB.xz );
+        vec2 bUv = ( bC - uGRect.xy ) * uGRect.z;
+        vec4 bM = vec4( 0.0 );
+        if ( bUv.x > 0.0 && bUv.x < 1.0 && bUv.y > 0.0 && bUv.y < 1.0 ) bM = textureLod( uGMask, bUv, 0.0 );
+        // 与地面同一道"潮水"：复原漫过之处，荒草换成草坪
+        float bL = clamp( ( uGroundP * 330.0 - length( bC - vec2( 0.0, 14.0 ) ) ) / 46.0, 0.0, 1.0 );
+        bL = bL * bL * ( 3.0 - 2.0 * bL );
+        float bTall = mix( 0.14, 0.4, aSeed.z ) * step( aSeed.w, 0.42 ); // 荒草：稀，高矮不齐
+        float bRuin = bTall * ( 1.0 - 0.92 * bM.b );
+        float bRest = mix( bTall * 0.7, mix( 0.055, 0.105, aSeed.z ), bM.g ) * ( 1.0 - bM.r );
+        float bH = mix( bRuin, bRest, bL );
+        bH *= 1.0 - smoothstep( bT * 0.34, bT * 0.48, bD ); // 方砖的边上渐渐矮下去，看不出边界
+        bH *= 1.0 - smoothstep( 96.0, 104.0, length( bC - vec2( 0.0, 8.0 ) ) ); // 场地之外是起伏的土山
+        bH *= 1.0 - step( uTer.x - uTerM, bC.x ) * step( bC.x, uTer.z + uTerM ) * step( uTer.y - uTerM, bC.y ) * step( bC.y, uTer.w + uTerM );
+        float bA = aSeed.w * 6.2832;
+        float bCa = cos( bA );
+        float bSa = sin( bA );
+        vec3 bP = vec3( bCa * position.x - bSa * position.z, position.y, bSa * position.x + bCa * position.z );
+        float bW = max( bH, 0.3 ) * step( 0.002, bH );
+        float bS = sin( uTime * 1.7 + bC.x * 0.9 + bC.y * 0.7 ) + 0.5 * sin( uTime * 3.1 + bC.x * 2.1 );
+        vec3 transformed = vec3( bC.x + bP.x * bW + bS * 0.05 * bH * position.y * position.y, bP.y * bH, bC.y + bP.z * bW + bS * 0.03 * bH * position.y * position.y );
+        vec3 bDry = mix( vec3( 0.3, 0.235, 0.085 ), vec3( 0.44, 0.34, 0.13 ), aSeed.z );
+        bDry = mix( bDry, vec3( 0.13, 0.16, 0.05 ), step( 0.3, aSeed.w ) * 0.8 );
+        vec3 bGreen = mix( vec3( 0.07, 0.112, 0.035 ), vec3( 0.12, 0.175, 0.055 ), fract( aSeed.z * 7.0 ) );
+        vBCol = mix( bDry, bGreen, bL ) * ( 0.72 + 0.6 * position.y );`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uAmbient;\nvarying vec3 vBCol;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = vBCol;\ntotalEmissiveRadiance += vBCol * uAmbient * 0.9;')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 );\nnormal = normalize( vNormal );');
+  };
+  mat.customProgramCacheKey = () => 'ymy-blades';
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return { mesh, uniforms, N };
+}
+
+// ---------- 布置 ----------
+export function createVegetation(scene, ground, groundUniforms) {
+  const t0 = performance.now();
+  const atlas = makeFoliageAtlas();
+  shared.uHedgeTex.value = makeHedgeTexture();
+  const atlasMs = Math.round(performance.now() - t0);
+  const uniforms = {
+    uAtlas: { value: atlas },
+    uTime: shared.uTime,
+    uSeason: { value: 0 },
+    uGone: { value: 0 },
+    uGrow: { value: 0 },
+    uSunDirV: { value: new THREE.Vector3(0, 1, 0) },
+    uSunDirW: shared.uSunDir,
+    uSunColorF: { value: new THREE.Color(1, 1, 1) },
+  };
+  const depthMat = foliageDepthMaterial(uniforms);
+  // 每种树两个近处的样子、一个远处用的简化样子。
+  // 颜色压得比直觉暗：低角度阳光下中等亮度的绿会发荧光
+  const species = {
+    broadleaf: { make: broadleaf, variants: [11, 23, 37], mat: foliageMaterial(uniforms, { summer: [0.075, 0.118, 0.036], autumn: [0.36, 0.25, 0.05], bark: [0.11, 0.09, 0.072], thin: 0.5 }) },
+    pine: { make: pine, variants: [5, 17, 41], mat: foliageMaterial(uniforms, { summer: [0.04, 0.076, 0.04], autumn: [0.058, 0.09, 0.042], bark: [0.17, 0.095, 0.065] }) },
+    cypress: { make: cypress, variants: [3, 29, 43], mat: foliageMaterial(uniforms, { summer: [0.036, 0.068, 0.036], autumn: [0.05, 0.08, 0.038], bark: [0.12, 0.092, 0.075] }) },
+  };
+
+  const T = L.terrace;
+  const P = L.plaza;
+  const S = L.site;
+  // 盛世时不能长树的地方：建筑、水池、广场铺地
+  const builtUp = (x, z) =>
+    (x > T.x0 - 3 && x < T.x1 + 3 && z > T.z0 - 3 && z < T.z1 + 9) ||
+    (x > P.x0 - 1 && x < P.x1 + 1 && z > P.z0 - 1 && z < P.z1 + 1) ||
+    inPool(x, z, 4);
+  // 今天也不长树的地方：石龛、残柱、土台顶、水池、游人道
+  const ruinClear = (x, z) =>
+    (x > T.x0 - 1 && x < T.x1 + 1 && z > T.z0 - 1 && z < T.z1 + 1) ||
+    (Math.abs(x) < 17 && z > -32 && z < 22) ||
+    (Math.abs(x) < 15 && z > 48 && z < 60) ||
+    (z > 22 && z < 35 && Math.abs(x) < 60) ||
+    L.towers.some((t) => Math.hypot(x - t.x, z - t.z) < 6);
+
+  const density = createNoise2D(4711);
+  const list = { broadleaf: [[], [], []], pine: [[], [], []], cypress: [[], [], []] };
+  const add = (kind, x, z, h, life, rng, autumn) => {
+    let v = rng.int(0, 1);
+    // 离场地一百多米开外的树用简化的样子：那么远看不出枝杈，省下一半的三角形
+    if (Math.hypot(x, z - 8) > 135) v = 2;
+    // 只属于今天的树长在坍塌的土台上，要落在土丘表面
+    const y = life[1] === 0 ? ground.groundY(x, z) - 0.15 : ground.terrainHeight(x, z);
+    list[kind][v].push({ x, y, z, s: h / (kind === 'cypress' ? 9 : 10), rot: rng.range(0, Math.PI * 2), life, tint: [rng.range(0.78, 1.18), autumn, rng.range(-1, 1)] });
+  };
+
+  // 1. 四周的林带：把地平线遮住，疏密由噪声决定（均匀是假的第一特征）
+  {
+    const rng = new RNG(1001);
+    let placed = 0;
+    for (let i = 0; i < 3600 && placed < 760; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const r = 62 + Math.pow(rng.next(), 1.5) * 270;
+      const x = Math.cos(a) * r;
+      const z = 8 + Math.sin(a) * r;
+      if (x > S.x0 && x < S.x1 && z > S.z0 && z < S.z1) continue;
+      const d = density.fbm(x * 0.012 + 5, z * 0.012 + 9, 256, 3, 0.5) * 0.5 + 0.5;
+      const near = r < 150 ? 1.35 : 1;
+      if (rng.next() > d * near * 1.2) continue;
+      const q = rng.next();
+      if (q < 0.5) add('broadleaf', x, z, rng.range(9, 16), [1, 1], rng, rng.range(0.35, 1));
+      else if (q < 0.82) add('pine', x, z, rng.range(8, 14), [1, 1], rng, 0);
+      else add('cypress', x, z, rng.range(7, 12), [1, 1], rng, 0);
+      placed++;
+    }
+  }
+  // 2. 只属于今天的树：遗址上自生的松、槐
+  {
+    const rng = new RNG(1002);
+    let placed = 0;
+    for (let i = 0; i < 900 && placed < 46; i++) {
+      const x = rng.range(S.x0, S.x1);
+      const z = rng.range(S.z0, S.z1);
+      if (ruinClear(x, z)) continue;
+      if (!builtUp(x, z) && rng.chance(0.5)) continue;
+      const q = rng.next();
+      if (q < 0.5) add('pine', x, z, rng.range(7, 12), [1, 0], rng, 0);
+      else if (q < 0.85) add('broadleaf', x, z, rng.range(7, 13), [1, 0], rng, rng.range(0.5, 1));
+      else add('cypress', x, z, rng.range(6, 9), [1, 0], rng, 0);
+      placed++;
+    }
+  }
+  // 3. 只属于盛世的树：围墙内对称成行的松柏与槐
+  {
+    const rng = new RNG(1003);
+    for (const sx of [-1, 1]) {
+      for (let z = S.z0 + 6; z < S.z1 - 4; z += 7.5) {
+        const x = sx * (S.x1 - 5 + rng.range(-0.6, 0.6));
+        add('cypress', x, z + rng.range(-0.8, 0.8), rng.range(8, 10), [0, 1], rng, 0);
+        if (!builtUp(sx * 49, z)) add('broadleaf', sx * (49 + rng.range(-1.5, 1.5)), z + 3.5, rng.range(10, 14), [0, 1], rng, 0.5);
+      }
+    }
+    for (let x = S.x0 + 8; x < S.x1 - 6; x += 8) {
+      add('pine', x + rng.range(-1, 1), S.z1 - 4, rng.range(9, 12), [0, 1], rng, 0);
+      if (Math.abs(x) > 30) add('pine', x + rng.range(-1, 1), S.z0 + 5, rng.range(9, 13), [0, 1], rng, 0);
+    }
+  }
+
+  const meshes = [];
+  const counts = {};
+  let tris = 0;
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const kind of Object.keys(species)) {
+    counts[kind] = 0;
+    species[kind].variants.forEach((seed, v) => {
+      const items = list[kind][v];
+      if (!items.length) return;
+      const geo = species[kind].make(seed, v === 2);
+      const tint = new Float32Array(items.length * 3);
+      const life = new Float32Array(items.length * 2);
+      const mesh = new THREE.InstancedMesh(geo, species[kind].mat, items.length);
+      // 由南向北排序：从广场看过去时近处的树先画，深度测试挡掉后面的，省掉大量重复着色
+      items.sort((a, b) => b.z - a.z);
+      items.forEach((it, i) => {
+        q.setFromAxisAngle(up, it.rot);
+        m4.compose(new THREE.Vector3(it.x, it.y, it.z), q, new THREE.Vector3(it.s, it.s * (0.9 + (it.tint[0] - 0.78) * 0.4), it.s));
+        mesh.setMatrixAt(i, m4);
+        tint.set(it.tint, i * 3);
+        life.set(it.life, i * 2);
+      });
+      geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3));
+      geo.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 2));
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.customDepthMaterial = depthMat;
+      scene.add(mesh);
+      meshes.push(mesh);
+      counts[kind] += items.length;
+      tris += (geo.index.count / 3) * items.length;
+    });
+  }
+
+  // 枯草丛
+  const grassTex = makeGrassTexture();
+  const grassMat = grassMaterial(grassTex, { uTime: shared.uTime, uGroundP: groundUniforms.uGroundP });
+  const grng = new RNG(2024);
+  const tufts = [];
+  const gn = createNoise2D(99);
+  const sstep = (a, b, v) => {
+    const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  };
+  for (let i = 0; i < 60000 && tufts.length < 8000; i++) {
+    const a = grng.range(0, Math.PI * 2);
+    const r = Math.pow(grng.next(), 0.62) * 84; // 越靠近遗址中心越密，远处交给地面贴图
+    const x = Math.cos(a) * r;
+    const z = 12 + Math.sin(a) * r;
+    // 有密有疏：一片长得旺，一片几乎是光地；游人踩实的土路上草稀，石缝、土台、池底草密
+    let d = 0.1 + 0.95 * sstep(-0.3, 0.3, gn.fbm(x * 0.05 + 2, z * 0.05 + 7, 256, 3, 0.55));
+    if (z > 24 && z < 33) d *= 0.22;
+    if (Math.abs(x) < 4 && z > 30 && z < 52) d *= 0.3;
+    if (grng.next() > d) continue;
+    const big = grng.next();
+    const kind = grng.next(); // 同一丛里的草是一个颜色：要黄都黄
+    const s0 = 0.5 + big * big * 1.3;
+    tufts.push([x, ground.groundY(x, z), z, s0, grng.range(0, Math.PI), grng.next(), kind]);
+    // 草是一丛一丛长的：身边再带出几棵小的，围成一簇
+    const more = grng.int(0, 3);
+    for (let k = 0; k < more; k++) {
+      const x2 = x + grng.gauss() * 0.42 * s0;
+      const z2 = z + grng.gauss() * 0.42 * s0;
+      tufts.push([x2, ground.groundY(x2, z2), z2, s0 * grng.range(0.5, 0.9), grng.range(0, Math.PI), grng.next(), kind]);
+    }
+  }
+  const grass = new THREE.InstancedMesh(grassGeometry(), grassMat, tufts.length);
+  const col = new THREE.Color();
+  tufts.forEach((t, i) => {
+    q.setFromAxisAngle(up, t[4]);
+    m4.compose(new THREE.Vector3(t[0], t[1] - 0.03, t[2]), q, new THREE.Vector3(t[3], t[3] * (0.7 + t[5] * 0.8), t[3]));
+    grass.setMatrixAt(i, m4);
+    // 枯黄为主，夹杂尚绿的
+    const k = t[6];
+    if (k < 0.72) col.setRGB(0.3 + t[5] * 0.16, 0.235 + t[5] * 0.1, 0.085 + t[5] * 0.04);
+    else col.setRGB(0.13 + t[5] * 0.06, 0.155 + t[5] * 0.05, 0.05);
+    grass.setColorAt(i, col);
+  });
+  grass.instanceColor.needsUpdate = true;
+  grass.frustumCulled = false;
+  grass.receiveShadow = true;
+  scene.add(grass);
+
+  const blades = createBlades(scene, groundUniforms);
+
+  const sunV = new THREE.Vector3();
+  return {
+    counts: { ...counts, treeTris: Math.round(tris), atlasMs, grass: tufts.length },
+    meshes,
+    atlas,
+    blades: blades.mesh,
+    /** 画质低时少长一些草叶 */
+    setDetail(quality) {
+      blades.mesh.geometry.instanceCount = quality === 'low' ? 7000 : blades.N;
+    },
+    setProgress(p) {
+      uniforms.uSeason.value = THREE.MathUtils.smoothstep(p, 0.25, 0.85);
+      uniforms.uGone.value = THREE.MathUtils.smoothstep(p, 0.06, 0.34);
+      uniforms.uGrow.value = THREE.MathUtils.smoothstep(p, 0.6, 0.92);
+      grass.visible = p < 0.82;
+      blades.uniforms.uTerM.value = 10 - 9.2 * THREE.MathUtils.smoothstep(p, 0.2, 0.34);
+    },
+    update(camera) {
+      sunV.copy(shared.uSunDir.value).transformDirection(camera.matrixWorldInverse);
+      uniforms.uSunDirV.value.copy(sunV);
+      uniforms.uSunColorF.value.copy(shared.uSunColor.value);
+      blades.uniforms.uCamB.value.copy(camera.position);
+    },
+  };
+}
