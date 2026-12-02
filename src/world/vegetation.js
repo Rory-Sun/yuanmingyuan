@@ -671,7 +671,9 @@ float tLeafK;
 vec4 tTex;
 `;
 const TREE_FRAG_COLOR = /* glsl */ `
-tTex = texture2D( uAtlas, vLUv );
+// 远看时一簇叶子在屏幕上只有十几个像素，贴图会自动换成缩得很小的那几级 —— 叶隙和每片叶子的明暗都被平均掉，
+// 整簇变成一块色斑。往清楚的那一级偏一级多（开着多重采样，不会闪得厉害），叶子的碎劲儿就留住了
+tTex = texture2D( uAtlas, vLUv, -1.35 * smoothstep( 18.0, 80.0, vDist ) );
 tLeafK = 1.0 - vKind;
 {
   // 深秋落了一部分叶：先掉的是簇里靠后、颜色深的那些，枝条因此露出来

@@ -186,9 +186,17 @@ gRest = mix( gRest, gPaveC, gm.r );
 gRest *= 1.0 - 0.4 * smoothstep( 0.04, 0.3, gm.r ) * ( 1.0 - smoothstep( 0.3, 0.8, gm.r ) ) * gm.g;
 float gLawnK = gm.g * ( 1.0 - gm.r );
 
+// 栽了树的范围以外：不是一马平川的草地，而是成片的林子 —— 用几十米见方的深色块来暗示树冠连成的一片
+float gAx = length( gp - vec2( clamp( gp.x, -140.0, 0.0 ), 8.0 ) );
+float gWood = smoothstep( 0.4, 0.58, g3.b * 0.55 + g2.b * 0.45 ) * smoothstep( 230.0, 400.0, gAx ) * 0.85;
+gRuin = mix( gRuin, vec3( 0.075, 0.062, 0.03 ) * ( 0.6 + 0.8 * g1.b ), gWood );
+gRest = mix( gRest, vec3( 0.036, 0.062, 0.024 ) * ( 0.6 + 0.8 * g1.b ), gWood );
+
 // 复原像潮水一样从中轴向四周漫开
 float gDist = length( gp - vec2( 0.0, 14.0 ) );
-float gL = clamp( ( uGroundP * 330.0 - gDist ) / 46.0, 0.0, 1.0 );
+// 到最后一口气漫到天边：否则三百米以外永远是深秋的枯草，升到高处一眼就看到园子外面一圈黄地
+float gRad = uGroundP * 330.0 + pow( uGroundP, 7.0 ) * 1900.0;
+float gL = clamp( ( gRad - gDist ) / ( 46.0 + gDist * 0.12 ), 0.0, 1.0 );
 gL = gL * gL * ( 3.0 - 2.0 * gL );
 diffuseColor.rgb = mix( gRuin, gRest, gL );
 float gPave = gm.r * gL;

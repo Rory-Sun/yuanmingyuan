@@ -11,9 +11,10 @@ import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 // 实测（Intel Iris Xe）：全分辨率的环境光遮蔽在 300 万像素下单独就要 44ms，所以遮蔽一律降采样计算。
 export const QUALITY = {
 // reflect：水面倒影贴图相对画面的边长比例（0 = 不画倒影，水面只映天空）；reflectEvery：每几帧重画一次倒影。
-  high: { label: '高', maxPixels: 2.4e6, msaa: 4, ao: 0.5, aoSamples: 10, bloom: true, shadow: 4096, reflect: 0.5, reflectEvery: 1 },
-  medium: { label: '中', maxPixels: 1.3e6, msaa: 2, ao: 0.4, aoSamples: 6, bloom: true, shadow: 4096, reflect: 0.4, reflectEvery: 2 },
-  low: { label: '低', maxPixels: 1.1e6, msaa: 0, ao: 0, aoSamples: 0, bloom: false, shadow: 2048, reflect: 0, reflectEvery: 1 },
+  // sharp：出图前的锐化强度。画面是按像素预算渲染再放大到屏幕的，放大得越多越该补一点锐度
+  high: { label: '高', maxPixels: 2.4e6, msaa: 4, ao: 0.5, aoSamples: 10, bloom: true, shadow: 4096, reflect: 0.5, reflectEvery: 1, sharp: 0.9 },
+  medium: { label: '中', maxPixels: 1.3e6, msaa: 2, ao: 0.4, aoSamples: 6, bloom: true, shadow: 4096, reflect: 0.4, reflectEvery: 2, sharp: 1.0 },
+  low: { label: '低', maxPixels: 1.1e6, msaa: 0, ao: 0, aoSamples: 0, bloom: false, shadow: 2048, reflect: 0, reflectEvery: 1, sharp: 0.6 },
 };
 
 // 最后一道调色：遗址偏冷灰、盛世偏暖艳；暗角是"乘暗"而不是往灰色上混，避免蒙雾。
@@ -29,6 +30,8 @@ const GradeShader = {
     uGrain: { value: 0.02 },
     uTime: { value: 0 },
     uFlash: { value: new THREE.Vector4(1, 0.85, 0.55, 0) },
+    uTexel: { value: new THREE.Vector2(1 / 1920, 1 / 1080) },
+    uSharp: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -46,9 +49,22 @@ const GradeShader = {
     uniform float uGrain;
     uniform float uTime;
     uniform vec4 uFlash;
+    uniform vec2 uTexel;
+    uniform float uSharp;
     varying vec2 vUv;
     void main() {
       vec3 c = texture2D( tDiffuse, vUv ).rgb;
+      if ( uSharp > 0.0 ) {
+        // 锐化：和上下左右四个邻居的平均比，把差别放大一些；结果不许超出这五个点原有的明暗范围太多，免得边上出白边
+        vec3 a = texture2D( tDiffuse, vUv + vec2( 0.0, uTexel.y ) ).rgb;
+        vec3 b = texture2D( tDiffuse, vUv - vec2( 0.0, uTexel.y ) ).rgb;
+        vec3 d = texture2D( tDiffuse, vUv + vec2( uTexel.x, 0.0 ) ).rgb;
+        vec3 e = texture2D( tDiffuse, vUv - vec2( uTexel.x, 0.0 ) ).rgb;
+        vec3 mn = min( c, min( min( a, b ), min( d, e ) ) );
+        vec3 mx = max( c, max( max( a, b ), max( d, e ) ) );
+        vec3 span = ( mx - mn ) * 0.12;
+        c = clamp( c + ( c - ( a + b + d + e ) * 0.25 ) * uSharp, mn - span, mx + span );
+      }
       float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
       c = mix( vec3( l ), c, uSaturation );
       c = ( c - 0.5 ) * uContrast + 0.5;
@@ -166,6 +182,8 @@ export class Pipeline {
     this.sceneRT.setSize(Math.round(this.width * dpr), Math.round(this.height * dpr));
     this.composer.setPixelRatio(dpr);
     this.composer.setSize(this.width, this.height);
+    this.grade.uniforms.uTexel.value.set(1 / Math.round(this.width * dpr), 1 / Math.round(this.height * dpr));
+    this.grade.uniforms.uSharp.value = this.q.sharp;
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
   }
