@@ -225,7 +225,8 @@ const ui = createUI({
   progress: () => progress,
   playing: () => (anim ? Math.sign(anim.to - anim.from) : 0),
   toggle() {
-    director.takeOver();
+    // 人在哪个院子，镜头就走哪个院子的复原运镜
+    director.takeOver(controls.target.x < -64 ? 'west' : 'east');
     if (anim ? anim.to > anim.from : progress >= 0.5) play(0, 14);
     else play(1, 22);
   },
