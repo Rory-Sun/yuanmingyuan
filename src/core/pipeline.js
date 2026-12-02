@@ -91,11 +91,13 @@ export class Pipeline {
     this.camera = camera;
     this.width = 1;
     this.height = 1;
+    this.boost = 1; // 像素预算的倍数：精细画质下显卡有余力时往屏幕的原生分辨率上提（见 app.js）
     this.setQuality(qualityName);
   }
 
   setQuality(name) {
     this.qualityName = QUALITY[name] ? name : 'high';
+    this.boost = 1;
     this.q = QUALITY[this.qualityName];
     this._build();
     this.setSize(this.width, this.height);
@@ -174,7 +176,7 @@ export class Pipeline {
     // 窗口尺寸为 0 时宽高比会变成 NaN，把相机算坏
     this.width = Math.max(2, Math.floor(w) || 2);
     this.height = Math.max(2, Math.floor(h) || 2);
-    const budget = Math.sqrt(this.q.maxPixels / (this.width * this.height));
+    const budget = Math.sqrt((this.q.maxPixels * this.boost) / (this.width * this.height));
     const dpr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, budget));
     this.dpr = dpr;
     this.renderer.setPixelRatio(dpr);

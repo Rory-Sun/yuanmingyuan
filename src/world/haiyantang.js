@@ -15,7 +15,7 @@ import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH } from '../geo
  *   正楼上下两层、面阔十一间：正中三间凸出，两翼各三间退后、上层是敞廊，两端各有一座凸出的端亭，上覆琉璃瓦顶；
  *   正门在二层，门外是月台，左右各一道弧形的大台阶环抱着水池降到地面；
  *   月台正面的石壁上嵌一只大蚌壳，水从蚌壳里涌出，顺着叠落的石槽流进楼前的水池；
- *   水池两侧、台阶内侧弧形的石台上，环抱着水池坐着十二生肖 —— 兽首铜铸、人身石雕 —— 按时辰轮流喷水，正午齐喷；
+ *   水池两侧的石台上，"八"字排开坐着十二生肖（两排直线，外端靠前） —— 兽首铜铸、人身石雕 —— 按时辰轮流喷水，正午齐喷；
  *   楼后是"工"字形的蓄水楼，砖石高台上砌着包锡的水池"锡海"，西洋楼各处喷泉的水都从这里来。
  * 现状依据：遗址上的大蚌壳石雕与水池、一层的部分石墙石柱、蓄水楼的三合土高台。
  *
@@ -350,82 +350,83 @@ export function buildHaiyantang(pieces, scene, materials) {
     }
     jets.shell = [0, 3.0, PZ1 + 1.0];
 
-    // 环抱水池的两翼：内侧是十二生肖坐的石台和它背后的扶手墙，外侧是降下去的大台阶。
-    // 轴线是一段圆弧（按原样重建的实物是弧形的）：贴着月台出来时与正面平行，向前环抱水池，到头时已大半朝前。
+    // 两翼：弧形的大台阶环抱着水池，台阶靠水池一侧的挡墙顶上是一级级跌落的流水石槽；
+    // 十二生肖不跟着弧线走 —— 文献说的是"呈'八'字形排列"，按原样重建的实物上也是两排直线，
+    // 各六尊挨着坐在蚌壳两侧的石台上，外端略靠前。
     const A = [5.4, PZ1 + 0.6];
     const B = [18.6, PZ1 + 8.8];
     const PHI = Math.atan2(B[1] - A[1], B[0] - A[0]); // 弦与正面的夹角 = 圆弧总转角的一半
     const RA = Math.hypot(B[0] - A[0], B[1] - A[1]) / (2 * Math.sin(PHI)); // 圆弧半径（约 14.7 米）
     const dLen = 2 * PHI * RA; // 弧长
-    // 弧上离起点 t 米（沿扶手墙的轴线量）、偏向水池一侧 d 米处的点，和那里的切线（s = ±1：南翼 / 北翼）
+    // 弧上离起点 t 米（沿挡墙的轴线量）、偏向水池一侧 d 米处的点，和那里的切线（s = ±1：南翼 / 北翼）
     const arcAt = (s, t, d = 0) => {
       const a = t / RA;
       return { x: s * (A[0] + (RA - d) * Math.sin(a)), z: A[1] + RA - (RA - d) * Math.cos(a), tx: s * Math.cos(a), tz: Math.sin(a), nx: -s * Math.sin(a), nz: Math.cos(a) };
     };
-    // 在弧上 t 处立一个局部坐标系：x 沿墙，+z 朝水池
-    const wingAt = (s, t, fn) => {
-      const p = arcAt(s, t);
+    // 立一个局部坐标系：原点 (x, z)，x 轴沿 (tx, tz)，+z 朝水池
+    const frameAt = (s, p, fn) => {
       const yaw = yawOf(p.tx, p.tz);
       b.at({ ...front, x: p.x, z: p.z, ry: s > 0 ? yaw : yaw + Math.PI }, fn);
     };
-    const NSEG = 6;
+    const wingAt = (s, t, fn) => frameAt(s, arcAt(s, t), fn);
+    const NSEG = 10; // 挡墙分十级（实物上是十来级带涡卷石的墩子）
     const segLen = dLen / NSEG;
     const SW = 4.6; // 台阶的宽
     const T0 = 3.3; // 台阶从这里才开始往下走：之前的一段还在月台的范围里，是平的
     const stairY = (t) => F1 * Math.min(1, Math.max(0, 1 - (t - T0) / (dLen - T0)));
-    const wallH = (k) => stairY(k * segLen) + 0.75; // 扶手墙随台阶逐段降低
+    const wallH = (k) => stairY(k * segLen) + 0.75; // 挡墙随台阶逐级降低
     const capTop = (k) => wallH(k) + 0.22;
-    const gBodies = [0, 1, 2].map((k) => G(`zodiac-body-${k}`, () => zodiacBody(k)));
+    const gBodies = [0, 1, 2, 3, 4].map((k) => G(`zodiac-body-${k}`, () => zodiacBody(k)));
     const ZSEAT = 0.07; // 每尊像脚下一块石座
     const gHeads = ZODIAC.map((z, i) => G(`zodiac-head-${i}`, () => zodiacHead(i)));
-    // 扶手墙每一级跌落处的涡卷石：一左一右两片，夹着跌下去的水
-    const spiral = Array.from({ length: 26 }, (_, i) => {
-      const a = (i / 25) * Math.PI * 2.6;
-      const r = 0.42 * (1 - (i / 25) * 0.75);
-      return [Math.cos(a) * r, Math.sin(a) * r];
-    }).concat([[0.017, 0]]);
-    const gVolute = { 1: G('hyt-wall-volute', () => extrudeOutline(spiral, 0.13)), [-1]: G('hyt-wall-volute-m', () => mirrorX(extrudeOutline(spiral, 0.13))) };
-    // 南岸（本地 +x）：子寅辰午申戌；北岸：丑卯巳未酉亥 —— 从靠近蚌壳的一端排起
+
+    // 每一级跌落处的涡卷石：逗号形 —— 下端卷成一个圆头落在下一级的墙顶上，尾巴往上游甩上去、搭着上一级的边；两面各有一道卷涡的棱和涡心
+    const voluteGeo = () => {
+      const C = [0.42, 0.3];
+      const R = 0.3;
+      const pts = [];
+      for (let i = 0; i <= 24; i++) {
+        const a = ((100 - (i / 24) * 290) * Math.PI) / 180; // 从左上顺时针绕到左侧
+        pts.push([C[0] + Math.cos(a) * R, C[1] + Math.sin(a) * R]);
+      }
+      pts.push([0.07, 0.45], [0.02, 0.58], [-0.02, 0.7], [0.12, 0.69], [0.26, 0.655]); // 尾巴：内缘上去，到尖，外缘回来
+      const parts = [extrudeOutline(pts, 0.18, { bevel: 0.02 })];
+      for (const side of [-1, 1]) {
+        const sp = [];
+        for (let i = 0; i <= 30; i++) {
+          const u = i / 30;
+          const a = Math.PI * 0.6 - u * Math.PI * 3.6;
+          const r = 0.235 * (1 - u * 0.82);
+          sp.push(new THREE.Vector3(C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r, side * 0.088));
+        }
+        parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sp), 30, 0.021, 4, false));
+        parts.push(xf(new THREE.SphereGeometry(0.05, 8, 6), { x: C[0], y: C[1], z: side * 0.085, sz: 0.6 }));
+      }
+      return merge(parts);
+    };
+    const gVolute = { 1: G('hyt-wall-volute', voluteGeo), [-1]: G('hyt-wall-volute-m', () => mirrorX(voluteGeo())) };
+
     for (const s of [-1, 1]) {
       for (let k = 0; k < NSEG; k++) {
         const hgt = wallH(k);
         wingAt(s, (k + 0.5) * segLen, (bb) => {
-          // 扶手墙：同时是生肖背后的石壁
-          // 条石砌的：今天只剩一道高高低低的墙根，越往外越矮（整块的石板会在遗址上立成一面六米高的孤墙）
-          bb.wall(segLen + 0.1, hgt, 0.7, { course: 0.66, block: 1.4, mat: 'stone', ruin: { h: 1.9 - k * 0.22, vary: 0.7, debris: 0.3 } });
-          bb.box(segLen + 0.18, 0.22, 0.9, { y: hgt, fate: [0, 0.3] });
+          // 挡墙：条石砌的。今天只剩一道高高低低的墙根，越往外越矮（整块的石板会在遗址上立成一面六米高的孤墙）
+          bb.wall(segLen + 0.06, hgt, 0.7, { course: 0.66, block: 1.4, mat: 'stone', ruin: { h: 1.9 - k * 0.13, vary: 0.7, debris: 0.3 } });
+          bb.box(segLen + 0.12, 0.22, 0.9, { y: hgt, fate: [0, 0.3] });
           // 墙顶是一道水槽（青石槽底，两边是槽帮）：水沿着它一级一级跌下去
           bb.box(segLen - 0.02, 0.035, 0.54, { y: hgt + 0.22, mat: 'paving', tint: new THREE.Color(0.3, 0.4, 0.42), plain: true, group: 'hyt-top', fate: 'pop', noShadow: true });
-          for (const e of [-1, 1]) bb.box(segLen + 0.1, 0.1, 0.13, { y: hgt + 0.22, z: e * 0.335, plain: true, group: 'hyt-top', fate: 'pop' });
-          // 生肖坐的石台
-          bb.box(segLen + 0.12, 1.25, 1.5, { z: 1.05, mat: 'stone', fate: [0.5, 0.2] });
-          bb.box(segLen + 0.16, 0.16, 1.66, { y: 1.25, z: 1.05, fate: [0, 0.3] });
-          // 台阶外侧的栏板：实心的，随台阶分段降低
-          bb.box((segLen * (RA + 0.6 + SW)) / RA + 0.12, stairY(k * segLen) + 0.8, 0.5, { z: -(0.35 + SW + 0.25), mat: 'stone', fate: stairY(k * segLen) < 1.3 ? [0.35, 0.3] : [0, 0.35] }); // 高的栏板今天不会孤零零立着
+          for (const e of [-1, 1]) bb.box(segLen + 0.06, 0.1, 0.13, { y: hgt + 0.22, z: e * 0.335, plain: true, group: 'hyt-top', fate: 'pop' });
+          // 台阶外侧的栏板：实心的，随台阶分段降低。高的栏板今天不会孤零零立着
+          bb.box((segLen * (RA + 0.6 + SW)) / RA + 0.08, stairY(k * segLen) + 0.8, 0.5, { z: -(0.35 + SW + 0.25), mat: 'stone', fate: stairY(k * segLen) < 1.3 ? [0.35, 0.3] : [0, 0.35] });
         });
-        // 这一段比下一段高出一级的地方：一对涡卷石靠着跌水的立面，立在下一段的墙顶上
+        // 这一级比下一级高出一截的地方：一对涡卷石夹着跌水，落在下一级的墙顶上
         if (k < NSEG - 1 && capTop(k) - capTop(k + 1) > 0.3) {
           wingAt(s, (k + 1) * segLen, (bb) => {
-            for (const e of [-1, 1]) bb.add(gVolute[s], { x: s * 0.46, y: capTop(k + 1) + 0.42, z: e * 0.335, group: 'hyt-top', fate: [0, 0.3] });
+            for (const e of [-1, 1]) bb.add(gVolute[s], { x: s * 0.03, y: capTop(k + 1), z: e * 0.335, group: 'hyt-top', fate: [0, 0.3] });
           });
         }
       }
-      for (let k = 0; k < 6; k++) {
-        const idx = s > 0 ? k * 2 : k * 2 + 1; // 子(0)寅(2)… 在南，丑(1)卯(3)… 在北
-        const t = 1.9 + k * 2.4;
-        wingAt(s, t, (bb) => {
-          // 人身（石）与兽首（铜）：面朝水池
-          bb.box(0.86, ZSEAT, 1.14, { y: 1.41, z: 1.22, mat: 'marble', group: 'hyt-top', fate: 'pop' });
-          bb.add(gBodies[zodiacPose(idx)], { y: 1.41 + ZSEAT, z: 1.0, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
-          // 龙（4）和蛇（5）身上是鳞不是毛：用不带毛发细纹的红铜
-          bb.add(gHeads[idx], { y: 1.41 + ZSEAT, z: 1.0, mat: idx === 4 || idx === 5 ? 'bronzeRed' : 'bronzeFur', group: 'hyt-bronze', fate: 'pop' });
-        });
-        // 口的位置，和喷水的方向：顺着脸的朝向，也就是朝着这一翼圆弧的圆心
-        const [mf, mh] = ZODIAC_MOUTH[idx];
-        const m = arcAt(s, t, 1.0 + mf);
-        jets.zodiac.push({ slot: idx, at: [m.x, 1.41 + ZSEAT + mh, m.z], dir: [m.nx, m.nz] });
-      }
-      // 大台阶：在扶手墙的外侧，从月台的侧边起步，沿着弧线降到地面
+      // 大台阶：在挡墙的外侧，从月台的侧边起步，沿着弧线降到地面
       const nStep = 30;
       const stepLen = (dLen - T0) / nStep;
       wingAt(s, T0 - 0.55, (bb) => bb.box(2.3, 0.3, SW, { y: F1 - 0.28, z: -(0.35 + SW / 2), mat: 'paving', fate: [0, 0.3] })); // 起步处的一块平台石，把月台和第一级接上
@@ -445,9 +446,72 @@ export function buildHaiyantang(pieces, scene, materials) {
       });
     }
 
-    // "扶梯式的流水石槽"：台阶的扶手墙顶就是水槽，水分级下泻，成一道折叠的瀑布（文献所记；按原样重建的实物也是这样）
+    // ---------- 十二生肖：蚌壳两侧各一排，直线，"八"字 ----------
+    const PSI = (22 * Math.PI) / 180; // 每一排与正面的夹角：外端靠前（从实物照片上像的大小变化估的）
+    const ROW0 = [4.4, PZ1 + 2.0]; // 一排的起点（靠蚌壳的一端）
+    const ROWLEN = 7.85;
+    const ZGAP = 1.35; // 相邻两尊的间距：挨得很近
+    // 一排上离起点 u 米、朝水池方向 v 米处的点
+    const rowAt = (s, u, v = 0) => ({
+      x: s * (ROW0[0] + Math.cos(PSI) * u - Math.sin(PSI) * v),
+      z: ROW0[1] + Math.sin(PSI) * u + Math.cos(PSI) * v,
+      tx: s * Math.cos(PSI), tz: Math.sin(PSI), nx: -s * Math.sin(PSI), nz: Math.cos(PSI),
+    });
+    const BENCH_F = 0.78; // 石台的前沿在像的中线前面多少
+    // 石台：前沿是直的，后沿贴着弧形的挡墙 —— 像的身后因此是一块越往外越宽的台面
+    const benchOutline = (() => {
+      const pts = [rowAt(1, 0, BENCH_F), rowAt(1, ROWLEN, BENCH_F)].map((q) => [q.x, q.z]);
+      // 外端往回，碰到挡墙为止
+      let tOut = 0;
+      for (let t = 0, best = 1e9; t < dLen; t += 0.05) {
+        const q = arcAt(1, t, 0.3);
+        const e = Math.abs((q.x - pts[1][0]) * Math.cos(PSI) + (q.z - pts[1][1]) * Math.sin(PSI));
+        if (e < best) {
+          best = e;
+          tOut = t;
+        }
+      }
+      for (let i = 0; i <= 10; i++) {
+        const q = arcAt(1, tOut * (1 - i / 10), 0.3);
+        pts.push([q.x, q.z]);
+      }
+      const back = rowAt(1, 0, BENCH_F - (ROW0[1] + Math.cos(PSI) * BENCH_F - (PZ1 + 0.5)) / Math.cos(PSI)); // 里端往回，到月台的石壁
+      pts.push([back.x, back.z]);
+      return pts;
+    })();
+    // 把一圈轮廓 [x, z] 拉成 h 高的一块（底面在 y = 0）
+    const prism = (pts, h) => {
+      const g = extrudeOutline(pts.map(([x, z]) => [x, -z]), h);
+      g.rotateX(-Math.PI / 2);
+      g.translate(0, h / 2, 0);
+      return g;
+    };
     for (const s of [-1, 1]) {
-      // 第 k 段墙的中点为原点：沿墙 dx 米、朝水池 dz 米
+      const outline = benchOutline.map(([x, z]) => [s * x, z]);
+      b.add(G(`hyt-bench-${s}`, () => prism(outline, 1.25)), { ...front, mat: 'stone', fate: 'survive', lean: 0.004 });
+      b.add(G(`hyt-bench-cap-${s}`, () => prism(outline, 0.16)), { ...front, y: 1.25, fate: [0, 0.3] });
+      // 石台正面的一道雕花板
+      frameAt(s, rowAt(s, ROWLEN / 2, BENCH_F + 0.012), (bb) => bb.add(G('hyt-bench-frieze', () => carvedFrieze(ROWLEN - 0.5, 0.62)), { x: -(ROWLEN - 0.5) / 2, y: 0.34, mat: 'marbleRelief', fate: [0, 0.3] }));
+      for (let k = 0; k < 6; k++) {
+        const idx = s > 0 ? k * 2 : k * 2 + 1; // 南岸（本地 +x）：子寅辰午申戌；北岸：丑卯巳未酉亥 —— 从靠近蚌壳的一端排起
+        const u = 0.55 + k * ZGAP;
+        frameAt(s, rowAt(s, u), (bb) => {
+          // 人身（石）与兽首（铜）：面朝水池
+          bb.box(0.86, ZSEAT, 1.14, { y: 1.41, z: 0.22, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+          bb.add(gBodies[zodiacPose(idx)], { y: 1.41 + ZSEAT, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
+          // 龙（4）和蛇（5）身上是鳞不是毛：用不带毛发细纹的红铜
+          bb.add(gHeads[idx], { y: 1.41 + ZSEAT, mat: idx === 4 || idx === 5 ? 'bronzeRed' : 'bronzeFur', group: 'hyt-bronze', fate: 'pop' });
+        });
+        // 口的位置和喷水的方向。方向没有文献可依（只记了"口中喷水"）：这里让水顺着脸的朝向直喷进池里
+        const [mf, mh] = ZODIAC_MOUTH[idx];
+        const m = rowAt(s, u, mf);
+        jets.zodiac.push({ slot: idx, at: [m.x, 1.41 + ZSEAT + mh, m.z], dir: [m.nx, m.nz] });
+      }
+    }
+
+    // "扶梯式的流水石槽"：台阶的挡墙顶就是水槽，水分级下泻，成一道折叠的瀑布（文献所记；按原样重建的实物也是这样）
+    for (const s of [-1, 1]) {
+      // 第 k 级墙的中点为原点：沿墙 dx 米、朝水池 dz 米
       const P = (k, dx, dz, y) => {
         const q = arcAt(s, (k + 0.5) * segLen);
         return [q.x + q.tx * dx + q.nx * dz, y, q.z + q.tz * dx + q.nz * dz];
@@ -496,7 +560,10 @@ export function buildHaiyantang(pieces, scene, materials) {
         for (const [px, pz] of [[hx0 - 1.2, hz0 - 1.2], [hx1 + 1.2, hz0 - 1.2], [hx1 + 1.2, hz1 + 1.2], [hx0 - 1.2, hz1 + 1.2]]) potted(s * px, pz, 'cone');
         potted(s * (hx0 - 1.3), (hz0 + hz1) / 2, 'ball');
         // 水池前缘外：一左一右各一盆塔形的，正中留给看水的人
-        for (const a of [0.2]) potted(s * Math.cos(a * Math.PI) * (B[0] + 0.4), B[1] + 1.1 + Math.sin(a * Math.PI) * 8.8, 'cone');
+        {
+          const e = rowAt(1, ROWLEN + 0.3, BENCH_F + 0.62); // 池沿的外角
+          potted(s * Math.cos(0.2 * Math.PI) * (e.x + 2.0), e.z + Math.sin(0.2 * Math.PI) * (7.5 + 2.0), 'cone');
+        }
       }
     }
 
@@ -522,25 +589,26 @@ export function buildHaiyantang(pieces, scene, materials) {
       }
     }
 
-    // 水池：夹在两排生肖之间，两侧的池壁是弧形的，前缘是半个椭圆
+    // 水池：夹在两排生肖之间，两侧的池壁是直的（"八"字），前缘是半个椭圆
     const pool = [];
     const P0 = [3.0, PZ1 + 1.2];
-    const sideArc = Array.from({ length: 9 }, (_, i) => arcAt(1, (i / 8) * dLen, 2.45)); // 南岸的池壁：跟着两翼的弧线走，离扶手墙 2.45 米（中间是石台）
-    const P1 = [sideArc[8].x, sideArc[8].z];
+    const sideLine = [rowAt(1, -0.1, BENCH_F + 0.62), rowAt(1, ROWLEN + 0.3, BENCH_F + 0.62)]; // 南岸的池壁：贴着石台的前沿
+    const P1 = [sideLine[1].x, sideLine[1].z];
+    const PDEEP = 7.5; // 前缘那半个椭圆的进深
     pool.push([-P0[0], P0[1]], [P0[0], P0[1]]);
-    for (const q of sideArc) pool.push([q.x, q.z]);
-    for (let i = 1; i < 12; i++) {
-      const a = (i / 12) * Math.PI;
-      pool.push([Math.cos(a) * P1[0], P1[1] + Math.sin(a) * 6.4]);
+    for (const q of sideLine) pool.push([q.x, q.z]);
+    for (let i = 1; i < 28; i++) {
+      const a = (i / 28) * Math.PI;
+      pool.push([Math.cos(a) * P1[0], P1[1] + Math.sin(a) * PDEEP]);
     }
-    for (const q of sideArc.slice().reverse()) pool.push([-q.x, q.z]);
+    for (const q of sideLine.slice().reverse()) pool.push([-q.x, q.z]);
     const RIM = [[0.6, 0], [0.6, 0.12], [0.52, 0.18], [0.52, 0.5], [0.6, 0.56], [0.6, 0.66], [-0.03, 0.66], [-0.03, 0.56], [0.03, 0.5], [0.03, 0]];
     b.add(G('hyt-pool-rim', () => sweep(RIM, pool, { closed: true })), { ...front, mat: 'marble', fate: 'rise' });
     b.add(G('hyt-pool-floor', () => flatShape(pool, 0.04)), { ...front, mat: 'paving', fate: 'rise', order: 0, noShadow: true, tint: new THREE.Color(0.42, 0.5, 0.5) });
     waters.push({ outline: pool.map(([x, z]) => toWorld(x, z)), level: WATER, floor: 0.05 });
     // 池心一座小喷泉，池沿前缘几道小水柱
     jets.pool.push({ at: toWorld(0, P1[1] + 1.5), v: 7.5, r: 0.07 });
-    for (const a of [0.25, 0.4, 0.6, 0.75]) jets.pool.push({ at: toWorld(Math.cos(a * Math.PI) * (P1[0] - 1.2), P1[1] + Math.sin(a * Math.PI) * 5.2), v: 5.5, r: 0.045 });
+    for (const a of [0.25, 0.4, 0.6, 0.75]) jets.pool.push({ at: toWorld(Math.cos(a * Math.PI) * (P1[0] - 1.2), P1[1] + Math.sin(a * Math.PI) * (PDEEP - 1.2)), v: 5.5, r: 0.045 });
     // 月台两侧的铜香炉（复原图上楼前左右各一座）
     for (const s of [-1, 1]) {
       b.box(2.4, 1.5, 2.4, { ...front, x: s * 28, z: PZ1 + 16, mat: 'stone', fate: [0.3, 0.3] });

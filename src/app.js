@@ -319,6 +319,7 @@ let lastT = performance.now();
 let elapsed = 0;
 let frameNo = 0;
 let shadowMode = 'east';
+const sharp = { n: 0, sum: 0 };
 function frame() {
   const now = performance.now();
   const rawMs = now - lastT;
@@ -327,6 +328,25 @@ function frame() {
   elapsed += dt;
   frameNo++;
   if (!warm.done && frameNo > 4 && !anim) warmUp();
+  // 精细画质的像素预算在高分屏上铺不满屏幕（画面是放大出来的，略软）。显卡有余力 —— 稳在每秒六十帧 —— 就一步步往原生分辨率上提；
+  // 掉到三十帧以下再退回来。核显带不动精细画质的，这一段不会起作用
+  if (pipeline.qualityName === 'high' && frameNo > 90 && rawMs < 250 && !document.hidden && !anim) {
+    sharp.n++;
+    sharp.sum += rawMs;
+    if (sharp.n >= 90) {
+      const avg = sharp.sum / sharp.n;
+      sharp.n = 0;
+      sharp.sum = 0;
+      const native = pipeline.width * pipeline.height * (window.devicePixelRatio || 1) ** 2;
+      if (avg < 20 && pipeline.q.maxPixels * pipeline.boost < native && pipeline.boost < 2.2) {
+        pipeline.boost = Math.min(2.2, pipeline.boost * 1.3);
+        resize();
+      } else if (avg > 34 && pipeline.boost > 1) {
+        pipeline.boost = Math.max(1, pipeline.boost / 1.3);
+        resize();
+      }
+    }
+  }
   // 超过 250ms 的帧是浏览器在后台限速，不算数
   if (guard.hold > 0) guard.hold--;
   else if (frameNo > 40 && rawMs < 250 && !document.hidden && !guard.manual && guard.downs < 2) {

@@ -1016,6 +1016,7 @@ export function createVegetation(scene, ground, groundUniforms) {
     (Math.abs(x) < 17 && z > -32 && z < 22) ||
     (Math.abs(x) < 15 && z > 48 && z < 60) ||
     (z > 22 && z < 35 && Math.abs(x) < 60) ||
+    (Math.abs(x) < 12 && z > 20 && z < 50) || // 中轴：游人从大水法走到观水法的路（镜头在这两处之间飞也走这里）
     L.towers.some((t) => Math.hypot(x - t.x, z - t.z) < 6);
 
   const density = createNoise2D(4711);

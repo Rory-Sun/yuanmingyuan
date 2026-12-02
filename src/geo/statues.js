@@ -7,6 +7,8 @@ import lionData from '../assets/lion.bin?inline';
 import zodiacBody0 from '../assets/zodiac_body_0.bin?inline';
 import zodiacBody1 from '../assets/zodiac_body_1.bin?inline';
 import zodiacBody2 from '../assets/zodiac_body_2.bin?inline';
+import zodiacBody3 from '../assets/zodiac_body_3.bin?inline';
+import zodiacBody4 from '../assets/zodiac_body_4.bin?inline';
 import zodiac0 from '../assets/zodiac_0.bin?inline';
 import zodiac1 from '../assets/zodiac_1.bin?inline';
 import zodiac2 from '../assets/zodiac_2.bin?inline';
@@ -139,12 +141,12 @@ export const ZODIAC = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '
 const ZODIAC_HEADS = [zodiac0, zodiac1, zodiac2, zodiac3, zodiac4, zodiac5, zodiac6, zodiac7, zodiac8, zodiac9, zodiac10, zodiac11];
 
 /**
- * 生肖的人身：穿袍端坐的石像（tools/blender/make_zodiac.py），三种姿态 —— 0 袖手，1 抚膝，2 捧笏。
+ * 生肖的人身：穿袍端坐的石像（tools/blender/make_zodiac.py），五种姿态 —— 0 袖手，1 抚膝，2 捧笏，3 按带，4 拱手。
  * 面朝 +z，脚踩在 y = 0，连颈高约 1.25 米。和兽首一样左右对称，只存了半边。
  */
-export const zodiacBody = (pose = 0) => decode([zodiacBody0, zodiacBody1, zodiacBody2][pose], true);
-/** 第 i 尊用哪种姿态：三种轮着来，同一岸上相邻的两尊不重样 */
-export const zodiacPose = (i) => i % 3;
+export const zodiacBody = (pose = 0) => decode([zodiacBody0, zodiacBody1, zodiacBody2, zodiacBody3, zodiacBody4][pose], true);
+/** 第 i 尊（按地支）用哪种姿态。南岸坐的是 0 2 4 6 8 10，北岸是 1 3 5 7 9 11：每一岸五种都有，相邻的两尊不重样 */
+export const zodiacPose = (i) => [0, 1, 3, 2, 4, 0, 1, 4, 2, 3, 3, 0][i];
 /** 第 i 个生肖的铜兽首：与人身同一坐标，脖子插在石身的领口里。兽首左右对称，文件里只存了半边 */
 export const zodiacHead = (i) => decode(ZODIAC_HEADS[i], true);
 /** 各兽首口的位置：[向前, 离脚底的高度]（米）—— 水从这里喷出 */

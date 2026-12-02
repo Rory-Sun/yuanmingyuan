@@ -829,13 +829,13 @@ function setupHaiyantang(fountain, hyt) {
   for (const q of hyt.sheets) fountain.veilQuad(q[0], q[1], q[2], q[3]);
   for (const f of hyt.falls) fountain.jet(f.at[0], f.at[1], f.at[2], f.v ? f.v[0] : -0.75, 0.15, f.v ? f.v[1] : 0, { n: 9, size: 0.26, spread: 0.12, land: f.land, ribbon: 0.11, splash: 2, ring: f.land <= W + 0.01 ? 0.5 : 0 });
   for (const j of hyt.pool) fountain.jet(j.at[0], j.at[1], j.at[2], 0, j.v, 0, { n: 30, size: 0.32, spread: 0.2, land: W, mist: 5, ribbon: j.r, ring: 0.9, splash: 4 });
-  // 十二生肖：各自顺着脸的朝向喷一道弧线（两翼是弧形的，十二道水柱因此向各自一侧的圆心聚拢）
+  // 十二生肖：各自顺着脸的朝向喷一道弧线。两排是直的，所以一排六道水柱互相平行，略朝水池的中线
   for (const z of hyt.zodiac) {
     const from = z.at;
-    // 顺着脸的朝向喷出去，落在六七米外的池面上
+    // 顺着脸的朝向喷出去，落在五米外的池面上（方向没有文献可依，见 haiyantang.js）
     const dx = z.dir[0];
     const dz = z.dir[1];
-    const d = 6.6;
+    const d = 5.0;
     const e = 0.42;
     const c = Math.cos(e);
     const v = Math.sqrt((G * d * d) / (2 * c * c * (d * Math.tan(e) - (W - from[1]))));
