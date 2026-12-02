@@ -130,6 +130,11 @@ export function createMaterials() {
     detailScale: 2.0, bump: 0.05, mottle: 0.1, weather: 0.2, topDirt: 0, streak: 0,
   });
 
+  // 蓄水楼顶的"锡海"：一池静水，从上面看映着天光
+  M.tankWater = patchSurface(new THREE.MeshStandardMaterial({ color: 0x4a7178, roughness: 0.1, metalness: 0.65 }), {
+    detailScale: 0.4, bump: 0.0, mottle: 0.05, weather: 0, topDirt: 0, streak: 0,
+  });
+
   M.glass = patchSurface(new THREE.MeshStandardMaterial({ color: 0x1b2a33, roughness: 0.08, metalness: 0.2 }), {
     detailScale: 0.4, bump: 0.0, mottle: 0.05, weather: 0.2, topDirt: 0, streak: 0,
   });

@@ -83,6 +83,7 @@ function drawMask() {
   rect(gR, H.x + 42, H.z - H.w / 2 - 6, H.x + 46, H.z + H.w / 2 + 6);
   rect(gR, H.x - 46, H.z - 30, H.x - 6, H.z + 30); // 楼前月台
   disc(gR, H.x - 46, H.z, 30);
+  for (const s of [-1, 1]) disc(gR, H.x, H.z + s * 36, 7.6); // 楼南楼北两个小喷泉池的池畔
 
   // ---- G：草坪（广场内除铺地以外的部分；着色器里铺地优先） ----
   rect(gG, P.x0, P.z0, P.x1, P.z1);

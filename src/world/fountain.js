@@ -826,8 +826,9 @@ function setupHaiyantang(fountain, hyt) {
   for (const v of hyt.veils) {
     fountain.veilQuad([v.a[0], v.yTop, v.a[1]], [v.b[0], v.yTop, v.b[1]], [v.b[0] - 0.06, v.yBot, v.b[1]], [v.a[0] - 0.06, v.yBot, v.a[1]]);
   }
-  for (const f of hyt.falls) fountain.jet(f.at[0], f.at[1], f.at[2], -0.75, 0.15, 0, { n: 9, size: 0.26, spread: 0.12, land: f.land, ribbon: 0.11, splash: 2, ring: f.land <= W + 0.01 ? 0.5 : 0 });
-  for (const j of hyt.pool) fountain.jet(j.at[0], W, j.at[2], 0, j.v, 0, { n: 30, size: 0.32, spread: 0.2, land: W, mist: 5, ribbon: j.r, ring: 0.9, splash: 4 });
+  for (const q of hyt.sheets) fountain.veilQuad(q[0], q[1], q[2], q[3]);
+  for (const f of hyt.falls) fountain.jet(f.at[0], f.at[1], f.at[2], f.v ? f.v[0] : -0.75, 0.15, f.v ? f.v[1] : 0, { n: 9, size: 0.26, spread: 0.12, land: f.land, ribbon: 0.11, splash: 2, ring: f.land <= W + 0.01 ? 0.5 : 0 });
+  for (const j of hyt.pool) fountain.jet(j.at[0], j.at[1], j.at[2], 0, j.v, 0, { n: 30, size: 0.32, spread: 0.2, land: W, mist: 5, ribbon: j.r, ring: 0.9, splash: 4 });
   // 十二生肖：各自朝水池中线喷一道弧线
   for (const z of hyt.zodiac) {
     const from = z.at;

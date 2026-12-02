@@ -90,6 +90,7 @@ export function buildHaiyantang(pieces, scene, materials) {
   const waters = [];
   const veils = [];
   const falls = [];
+  const sheets = []; // 任意朝向的水帘：四个角点 [x, y, z]（本地坐标），上游的两个在前
 
   root.at({ x: H.x, z: H.z, ry: RY }, (b) => {
     // =====================================================================  正楼
@@ -371,6 +372,9 @@ export function buildHaiyantang(pieces, scene, materials) {
           const hgt = F1 + 0.9 - (k * (F1 - 0.6)) / (nSeg - 1);
           bb.box(dLen / nSeg + 0.02, hgt, 0.7, { x: X(((k + 0.5) * dLen) / nSeg), mat: 'stone', fate: [0.45, 0.25], lean: 0.008 });
           bb.box(dLen / nSeg + 0.1, 0.22, 0.9, { x: X(((k + 0.5) * dLen) / nSeg), y: hgt, fate: [0, 0.3] });
+          // 墙顶是一道水槽（青石槽底）：水沿着它一级一级跌下去
+          bb.box(dLen / nSeg - 0.06, 0.035, 0.54, { x: X(((k + 0.5) * dLen) / nSeg), y: hgt + 0.22, mat: 'paving', tint: new THREE.Color(0.3, 0.4, 0.42), plain: true, group: 'hyt-top', fate: 'pop', noShadow: true });
+          for (const e of [-1, 1]) bb.box(dLen / nSeg + 0.06, 0.1, 0.13, { x: X(((k + 0.5) * dLen) / nSeg), y: hgt + 0.22, z: e * 0.335, plain: true, group: 'hyt-top', fate: 'pop' }); // 槽帮
         }
         // 生肖坐的石台
         bb.box(dLen - 1.0, 1.25, 1.5, { x: X(dLen / 2), z: zf * 1.05, mat: 'stone', fate: [0.5, 0.2] });
@@ -410,6 +414,83 @@ export function buildHaiyantang(pieces, scene, materials) {
         bb.add(gUrn, { x: X(dLen + 0.6), y: 1.4, z: 0, group: 'hyt-top', fate: 'pop' });
         bb.box(1.1, 1.4, 1.1, { x: X(dLen + 0.6), z: 0, mat: 'stone', fate: [0.4, 0.3] });
       });
+    }
+
+    // "扶梯式的流水石槽"：台阶的扶手墙顶就是水槽，水分级下泻，成一道折叠的瀑布（文献所记；按原样重建的实物也是这样）
+    {
+      const NSEG = 6;
+      const top = (k) => F1 + 0.9 - (k * (F1 - 0.6)) / (NSEG - 1) + 0.22 + 0.035;
+      for (const s of [-1, 1]) {
+        // 墙轴线上离起点 t 米、偏向水池一侧 d 米处
+        const P = (t, d, y) => [s * (A[0] + ux * t - uz * d), y, A[1] + uz * t + ux * d];
+        for (let k = 0; k < NSEG; k++) {
+          const t0 = (k * dLen) / NSEG + (k === 0 ? 0.35 : 0.07);
+          const t1 = ((k + 1) * dLen) / NSEG - (k === NSEG - 1 ? 0.2 : 0);
+          const y = top(k) + 0.012;
+          sheets.push([P(t0, -0.25, y), P(t0, 0.25, y), P(t1, 0.25, y), P(t1, -0.25, y)]); // 槽里淌着的水
+          if (k === NSEG - 1) break;
+          const te = ((k + 1) * dLen) / NSEG;
+          sheets.push([P(te + 0.05, -0.25, y), P(te + 0.05, 0.25, y), P(te + 0.1, 0.25, top(k + 1)), P(te + 0.1, -0.25, top(k + 1))]); // 跌下去的一级
+          falls.push({ at: P(te + 0.02, 0, y + 0.02), land: top(k + 1), v: [s * ux * 0.7, uz * 0.7] });
+        }
+      }
+    }
+
+    // ---------- 前庭的花木：月台两侧的绿篱花坛、池前和池畔的盆栽（依按原样重建的海晏堂；几何体是东院花园那一套） ----------
+    {
+      const need = (k) => pieces.geo(k, () => { throw new Error('几何体 ' + k + ' 应当已由 buildGarden 建好'); });
+      const gHedge = need('hedge-seg');
+      const gCone = need('topiary-cone');
+      const gBalls = need('topiary-balls');
+      const gPlanter = need('planter');
+      const green = { mat: 'hedge', group: 'garden', fate: 'rise' };
+      const potted = (x, z, kind) => {
+        b.add(gPlanter, { x, z, mat: 'marble', group: 'planter', fate: 'pop' });
+        b.add(kind === 'ball' ? gBalls : gCone, { ...green, x, y: 0.72, z });
+      };
+      const hedgeLine = (ax, az, bx, bz) => {
+        const len = Math.hypot(bx - ax, bz - az);
+        const n = Math.round(len / 2);
+        const ry = Math.abs(bx - ax) > Math.abs(bz - az) ? 0 : Math.PI / 2;
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.5) / n;
+          b.add(gHedge, { ...green, x: ax + (bx - ax) * t, y: 0.36, z: az + (bz - az) * t, ry, sx: len / n + 0.02, sy: 0.72, sz: 0.8 });
+        }
+      };
+      const [hx0, hx1, hz0, hz1] = [32.5, 44, 12, 38];
+      for (const s of [-1, 1]) {
+        hedgeLine(s * hx0, hz0, s * hx1, hz0);
+        hedgeLine(s * hx1, hz0, s * hx1, hz1);
+        hedgeLine(s * hx1, hz1, s * hx0, hz1);
+        hedgeLine(s * hx0, hz1, s * hx0, hz0);
+        b.add(need('parterre-' + s), { ...green, x: s * (hx0 + hx1) / 2, z: (hz0 + hz1) / 2, ry: Math.PI / 2, s: 0.85 }); // 坛内的涡卷
+        for (const [px, pz] of [[hx0 - 1.2, hz0 - 1.2], [hx1 + 1.2, hz0 - 1.2], [hx1 + 1.2, hz1 + 1.2], [hx0 - 1.2, hz1 + 1.2]]) potted(s * px, pz, 'cone');
+        potted(s * (hx0 - 1.3), (hz0 + hz1) / 2, 'ball');
+        // 水池前缘外：一左一右各一盆塔形的，正中留给看水的人
+        for (const a of [0.2]) potted(s * Math.cos(a * Math.PI) * (B[0] + 0.8), B[1] + 0.9 + Math.sin(a * Math.PI) * 8.8, 'cone');
+      }
+    }
+
+    // ---------- 楼南、楼北各一个小喷泉池（"楼南楼北也各有小型喷泉池"） ----------
+    {
+      const R = 4.4;
+      const ring = Array.from({ length: 28 }, (_, i) => [Math.cos((i / 28) * Math.PI * 2) * R, Math.sin((i / 28) * Math.PI * 2) * R]);
+      const RIM2 = [[0.5, 0], [0.5, 0.1], [0.43, 0.15], [0.43, 0.46], [0.5, 0.52], [0.5, 0.62], [-0.03, 0.62], [-0.03, 0.52], [0.03, 0.46], [0.03, 0]];
+      const gRim = G('hyt-sidepool-rim', () => sweep(RIM2, ring, { closed: true }));
+      const gFloor = G('hyt-sidepool-floor', () => flatShape(ring, 0.04));
+      const gSpout = G('hyt-sidepool-spout', () => merge([xf(urn(1.1, 0.42), {}), xf(new THREE.CylinderGeometry(0.5, 0.62, 0.5, 10), { y: -0.25 })]));
+      for (const s of [-1, 1]) {
+        const cx = s * 36;
+        b.add(gRim, { ...front, x: cx, z: 0, fate: 'rise' });
+        b.add(gFloor, { ...front, x: cx, z: 0, mat: 'paving', fate: 'rise', order: 0, noShadow: true, tint: new THREE.Color(0.42, 0.5, 0.5) });
+        b.add(gSpout, { ...front, x: cx, y: 0.5, z: 0, fate: 'rise' });
+        waters.push({ outline: ring.map(([x, z]) => toWorld(cx + x, z)), level: WATER, floor: 0.05 });
+        jets.pool.push({ at: toWorld(cx, 0), y: 1.62, v: 6.4, r: 0.06 });
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + 0.52;
+          jets.pool.push({ at: toWorld(cx + Math.cos(a) * 2.9, Math.sin(a) * 2.9), v: 3.6, r: 0.035 });
+        }
+      }
     }
 
     // 水池：夹在两排生肖之间的扇形池子，前缘是一道弧
@@ -465,7 +546,7 @@ export function buildHaiyantang(pieces, scene, materials) {
     balustrade(b, [[-TW + 0.4, TZ1 - 0.4], [TW - 0.4, TZ1 - 0.4], [TW - 0.4, TZ2 + 0.4], [-TW + 0.4, TZ2 + 0.4]], { y: TH, bay: 2.4, closed: true, lod: true, group: 'hyt-top', fate: [0, 0.02] });
     const tz = (TZ1 + TZ2) / 2;
     for (const [w, d, x, z] of [[17, 0.6, 0, tz - 6.3], [17, 0.6, 0, tz + 6.3], [0.6, 12, -8.2, tz], [0.6, 12, 8.2, tz]]) b.box(w, 1.1, d, { ...tank, x, y: TH, z, mat: 'marble', fate: 'rise' });
-    b.box(15.8, 0.1, 12, { ...tank, y: TH + 0.75, z: tz, mat: 'glass', fate: 'pop', noShadow: true });
+    b.box(15.8, 0.1, 12, { ...tank, y: TH + 0.75, z: tz, mat: 'tankWater', fate: 'pop', noShadow: true });
     // 高台后端两角的水车房：小方亭，琉璃攒尖顶
     const hutRoof = tiledRoof({ w: 6.4, d: 6.4, rise: 2.4, tile: 0.44, rows: 4, seed: 27 });
     for (const s of [-1, 1]) {
@@ -489,9 +570,10 @@ export function buildHaiyantang(pieces, scene, materials) {
     waters,
     shell: w3(jets.shell),
     zodiac: jets.zodiac.map((j) => ({ slot: j.slot, at: w3(j.at) })),
-    pool: jets.pool.map((j) => ({ at: [j.at[0], WATER, j.at[1]], v: j.v, r: j.r })),
+    pool: jets.pool.map((j) => ({ at: [j.at[0], j.y ?? WATER, j.at[1]], v: j.v, r: j.r })),
+    sheets: sheets.map((q) => q.map(([x, y, z]) => [H.x - z, y, H.z + x])),
     veils: veils.map((v) => ({ a: toWorld(-v.w / 2, v.z), b: toWorld(v.w / 2, v.z), yTop: v.yTop, yBot: v.yBot })),
-    falls: falls.map((f) => ({ at: w3(f.at), land: f.land })),
+    falls: falls.map((f) => ({ at: w3(f.at), land: f.land, v: f.v ? [-f.v[1], f.v[0]] : null })), // 本地方向 (dx, dz) → 世界 (-dz, dx)
     centre: toWorld(0, HD + 22),
   };
 
