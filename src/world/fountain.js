@@ -471,7 +471,7 @@ export class Fountain {
     if (denom <= 0) return;
     const v = Math.sqrt((G * d * d) / denom);
     const { hit = 0, ...o } = opts;
-    this.jet(from[0], from[1], from[2], (dx / d) * v * c, v * Math.sin(elevation), (dz / d) * v * c, { land: Math.min(to[1], from[1]) - 0.4, life: d / (v * c), ...o });
+    this.jet(from[0], from[1], from[2], dx * v * c, v * Math.sin(elevation), dz * v * c, { land: Math.min(to[1], from[1]) - 0.4, life: d / (v * c), ...o });
     if (hit > 0) this.burst(to[0] - (dx / d) * 0.25, to[1], to[2] - (dz / d) * 0.25, hit, 1.4, (o.size || 0.2) * 0.7);
   }
 
@@ -829,17 +829,16 @@ function setupHaiyantang(fountain, hyt) {
   for (const q of hyt.sheets) fountain.veilQuad(q[0], q[1], q[2], q[3]);
   for (const f of hyt.falls) fountain.jet(f.at[0], f.at[1], f.at[2], f.v ? f.v[0] : -0.75, 0.15, f.v ? f.v[1] : 0, { n: 9, size: 0.26, spread: 0.12, land: f.land, ribbon: 0.11, splash: 2, ring: f.land <= W + 0.01 ? 0.5 : 0 });
   for (const j of hyt.pool) fountain.jet(j.at[0], j.at[1], j.at[2], 0, j.v, 0, { n: 30, size: 0.32, spread: 0.2, land: W, mist: 5, ribbon: j.r, ring: 0.9, splash: 4 });
-  // 十二生肖：各自朝水池中线喷一道弧线
+  // 十二生肖：各自顺着脸的朝向喷一道弧线（两翼是弧形的，十二道水柱因此向各自一侧的圆心聚拢）
   for (const z of hyt.zodiac) {
     const from = z.at;
-    // 落点：自己到水池中线的垂足再往前一点
-    const to = [hyt.centre[0] + (from[0] - hyt.centre[0]) * 0.35, W, hyt.centre[1] + (from[2] - hyt.centre[1]) * 0.22];
-    const dx = to[0] - from[0];
-    const dz = to[2] - from[2];
-    const d = Math.hypot(dx, dz);
+    // 顺着脸的朝向喷出去，落在六七米外的池面上
+    const dx = z.dir[0];
+    const dz = z.dir[1];
+    const d = 6.6;
     const e = 0.42;
     const c = Math.cos(e);
     const v = Math.sqrt((G * d * d) / (2 * c * c * (d * Math.tan(e) - (W - from[1]))));
-    fountain.jet(from[0], from[1], from[2], (dx / d) * v * c, v * Math.sin(e), (dz / d) * v * c, { n: 26, size: 0.24, spread: 0.05, land: W, ribbon: 0.036, ring: 0.6, splash: 4, gate: z.slot });
+    fountain.jet(from[0], from[1], from[2], dx * v * c, v * Math.sin(e), dz * v * c, { n: 26, size: 0.24, spread: 0.05, land: W, ribbon: 0.036, ring: 0.6, splash: 4, gate: z.slot });
   }
 }

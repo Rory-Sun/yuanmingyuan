@@ -13,9 +13,9 @@ import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH } from '../geo
  *
  * 复原依据：铜版画《海晏堂西面》与通行的复原（含按原样重建的实物）：
  *   正楼上下两层、面阔十一间：正中三间凸出，两翼各三间退后、上层是敞廊，两端各有一座凸出的端亭，上覆琉璃瓦顶；
- *   正门在二层，门外是月台，左右各一道"八"字形的大台阶斜着降到地面；
+ *   正门在二层，门外是月台，左右各一道弧形的大台阶环抱着水池降到地面；
  *   月台正面的石壁上嵌一只大蚌壳，水从蚌壳里涌出，顺着叠落的石槽流进楼前的水池；
- *   水池两侧、台阶内侧的石台上，"八"字排开坐着十二生肖 —— 兽首铜铸、人身石雕 —— 按时辰轮流喷水，正午齐喷；
+ *   水池两侧、台阶内侧弧形的石台上，环抱着水池坐着十二生肖 —— 兽首铜铸、人身石雕 —— 按时辰轮流喷水，正午齐喷；
  *   楼后是"工"字形的蓄水楼，砖石高台上砌着包锡的水池"锡海"，西洋楼各处喷泉的水都从这里来。
  * 现状依据：遗址上的大蚌壳石雕与水池、一层的部分石墙石柱、蓄水楼的三合土高台。
  *
@@ -299,7 +299,7 @@ export function buildHaiyantang(pieces, scene, materials) {
     for (const x of [-3.0, 3.0]) b.add(gUrn, { x, y: roofY + 0.9, z: CZ + 0.05, group: 'hyt-top', fate: 'pop' });
     b.add(gUrn, { y: roofY + 3.9, z: CZ + 0.05, group: 'hyt-top', fate: 'pop' });
 
-    // =====================================================================  楼前：月台、八字大台阶、蚌壳、十二生肖、水池
+    // =====================================================================  楼前：月台、弧形的大台阶、蚌壳、十二生肖、水池
     const front = { mat: 'marble', group: 'hyt-front' };
     const PZ0 = CZ; // 月台后缘（贴着正中的墙）
     const PZ1 = CZ + 7.0; // 月台前缘：蚌壳石壁
@@ -350,89 +350,118 @@ export function buildHaiyantang(pieces, scene, materials) {
     }
     jets.shell = [0, 3.0, PZ1 + 1.0];
 
-    // 八字的两翼：内侧是十二生肖坐的石台和它背后的石壁，外侧是斜着降下去的大台阶
+    // 环抱水池的两翼：内侧是十二生肖坐的石台和它背后的扶手墙，外侧是降下去的大台阶。
+    // 轴线是一段圆弧（按原样重建的实物是弧形的）：贴着月台出来时与正面平行，向前环抱水池，到头时已大半朝前。
     const A = [5.4, PZ1 + 0.6];
     const B = [18.6, PZ1 + 8.8];
-    const dLen = Math.hypot(B[0] - A[0], B[1] - A[1]);
-    const ux = (B[0] - A[0]) / dLen;
-    const uz = (B[1] - A[1]) / dLen;
+    const PHI = Math.atan2(B[1] - A[1], B[0] - A[0]); // 弦与正面的夹角 = 圆弧总转角的一半
+    const RA = Math.hypot(B[0] - A[0], B[1] - A[1]) / (2 * Math.sin(PHI)); // 圆弧半径（约 14.7 米）
+    const dLen = 2 * PHI * RA; // 弧长
+    // 弧上离起点 t 米（沿扶手墙的轴线量）、偏向水池一侧 d 米处的点，和那里的切线（s = ±1：南翼 / 北翼）
+    const arcAt = (s, t, d = 0) => {
+      const a = t / RA;
+      return { x: s * (A[0] + (RA - d) * Math.sin(a)), z: A[1] + RA - (RA - d) * Math.cos(a), tx: s * Math.cos(a), tz: Math.sin(a), nx: -s * Math.sin(a), nz: Math.cos(a) };
+    };
+    // 在弧上 t 处立一个局部坐标系：x 沿墙，+z 朝水池
+    const wingAt = (s, t, fn) => {
+      const p = arcAt(s, t);
+      const yaw = yawOf(p.tx, p.tz);
+      b.at({ ...front, x: p.x, z: p.z, ry: s > 0 ? yaw : yaw + Math.PI }, fn);
+    };
+    const NSEG = 6;
+    const segLen = dLen / NSEG;
+    const SW = 4.6; // 台阶的宽
+    const T0 = 3.3; // 台阶从这里才开始往下走：之前的一段还在月台的范围里，是平的
+    const stairY = (t) => F1 * Math.min(1, Math.max(0, 1 - (t - T0) / (dLen - T0)));
+    const wallH = (k) => stairY(k * segLen) + 0.75; // 扶手墙随台阶逐段降低
+    const capTop = (k) => wallH(k) + 0.22;
     const gBodies = [0, 1, 2].map((k) => G(`zodiac-body-${k}`, () => zodiacBody(k)));
     const ZSEAT = 0.07; // 每尊像脚下一块石座
     const gHeads = ZODIAC.map((z, i) => G(`zodiac-head-${i}`, () => zodiacHead(i)));
+    // 扶手墙每一级跌落处的涡卷石：一左一右两片，夹着跌下去的水
+    const spiral = Array.from({ length: 26 }, (_, i) => {
+      const a = (i / 25) * Math.PI * 2.6;
+      const r = 0.42 * (1 - (i / 25) * 0.75);
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    }).concat([[0.017, 0]]);
+    const gVolute = { 1: G('hyt-wall-volute', () => extrudeOutline(spiral, 0.13)), [-1]: G('hyt-wall-volute-m', () => mirrorX(extrudeOutline(spiral, 0.13))) };
     // 南岸（本地 +x）：子寅辰午申戌；北岸：丑卯巳未酉亥 —— 从靠近蚌壳的一端排起
     for (const s of [-1, 1]) {
-      const yaw = yawOf(s * ux, uz);
-      b.at({ ...front, x: s * A[0], z: A[1], ry: s > 0 ? yaw : yaw + Math.PI }, (bb) => {
-        const dir = s > 0 ? 1 : -1; // 沿墙走的方向在这个坐标系里的正负
-        const X = (t) => dir * t;
-        const zf = 1; // 这个坐标系里 +z 是朝水池的一侧
-        // 背后的石壁：随台阶逐段降低
-        const nSeg = 6;
-        for (let k = 0; k < nSeg; k++) {
-          const hgt = F1 + 0.9 - (k * (F1 - 0.6)) / (nSeg - 1);
-          bb.box(dLen / nSeg + 0.02, hgt, 0.7, { x: X(((k + 0.5) * dLen) / nSeg), mat: 'stone', fate: [0.45, 0.25], lean: 0.008 });
-          bb.box(dLen / nSeg + 0.1, 0.22, 0.9, { x: X(((k + 0.5) * dLen) / nSeg), y: hgt, fate: [0, 0.3] });
-          // 墙顶是一道水槽（青石槽底）：水沿着它一级一级跌下去
-          bb.box(dLen / nSeg - 0.06, 0.035, 0.54, { x: X(((k + 0.5) * dLen) / nSeg), y: hgt + 0.22, mat: 'paving', tint: new THREE.Color(0.3, 0.4, 0.42), plain: true, group: 'hyt-top', fate: 'pop', noShadow: true });
-          for (const e of [-1, 1]) bb.box(dLen / nSeg + 0.06, 0.1, 0.13, { x: X(((k + 0.5) * dLen) / nSeg), y: hgt + 0.22, z: e * 0.335, plain: true, group: 'hyt-top', fate: 'pop' }); // 槽帮
+      for (let k = 0; k < NSEG; k++) {
+        const hgt = wallH(k);
+        wingAt(s, (k + 0.5) * segLen, (bb) => {
+          // 扶手墙：同时是生肖背后的石壁
+          // 条石砌的：今天只剩一道高高低低的墙根，越往外越矮（整块的石板会在遗址上立成一面六米高的孤墙）
+          bb.wall(segLen + 0.1, hgt, 0.7, { course: 0.66, block: 1.4, mat: 'stone', ruin: { h: 1.9 - k * 0.22, vary: 0.7, debris: 0.3 } });
+          bb.box(segLen + 0.18, 0.22, 0.9, { y: hgt, fate: [0, 0.3] });
+          // 墙顶是一道水槽（青石槽底，两边是槽帮）：水沿着它一级一级跌下去
+          bb.box(segLen - 0.02, 0.035, 0.54, { y: hgt + 0.22, mat: 'paving', tint: new THREE.Color(0.3, 0.4, 0.42), plain: true, group: 'hyt-top', fate: 'pop', noShadow: true });
+          for (const e of [-1, 1]) bb.box(segLen + 0.1, 0.1, 0.13, { y: hgt + 0.22, z: e * 0.335, plain: true, group: 'hyt-top', fate: 'pop' });
+          // 生肖坐的石台
+          bb.box(segLen + 0.12, 1.25, 1.5, { z: 1.05, mat: 'stone', fate: [0.5, 0.2] });
+          bb.box(segLen + 0.16, 0.16, 1.66, { y: 1.25, z: 1.05, fate: [0, 0.3] });
+          // 台阶外侧的栏板：实心的，随台阶分段降低
+          bb.box((segLen * (RA + 0.6 + SW)) / RA + 0.12, stairY(k * segLen) + 0.8, 0.5, { z: -(0.35 + SW + 0.25), mat: 'stone', fate: stairY(k * segLen) < 1.3 ? [0.35, 0.3] : [0, 0.35] }); // 高的栏板今天不会孤零零立着
+        });
+        // 这一段比下一段高出一级的地方：一对涡卷石靠着跌水的立面，立在下一段的墙顶上
+        if (k < NSEG - 1 && capTop(k) - capTop(k + 1) > 0.3) {
+          wingAt(s, (k + 1) * segLen, (bb) => {
+            for (const e of [-1, 1]) bb.add(gVolute[s], { x: s * 0.46, y: capTop(k + 1) + 0.42, z: e * 0.335, group: 'hyt-top', fate: [0, 0.3] });
+          });
         }
-        // 生肖坐的石台
-        bb.box(dLen - 1.0, 1.25, 1.5, { x: X(dLen / 2), z: zf * 1.05, mat: 'stone', fate: [0.5, 0.2] });
-        bb.box(dLen - 0.8, 0.16, 1.66, { x: X(dLen / 2), y: 1.25, z: zf * 1.05, fate: [0.2, 0.3] });
-        for (let k = 0; k < 6; k++) {
-          const idx = s > 0 ? k * 2 : k * 2 + 1; // 子(0)寅(2)… 在南，丑(1)卯(3)… 在北
-          const t = 1.7 + k * 2.25;
+      }
+      for (let k = 0; k < 6; k++) {
+        const idx = s > 0 ? k * 2 : k * 2 + 1; // 子(0)寅(2)… 在南，丑(1)卯(3)… 在北
+        const t = 1.9 + k * 2.4;
+        wingAt(s, t, (bb) => {
           // 人身（石）与兽首（铜）：面朝水池
-          const face = 0;
-          bb.box(0.86, ZSEAT, 1.14, { x: X(t), y: 1.41, z: zf * 1.22, mat: 'marble', group: 'hyt-top', fate: 'pop' });
-          bb.add(gBodies[zodiacPose(idx)], { x: X(t), y: 1.41 + ZSEAT, z: zf * 1.0, ry: face, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
+          bb.box(0.86, ZSEAT, 1.14, { y: 1.41, z: 1.22, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+          bb.add(gBodies[zodiacPose(idx)], { y: 1.41 + ZSEAT, z: 1.0, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
           // 龙（4）和蛇（5）身上是鳞不是毛：用不带毛发细纹的红铜
-          bb.add(gHeads[idx], { x: X(t), y: 1.41 + ZSEAT, z: zf * 1.0, ry: face, mat: idx === 4 || idx === 5 ? 'bronzeRed' : 'bronzeFur', group: 'hyt-bronze', fate: 'pop' });
-          // 口的位置（世界坐标）与喷水的方向：朝着水池中央
-          const [mf, mh] = ZODIAC_MOUTH[idx];
-          const lx = s * (A[0] + ux * t - uz * (1.0 + mf));
-          const lz = A[1] + uz * t + ux * (1.0 + mf);
-          jets.zodiac.push({ slot: idx, at: [lx, 1.41 + ZSEAT + mh, lz] });
-        }
-        // 大台阶：在石壁的另一侧，自月台斜降到地面
-        const nStep = 30;
-        const sw = 4.6;
-        for (let k = 0; k < nStep; k++) {
-          const y = F1 - ((k + 1) * F1) / nStep;
-          bb.box(dLen / nStep + 0.02, F1 / nStep + 0.02 + (k % 6 === 0 ? 0 : 0), sw, { x: X(((k + 0.5) * dLen) / nStep), y: Math.max(0, y), z: -zf * (0.35 + sw / 2), mat: 'paving', fate: [0.25, 0.3] });
-        }
-        // 台阶底下的实心部分分三段垫起来（否则台阶是悬空的）
-        for (let k = 0; k < 5; k++) {
-          const hgt = F1 - ((k + 1) * F1) / 5 - 0.1;
-          if (hgt > 0.2) bb.box(dLen / 5, hgt, sw - 0.1, { plain: true, x: X(((k + 0.5) * dLen) / 5), z: -zf * (0.35 + sw / 2), mat: 'stone', fate: [0.5, 0.2] });
-        }
-        // 台阶外侧的栏板：实心的，随坡分段
-        for (let k = 0; k < nSeg; k++) {
-          const hgt = F1 + 1.0 - ((k + 0.5) * F1) / nSeg;
-          bb.box(dLen / nSeg + 0.02, hgt, 0.5, { x: X(((k + 0.5) * dLen) / nSeg), z: -zf * (0.35 + sw + 0.25), mat: 'stone', fate: [0.3, 0.3] });
-        }
-        bb.add(gUrn, { x: X(dLen + 0.6), y: 1.4, z: 0, group: 'hyt-top', fate: 'pop' });
-        bb.box(1.1, 1.4, 1.1, { x: X(dLen + 0.6), z: 0, mat: 'stone', fate: [0.4, 0.3] });
+          bb.add(gHeads[idx], { y: 1.41 + ZSEAT, z: 1.0, mat: idx === 4 || idx === 5 ? 'bronzeRed' : 'bronzeFur', group: 'hyt-bronze', fate: 'pop' });
+        });
+        // 口的位置，和喷水的方向：顺着脸的朝向，也就是朝着这一翼圆弧的圆心
+        const [mf, mh] = ZODIAC_MOUTH[idx];
+        const m = arcAt(s, t, 1.0 + mf);
+        jets.zodiac.push({ slot: idx, at: [m.x, 1.41 + ZSEAT + mh, m.z], dir: [m.nx, m.nz] });
+      }
+      // 大台阶：在扶手墙的外侧，从月台的侧边起步，沿着弧线降到地面
+      const nStep = 30;
+      const stepLen = (dLen - T0) / nStep;
+      wingAt(s, T0 - 0.55, (bb) => bb.box(2.3, 0.3, SW, { y: F1 - 0.28, z: -(0.35 + SW / 2), mat: 'paving', fate: [0, 0.3] })); // 起步处的一块平台石，把月台和第一级接上
+      for (let k = 0; k < nStep; k++) {
+        const y = F1 - ((k + 1) * F1) / nStep;
+        wingAt(s, T0 + (k + 0.5) * stepLen, (bb) => bb.box((stepLen * (RA + 0.35 + SW)) / RA + 0.04, F1 / nStep + 0.02, SW, { y: Math.max(0, y), z: -(0.35 + SW / 2), mat: 'paving', fate: y < 0.4 ? [0.4, 0.3] : [0, 0.35] }));
+      }
+      // 台阶底下的实心部分分五段垫起来（否则台阶是悬空的）
+      for (let k = 0; k < 5; k++) {
+        const hgt = F1 - ((k + 1) * F1) / 5 - 0.1;
+        const span = (dLen - T0) / 5;
+        if (hgt > 0.2) wingAt(s, T0 + (k + 0.5) * span, (bb) => bb.box((span * (RA + 0.35 + SW / 2)) / RA + 0.1, hgt, SW - 0.1, { plain: true, z: -(0.35 + SW / 2), mat: 'stone', fate: hgt < 2.2 ? [0.4, 0.2] : [0, 0.25] }));
+      }
+      wingAt(s, dLen + 0.6, (bb) => {
+        bb.add(gUrn, { y: 1.4, group: 'hyt-top', fate: 'pop' });
+        bb.box(1.1, 1.4, 1.1, { mat: 'stone', fate: [0.4, 0.3] });
       });
     }
 
     // "扶梯式的流水石槽"：台阶的扶手墙顶就是水槽，水分级下泻，成一道折叠的瀑布（文献所记；按原样重建的实物也是这样）
-    {
-      const NSEG = 6;
-      const top = (k) => F1 + 0.9 - (k * (F1 - 0.6)) / (NSEG - 1) + 0.22 + 0.035;
-      for (const s of [-1, 1]) {
-        // 墙轴线上离起点 t 米、偏向水池一侧 d 米处
-        const P = (t, d, y) => [s * (A[0] + ux * t - uz * d), y, A[1] + uz * t + ux * d];
-        for (let k = 0; k < NSEG; k++) {
-          const t0 = (k * dLen) / NSEG + (k === 0 ? 0.35 : 0.07);
-          const t1 = ((k + 1) * dLen) / NSEG - (k === NSEG - 1 ? 0.2 : 0);
-          const y = top(k) + 0.012;
-          sheets.push([P(t0, -0.25, y), P(t0, 0.25, y), P(t1, 0.25, y), P(t1, -0.25, y)]); // 槽里淌着的水
-          if (k === NSEG - 1) break;
-          const te = ((k + 1) * dLen) / NSEG;
-          sheets.push([P(te + 0.05, -0.25, y), P(te + 0.05, 0.25, y), P(te + 0.1, 0.25, top(k + 1)), P(te + 0.1, -0.25, top(k + 1))]); // 跌下去的一级
-          falls.push({ at: P(te + 0.02, 0, y + 0.02), land: top(k + 1), v: [s * ux * 0.7, uz * 0.7] });
-        }
+    for (const s of [-1, 1]) {
+      // 第 k 段墙的中点为原点：沿墙 dx 米、朝水池 dz 米
+      const P = (k, dx, dz, y) => {
+        const q = arcAt(s, (k + 0.5) * segLen);
+        return [q.x + q.tx * dx + q.nx * dz, y, q.z + q.tz * dx + q.nz * dz];
+      };
+      for (let k = 0; k < NSEG; k++) {
+        const y = capTop(k) + 0.035 + 0.012;
+        const x0 = -segLen / 2 + (k === 0 ? 0.35 : 0.07);
+        const x1 = segLen / 2 - (k === NSEG - 1 ? 0.2 : 0);
+        sheets.push([P(k, x0, -0.25, y), P(k, x0, 0.25, y), P(k, x1, 0.25, y), P(k, x1, -0.25, y)]); // 槽里淌着的水
+        if (k === NSEG - 1 || capTop(k) - capTop(k + 1) < 0.3) continue;
+        const yb = capTop(k + 1) + 0.035;
+        sheets.push([P(k, segLen / 2 + 0.05, -0.25, y), P(k, segLen / 2 + 0.05, 0.25, y), P(k, segLen / 2 + 0.1, 0.25, yb), P(k, segLen / 2 + 0.1, -0.25, yb)]); // 跌下去的一级
+        const q = arcAt(s, (k + 1) * segLen);
+        falls.push({ at: P(k, segLen / 2 + 0.02, 0, y + 0.02), land: yb, v: [q.tx * 0.7, q.tz * 0.7] });
       }
     }
 
@@ -467,7 +496,7 @@ export function buildHaiyantang(pieces, scene, materials) {
         for (const [px, pz] of [[hx0 - 1.2, hz0 - 1.2], [hx1 + 1.2, hz0 - 1.2], [hx1 + 1.2, hz1 + 1.2], [hx0 - 1.2, hz1 + 1.2]]) potted(s * px, pz, 'cone');
         potted(s * (hx0 - 1.3), (hz0 + hz1) / 2, 'ball');
         // 水池前缘外：一左一右各一盆塔形的，正中留给看水的人
-        for (const a of [0.2]) potted(s * Math.cos(a * Math.PI) * (B[0] + 0.8), B[1] + 0.9 + Math.sin(a * Math.PI) * 8.8, 'cone');
+        for (const a of [0.2]) potted(s * Math.cos(a * Math.PI) * (B[0] + 0.4), B[1] + 1.1 + Math.sin(a * Math.PI) * 8.8, 'cone');
       }
     }
 
@@ -493,16 +522,18 @@ export function buildHaiyantang(pieces, scene, materials) {
       }
     }
 
-    // 水池：夹在两排生肖之间的扇形池子，前缘是一道弧
+    // 水池：夹在两排生肖之间，两侧的池壁是弧形的，前缘是半个椭圆
     const pool = [];
     const P0 = [3.0, PZ1 + 1.2];
-    const P1 = [B[0] - 1.6, B[1] + 0.9];
-    pool.push([-P0[0], P0[1]], [P0[0], P0[1]], [P1[0], P1[1]]);
+    const sideArc = Array.from({ length: 9 }, (_, i) => arcAt(1, (i / 8) * dLen, 2.45)); // 南岸的池壁：跟着两翼的弧线走，离扶手墙 2.45 米（中间是石台）
+    const P1 = [sideArc[8].x, sideArc[8].z];
+    pool.push([-P0[0], P0[1]], [P0[0], P0[1]]);
+    for (const q of sideArc) pool.push([q.x, q.z]);
     for (let i = 1; i < 12; i++) {
       const a = (i / 12) * Math.PI;
       pool.push([Math.cos(a) * P1[0], P1[1] + Math.sin(a) * 6.4]);
     }
-    pool.push([-P1[0], P1[1]]);
+    for (const q of sideArc.slice().reverse()) pool.push([-q.x, q.z]);
     const RIM = [[0.6, 0], [0.6, 0.12], [0.52, 0.18], [0.52, 0.5], [0.6, 0.56], [0.6, 0.66], [-0.03, 0.66], [-0.03, 0.56], [0.03, 0.5], [0.03, 0]];
     b.add(G('hyt-pool-rim', () => sweep(RIM, pool, { closed: true })), { ...front, mat: 'marble', fate: 'rise' });
     b.add(G('hyt-pool-floor', () => flatShape(pool, 0.04)), { ...front, mat: 'paving', fate: 'rise', order: 0, noShadow: true, tint: new THREE.Color(0.42, 0.5, 0.5) });
@@ -512,8 +543,8 @@ export function buildHaiyantang(pieces, scene, materials) {
     for (const a of [0.25, 0.4, 0.6, 0.75]) jets.pool.push({ at: toWorld(Math.cos(a * Math.PI) * (P1[0] - 1.2), P1[1] + Math.sin(a * Math.PI) * 5.2), v: 5.5, r: 0.045 });
     // 月台两侧的铜香炉（复原图上楼前左右各一座）
     for (const s of [-1, 1]) {
-      b.box(2.4, 1.5, 2.4, { ...front, x: s * 24.5, z: PZ1 + 13, mat: 'stone', fate: [0.3, 0.3] });
-      b.add(G('hyt-censer', () => merge([xf(urn(1.5, 0.62), {}), xf(new THREE.ConeGeometry(0.5, 0.9, 10), { y: 1.9 })])), { ...front, x: s * 24.5, y: 1.5, z: PZ1 + 13, mat: 'brass', group: 'hyt-top', fate: 'pop' });
+      b.box(2.4, 1.5, 2.4, { ...front, x: s * 28, z: PZ1 + 16, mat: 'stone', fate: [0.3, 0.3] });
+      b.add(G('hyt-censer', () => merge([xf(urn(1.5, 0.62), {}), xf(new THREE.ConeGeometry(0.5, 0.9, 10), { y: 1.9 })])), { ...front, x: s * 28, y: 1.5, z: PZ1 + 16, mat: 'brass', group: 'hyt-top', fate: 'pop' });
     }
 
     // =====================================================================  蓄水楼（楼后，"工"字的那一竖和后面一横）
@@ -569,7 +600,7 @@ export function buildHaiyantang(pieces, scene, materials) {
   const out = {
     waters,
     shell: w3(jets.shell),
-    zodiac: jets.zodiac.map((j) => ({ slot: j.slot, at: w3(j.at) })),
+    zodiac: jets.zodiac.map((j) => ({ slot: j.slot, at: w3(j.at), dir: [-j.dir[1], j.dir[0]] })), // 本地方向 (dx, dz) → 世界 (-dz, dx)
     pool: jets.pool.map((j) => ({ at: [j.at[0], j.y ?? WATER, j.at[1]], v: j.v, r: j.r })),
     sheets: sheets.map((q) => q.map(([x, y, z]) => [H.x - z, y, H.z + x])),
     veils: veils.map((v) => ({ a: toWorld(-v.w / 2, v.z), b: toWorld(v.w / 2, v.z), yTop: v.yTop, yBot: v.yBot })),
