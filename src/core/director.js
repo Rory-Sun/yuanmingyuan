@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { L } from '../world/layout.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
@@ -19,6 +20,17 @@ const KEYS_WEST = [
   { p: 1.0, pos: [-178, 8.5, 31], tgt: [-134, 5.5, 8] },
 ];
 const PATHS = { east: KEYS, west: KEYS_WEST };
+
+// 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度]（已含几米余量）。
+// 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
+const HY = L.hyt;
+const OBSTACLES = [
+  [HY.x - 10, HY.x + 7.5, HY.z - 24, HY.z + 24, 22], // 海晏堂正楼（屋脊约 18 米）
+  [HY.x + 6, HY.x + 41, HY.z - 14, HY.z + 14, 19], // 蓄水楼
+  [L.court.x1 - 9, L.court.x1 + 19, -50, 66, 18], // 两院之间的墙和树（最高的 13 米多）
+  [-30, 30, -46, -8, 30], // 远瀛观
+  [-17, 17, -8, 3.5, 15], // 大水法石龛
+];
 
 // 固定机位。hero 和 hyt 是两个院子各自的"随复原进度走"的机位，取各自那条运镜上当前进度的位置
 export const VIEWS = [
@@ -75,14 +87,37 @@ export class Director {
     this.from.tgt.copy(this.controls.target);
   }
 
-  flyTo(pos, tgt, seconds = 2.2) {
+  /** 从 p0 直飞 p1，中途要抬高多少才不会穿过建筑和树 */
+  _lift(p0, p1) {
+    let lift = Math.min(8, p0.distanceTo(p1) * 0.08);
+    for (const [x0, x1, z0, z1, h] of OBSTACLES) {
+      // 起点或终点本来就在它跟前（比如"远瀛观"机位就在石龛上方）：不用绕
+      const at = (p) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < h;
+      if (at(p0) || at(p1)) continue;
+      for (let i = 1; i < 40; i++) {
+        const k = smooth(i / 40);
+        const x = p0.x + (p1.x - p0.x) * k;
+        const z = p0.z + (p1.z - p0.z) * k;
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+        const up = Math.sin(Math.PI * k);
+        if (up > 0.2) lift = Math.max(lift, (h - (p0.y + (p1.y - p0.y) * k)) / up);
+      }
+    }
+    return Math.min(lift, 70);
+  }
+
+  flyTo(pos, tgt, seconds = 0) {
     this.auto = false;
+    const p0 = this.camera.position.clone();
+    const p1 = new THREE.Vector3(...pos);
     this.tween = {
       t: 0,
-      dur: seconds,
-      p0: this.camera.position.clone(),
+      // 跨院的长途飞行放慢一些，不然像被甩过去
+      dur: seconds || Math.min(3.8, Math.max(2.2, 2.2 + (p0.distanceTo(p1) - 60) / 75)),
+      lift: this._lift(p0, p1),
+      p0,
       t0: this.controls.target.clone(),
-      p1: new THREE.Vector3(...pos),
+      p1,
       t1: new THREE.Vector3(...tgt),
     };
   }
@@ -104,8 +139,8 @@ export class Director {
       tw.t += dt;
       const k = smooth(Math.min(1, tw.t / tw.dur));
       this.camera.position.lerpVectors(tw.p0, tw.p1, k);
-      // 飞行途中略微抬高，避免贴地穿过建筑
-      this.camera.position.y += Math.sin(Math.PI * k) * Math.min(8, tw.p0.distanceTo(tw.p1) * 0.08);
+      // 飞行途中抬高：短途略抬一点，要越过建筑和树的按需要抬
+      this.camera.position.y += Math.sin(Math.PI * k) * tw.lift;
       this.controls.target.lerpVectors(tw.t0, tw.t1, k);
       if (tw.t >= tw.dur) {
         this.tween = null;
