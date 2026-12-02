@@ -26,7 +26,7 @@ export const ENV_KEYS = {
     envIntensity: 1.0, exposure: 0.5,
     bloomThreshold: 3.6, bloomStrength: 0.2,
     fogDensity: 0.0036, fogMul: 0.9,
-    ground: [0.03, 0.026, 0.016],
+    ground: [0.03, 0.026, 0.016], envDesat: 0,
     sat: 0.9, con: 1.06, tint: [1.035, 1.0, 0.95], lift: [0.006, 0.008, 0.016], vig: 0.4, grain: 0.03,
   },
   restored: {
@@ -38,9 +38,13 @@ export const ENV_KEYS = {
     envIntensity: 0.8, exposure: 0.3,
     bloomThreshold: 6.5, bloomStrength: 0.12,
     fogDensity: 0.0019, fogMul: 0.95,
-    // 大地往上反的光：晴天里晒着的石板地和草地并不暗（约为天空亮度的三分之一），背阴的墙面靠它补光；
-    // 给得太暗，背阴处就只剩下天光，白石头会蓝得像刷了漆
-    ground: [0.46, 0.43, 0.31],
+    // 背阴处的光有两个来源：头顶的蓝天，和四周晒着的地面反上来的光。
+    // 地面：晒着的石板和草地反上来的光约是天空平均亮度的三分之一，颜色近于中性 —— 给得太暗、太黄，背阴的白石头就只剩蓝天光，蓝得像刷了漆；
+    //       给得太亮，背阴面又和向阳面拉不开，画面发平（试过 0.78：阴影亮了四分之一，还偏暖）。
+    // 天空：晴空的蓝在线性光里饱和得很（蓝是红的四倍），而人眼和相机都会做白平衡，看到的背阴面只是"偏冷的灰"。
+    //       所以烘进环境贴图（只管补光和反射）的天空降四分之一饱和；看得见的天空、雾色、草木的天光不受影响。
+    // 实测：背阴汉白玉的蓝红比从 1.22–1.33 降到 1.08–1.13，亮度只高了一成。遗址的黄昏不动。
+    ground: [0.42, 0.42, 0.44], envDesat: 0.25,
     sat: 1.04, con: 1.06, tint: [1.045, 1.0, 0.94], lift: [0, 0, 0], vig: 0.22, grain: 0.012,
   },
 };
@@ -73,11 +77,12 @@ export class Environment {
     // 可见天空不封顶，辉光会把整屏洗白；环境贴图不封顶，日晕会变成一盏"没有阴影的太阳"，
     // 把所有朝向它的面照得过曝。直射部分交给平行光（有阴影）。
     const skyFrag = Sky.SkyShader.fragmentShader
-      .replace('uniform float time;', 'uniform float time; uniform float envClamp;')
+      .replace('uniform float time;', 'uniform float time; uniform float envClamp; uniform float envDesat;')
       .replace(
         'gl_FragColor = vec4( texColor, 1.0 );',
-        'gl_FragColor = vec4( texColor * min( 1.0, envClamp / max( max( texColor.r, texColor.g ), max( texColor.b, 1e-4 ) ) ), 1.0 );',
+        'vec3 yC = mix( texColor, vec3( dot( texColor, vec3( 0.2126, 0.7152, 0.0722 ) ) ), envDesat ); gl_FragColor = vec4( yC * min( 1.0, envClamp / max( max( yC.r, yC.g ), max( yC.b, 1e-4 ) ) ), 1.0 );',
       );
+    if (!skyFrag.includes('envDesat ); gl_FragColor')) throw new Error('天空着色器的出口变了，补丁没打上');
     const makeSky = (uniforms) => {
       const m = new THREE.Mesh(
         new THREE.BoxGeometry(1, 1, 1),
@@ -87,14 +92,14 @@ export class Environment {
       m.frustumCulled = false;
       return m;
     };
-    this.sky = makeSky({ ...THREE.UniformsUtils.clone(Sky.SkyShader.uniforms), envClamp: { value: 12 } });
+    this.sky = makeSky({ ...THREE.UniformsUtils.clone(Sky.SkyShader.uniforms), envClamp: { value: 12 }, envDesat: { value: 0 } });
     this.sky.renderOrder = -10;
     scene.add(this.sky);
 
     // 烘环境贴图用的独立场景：同一片天空（共享参数，但不画太阳圆盘、封顶更低）+ 一块代表大地的暗色圆盘
     this.envScene = new THREE.Scene();
     const u = this.sky.material.uniforms;
-    const eu = { ...u, showSunDisc: { value: 0 }, envClamp: { value: 1.6 } };
+    const eu = { ...u, showSunDisc: { value: 0 }, envClamp: { value: 1.6 }, envDesat: { value: 0.25 } };
     this.envUniforms = eu;
     this.envSky = makeSky(eu);
     this.envScene.add(this.envSky);
@@ -176,6 +181,7 @@ export class Environment {
     su.showSunDisc.value = s.sunDisc;
     su.envClamp.value = s.skyClamp;
     this.envUniforms.envClamp.value = s.envClamp;
+    this.envUniforms.envDesat.value = s.envDesat;
     sunDirection(s.az, s.el, this.sunDir);
     su.sunPosition.value.copy(this.sunDir);
     this.envGround.material.color.setRGB(s.ground[0], s.ground[1], s.ground[2]);
@@ -265,6 +271,9 @@ export class Environment {
   _probeHorizon() {
     const r = this.renderer;
     const prev = r.getRenderTarget();
+    // 雾色和草木的天光按没降饱和的天空来量：雾要和看得见的地平线接得上
+    const desat = this.envUniforms.envDesat.value;
+    this.envUniforms.envDesat.value = 0;
     let ar = 0;
     let ag = 0;
     let ab = 0;
@@ -320,6 +329,7 @@ export class Environment {
       un = 0;
     }
     r.setRenderTarget(prev);
+    this.envUniforms.envDesat.value = desat;
     if (n > 0) this.horizon.setRGB(ar / n, ag / n, ab / n);
     if (n > 0 && un > 0) {
       const k = this.state.envIntensity;
