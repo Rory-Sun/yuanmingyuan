@@ -4,7 +4,9 @@ import hound0 from '../assets/hound0.bin?inline';
 import hound1 from '../assets/hound1.bin?inline';
 import hound2 from '../assets/hound2.bin?inline';
 import lionData from '../assets/lion.bin?inline';
-import zodiacBodyData from '../assets/zodiac_body.bin?inline';
+import zodiacBody0 from '../assets/zodiac_body_0.bin?inline';
+import zodiacBody1 from '../assets/zodiac_body_1.bin?inline';
+import zodiacBody2 from '../assets/zodiac_body_2.bin?inline';
 import zodiac0 from '../assets/zodiac_0.bin?inline';
 import zodiac1 from '../assets/zodiac_1.bin?inline';
 import zodiac2 from '../assets/zodiac_2.bin?inline';
@@ -25,7 +27,7 @@ import zodiac11 from '../assets/zodiac_11.bin?inline';
  *
  * 数据格式（小端）：
  *   "YMY2" | 顶点数 u32 | 索引数 u32 | 包围盒最小角 3×f32 | 包围盒尺寸 3×f32
- *   （十二生肖的兽首左右对称，只存 x ≥ 0 的半边，解码时镜像；正中缝上的顶点 x 量化后恰为 0）
+ *   （十二生肖的兽首和石身左右对称，只存 x ≥ 0 的半边，解码时镜像；正中缝上的顶点 x 量化后恰为 0）
  *   位置：每顶点 3×u16（在包围盒内归一化） | 法线：每顶点 3×i8 | 凹处：每顶点 u8 | 棱角：每顶点 u8 | 顶点数为奇数时补 1 字节 | 索引 u16
  * "凹处"和"棱角"是在 Blender 里对着形体算好的：铜绿长在凹处，鼓出来的棱被磨得发亮（见 materials/patch.js 的 bronze）。
  * 坐标已是 three.js 的习惯：y 朝上，鹿和犬头朝 +x、脚踩在 y = 0，狮首的脸朝 +z、原点在脸的正中。
@@ -136,8 +138,13 @@ export const lionMask = () => decode(lionData);
 export const ZODIAC = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
 const ZODIAC_HEADS = [zodiac0, zodiac1, zodiac2, zodiac3, zodiac4, zodiac5, zodiac6, zodiac7, zodiac8, zodiac9, zodiac10, zodiac11];
 
-/** 生肖的人身：穿袍端坐、双手拢在袖里的石像（tools/blender/make_zodiac.py）。面朝 +z，脚踩在 y = 0，连颈高约 1.3 米 */
-export const zodiacBody = () => decode(zodiacBodyData);
+/**
+ * 生肖的人身：穿袍端坐的石像（tools/blender/make_zodiac.py），三种姿态 —— 0 袖手，1 抚膝，2 捧笏。
+ * 面朝 +z，脚踩在 y = 0，连颈高约 1.25 米。和兽首一样左右对称，只存了半边。
+ */
+export const zodiacBody = (pose = 0) => decode([zodiacBody0, zodiacBody1, zodiacBody2][pose], true);
+/** 第 i 尊用哪种姿态：三种轮着来，同一岸上相邻的两尊不重样 */
+export const zodiacPose = (i) => i % 3;
 /** 第 i 个生肖的铜兽首：与人身同一坐标，脖子插在石身的领口里。兽首左右对称，文件里只存了半边 */
 export const zodiacHead = (i) => decode(ZODIAC_HEADS[i], true);
 /** 各兽首口的位置：[向前, 离脚底的高度]（米）—— 水从这里喷出 */

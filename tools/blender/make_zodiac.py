@@ -1,4 +1,4 @@
-# 用 Blender 雕塑海晏堂的十二生肖：一个穿袍端坐的石身（十二尊共用），十二个铜兽首。
+# 用 Blender 雕塑海晏堂的十二生肖：穿袍端坐的石身（三种姿态轮着用），十二个铜兽首。
 #
 #   node tools/blender/bl.cjs run tools/blender/make_zodiac.py
 #
@@ -15,7 +15,7 @@ exec(_src.split("# -------------------------------------------------------------
 S = 1.2  # 比真人略大，隔着水池也看得清
 HS = 1.12  # 兽首再略大一点（原物的头也偏大）
 NECK = 1.03  # 脖子与石身相接处的高度（未放大前）
-WHAT = ["heads"]  # 石身没改就不用重做（要重做时加上 "body"）
+WHAT = ["bodies"]  # "bodies" 石身三种姿态；"heads" 十二个兽首 —— 改了哪样跑哪样
 ONLY = []  # 只重做其中几个兽首时填名字，例如 ["tiger", "monkey"]；空 = 全部
 NAMES = ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig"]
 
@@ -34,70 +34,15 @@ def apply_cuts(ob, cuts):
             crease(ob, c[1], c[2], c[3])
 
 
-# ---------------------------------------------------------------- 人身：穿袍端坐，双手拢在袖里
-def build_body(sc):
-    bm = Clay()
-    P = lambda p: (p[0] * S, -p[1] * S, p[2] * S)  # 写的时候用 (右, 朝前, 上)
-    R = lambda r: (r[0] * S, r[1] * S, r[2] * S)
-    B = lambda c, rad, seg=16: blob(bm, P(c), R(rad), (0, 0, 0), seg)
-    K = lambda pts, radii, squash=(1, 1, 1), sub=4: stroke(bm, [P(p) for p in pts], [r * S for r in radii], sub, squash)
-    cuts = []
-    C = lambda pts, rad, d: cuts.append(("c", [P(p) for p in pts], rad * S, d * S))
-
-    # 袍子从腰以下像钟一样罩下来，把坐墩整个盖住
-    B((0, 0.1, 0.25), (0.26, 0.3, 0.27), seg=24)
-    B((0, -0.02, 0.44), (0.23, 0.19, 0.14), seg=20)  # 臀
-    K([(0, 0, 0.55), (0, 0.0, 0.7), (0, 0.012, 0.86), (0, 0.0, 0.955)], [0.15, 0.135, 0.15, 0.122], squash=(1.14, 0.8, 1))  # 躯干
-    K([(0, 0, 0.97), (0, 0.005, 1.03)], [0.066, 0.062])  # 颈（石），铜首插在上面
-    # 交领：一圈立起来的领子，前面低
-    ring = [(0.088 * math.sin(i / 12 * math.tau), 0.078 * math.cos(i / 12 * math.tau) + 0.008, 1.0 - 0.04 * math.cos(i / 12 * math.tau)) for i in range(13)]
-    K(ring, [0.021] * 13)
-    # 腰带
-    belt = [(0.17 * math.sin(i / 16 * math.tau), 0.126 * math.cos(i / 16 * math.tau), 0.715) for i in range(17)]
-    K(belt, [0.02] * 17, squash=(1, 1, 1.3))
-    for sx in (-1, 1):
-        B((sx * 0.165, 0, 0.945), (0.082, 0.085, 0.066))  # 肩：溜肩
-        K([(sx * 0.195, 0, 0.93), (sx * 0.24, 0.045, 0.79), (sx * 0.225, 0.13, 0.7)], [0.064, 0.062, 0.066])  # 上臂
-        # 小臂：往里收到胸腹之间，袖子越到袖口越阔，两只袖口对在一起
-        K([(sx * 0.225, 0.13, 0.7), (sx * 0.14, 0.225, 0.7), (sx * 0.035, 0.265, 0.705)], [0.066, 0.076, 0.088], squash=(1, 0.8, 1.15))
-        K([(sx * 0.19, 0.17, 0.665), (sx * 0.15, 0.215, 0.58), (sx * 0.085, 0.25, 0.535)], [0.05, 0.062, 0.04], squash=(1, 0.7, 1))  # 袖子垂下来的那一兜
-        K([(sx * 0.1, 0.0, 0.5), (sx * 0.14, 0.22, 0.515), (sx * 0.15, 0.42, 0.5)], [0.105, 0.098, 0.088])  # 大腿
-        K([(sx * 0.15, 0.42, 0.5), (sx * 0.152, 0.455, 0.28), (sx * 0.15, 0.45, 0.07)], [0.088, 0.08, 0.08])  # 小腿（袍子裹着）
-        B((sx * 0.1, 0.53, 0.03), (0.046, 0.07, 0.032))  # 鞋尖从袍下露出来
-        B((sx * 0.225, 0.2, 0.27), (0.07, 0.23, 0.26))  # 袍子的侧面
-    B((0, 0.2, 0.49), (0.17, 0.25, 0.085))  # 两膝之间绷着的袍面
-    B((0, 0.447, 0.25), (0.19, 0.078, 0.25))  # 两小腿之间垂下的袍：只略凹进去一点，是一件袍子而不是两条裤腿
-    K([(-0.25, 0.36, 0.035), (-0.13, 0.5, 0.032), (0.13, 0.5, 0.032), (0.25, 0.36, 0.035)], [0.034, 0.036, 0.036, 0.034])  # 下摆
-    K([(-0.275, 0.3, 0.035), (-0.285, 0.05, 0.035), (-0.2, -0.165, 0.035), (0, -0.215, 0.035), (0.2, -0.165, 0.035), (0.285, 0.05, 0.035), (0.275, 0.3, 0.035)], [0.032] * 7)  # 下摆绕到身后
-
-    # 衣纹
-    C([(-0.07, 0.075, 0.99), (0.02, 0.14, 0.88), (0.11, 0.145, 0.76)], 0.016, 0.009)  # 右衽：领子斜压到右腋下
-    C([(0, 0.28, 0.57), (0, 0.42, 0.535), (0, 0.5, 0.45)], 0.04, 0.016)  # 两膝之间的袍面往下塌
-    C([(0, 0.52, 0.4), (0.01, 0.525, 0.22), (0, 0.53, 0.07)], 0.02, 0.008)
-    for sx in (-1, 1):
-        C([(sx * 0.07, 0.52, 0.4), (sx * 0.065, 0.53, 0.22), (sx * 0.06, 0.535, 0.07)], 0.018, 0.007)
-        C([(sx * 0.215, 0.5, 0.4), (sx * 0.23, 0.5, 0.22), (sx * 0.245, 0.47, 0.07)], 0.02, 0.009)
-        C([(sx * 0.29, 0.3, 0.42), (sx * 0.305, 0.28, 0.2), (sx * 0.315, 0.27, 0.07)], 0.022, 0.01)
-        C([(sx * 0.295, 0.1, 0.4), (sx * 0.315, 0.08, 0.2), (sx * 0.325, 0.06, 0.07)], 0.022, 0.009)
-        C([(sx * 0.285, 0.075, 0.81), (sx * 0.295, 0.115, 0.74), (sx * 0.26, 0.19, 0.715)], 0.016, 0.007)  # 肘弯
-        C([(sx * 0.275, 0.02, 0.84), (sx * 0.295, 0.06, 0.775)], 0.014, 0.006)
-        C([(sx * 0.2, 0.22, 0.63), (sx * 0.16, 0.26, 0.57), (sx * 0.1, 0.285, 0.53)], 0.014, 0.007)  # 袖兜的褶
-        C([(sx * 0.1, 0.13, 0.9), (sx * 0.13, 0.13, 0.8)], 0.014, 0.005)
-    C([(0, 0.34, 0.78), (0, 0.355, 0.7), (0, 0.34, 0.63)], 0.012, 0.007)  # 两只袖口相对的缝
-    for k in range(5):
-        x = -0.16 + k * 0.08
-        C([(x, -0.2, 0.42), (x * 1.15, -0.25, 0.22), (x * 1.25, -0.27, 0.07)], 0.02, 0.008)  # 背后的褶
-
-    ob = fuse(sc, "ZodiacBody", bm, 0.011, 2400, smooth=4, detail=lambda o: apply_cuts(o, cuts))
-    smooth_shade(ob)
-    return ob
-
-
 # ---------------------------------------------------------------- 兽首
 # 兽首左右对称，所以只导出右半边（x ≥ 0），网页里镜像还原：同样的字节数，面数翻一倍。
 # 减面时用顶点权重护住五官（眼、鼻孔、口、耳根），后脑勺和脖子多减。
 class Head:
     """写形体时用 (x 右, f 朝前, z 上)，原点在脖子与石身相接处"""
+
+    s = HS  # 放大多少（在 S 之上）
+    fo = 0.005  # 往前挪多少
+    zo = NECK  # 原点离脚底多高
 
     def __init__(self):
         self.bm = Clay()
@@ -105,25 +50,24 @@ class Head:
         self.keep = []  # 要护住细节的地方：(中心, 半径)，Blender 坐标
         self.mouth = (0.25, 0.14)
 
-    @staticmethod
-    def p(q):
-        return (q[0] * HS * S, -(q[1] * HS + 0.005) * S, (q[2] * HS + NECK) * S)
+    def p(self, q):
+        return (q[0] * self.s * S, -(q[1] * self.s + self.fo) * S, (q[2] * self.s + self.zo) * S)
 
     def E(self, x, f, z, rx, rf, rz, seg=14):
-        k = HS * S
+        k = self.s * S
         blob(self.bm, self.p((x, f, z)), (rx * k, rf * k, rz * k), (0, 0, 0), seg)
 
     def K(self, pts, radii, squash=(1, 1, 1), sub=4):
-        stroke(self.bm, [self.p(tuple(q)) for q in pts], [r * HS * S for r in radii], sub, squash)
+        stroke(self.bm, [self.p(tuple(q)) for q in pts], [r * self.s * S for r in radii], sub, squash)
 
     def D(self, c, rad, depth):
-        self.cuts.append(("d", self.p(tuple(c)), rad * HS * S, depth * HS * S))
+        self.cuts.append(("d", self.p(tuple(c)), rad * self.s * S, depth * self.s * S))
 
     def C(self, pts, rad, depth):
-        self.cuts.append(("c", [self.p(tuple(q)) for q in pts], rad * HS * S, depth * HS * S))
+        self.cuts.append(("c", [self.p(tuple(q)) for q in pts], rad * self.s * S, depth * self.s * S))
 
     def focus(self, c, r):
-        self.keep.append((self.p(tuple(c)), r * HS * S))
+        self.keep.append((self.p(tuple(c)), r * self.s * S))
 
     def collar(self, r=0.062):
         ring = [(r * math.sin(i / 12 * math.tau), r * math.cos(i / 12 * math.tau), 0.01) for i in range(13)]
@@ -181,6 +125,8 @@ class Head:
                 w = math.sqrt(max(0.0, 1 - (2 * t - 1) ** 2))
             elif shape == "point":
                 w = min(1.0, (t / 0.2) ** 0.6) * (1 - t) ** 0.7
+            elif shape == "slab":  # 等宽的板（笏板）
+                w = 1.0
             else:  # spoon：两头收、中段宽、梢部略窄
                 w = math.sin(math.pi * min(1.0, t)) ** 0.5 * (1 - 0.22 * t)
             w = max(0.0, min(1.0, w)) * width
@@ -530,6 +476,149 @@ def h_pig(h):
 HEADS = [h_rat, h_ox, h_tiger, h_rabbit, h_dragon, h_snake, h_horse, h_goat, h_monkey, h_rooster, h_dog, h_pig]
 
 
+# ---------------------------------------------------------------- 人身：穿袍端坐的石像，三种姿态
+# 原物的石身早已无存，只知道是"身着袍服"的坐像。这里做三种姿态轮着用：袖手、抚膝、捧笏。
+# 三种都左右对称，和兽首一样只存右半边。
+class Fig(Head):
+    """石身：同一套捏泥的家什，只是不再放大，原点在脚底（石座的顶面）"""
+
+    s = 1.0
+    fo = 0.0
+    zo = 0.0
+
+
+def u_folds(h, x0=0.0):
+    """两膝之间垂下来的弧形褶（坐着的袍服像最有特点的地方）。x0 > 0 时让开正中的绦带"""
+    for k, z0 in enumerate((0.43, 0.32, 0.2)):
+        half = 0.168
+        sag = 0.075 - k * 0.008
+        for sx in (-1, 1):
+            pts = []
+            for i in range(7):
+                t = max(x0 / half, 0.0) + (1 - max(x0 / half, 0.0)) * i / 6
+                pts.append((sx * t * half, 0.5 + 0.026 * (1 - t * t), z0 + sag * t * t - sag * 0.45))
+            h.C(pts, 0.032, 0.006)
+
+
+def fig_base(h, sash=False):
+    E, K, C = h.E, h.K, h.C
+    # 坐墩被袍子罩着：四角四根"柱子"撑出一个方中带圆的墩子，袍子直着垂到地面，到底下略微放开
+    for sx in (-1, 1):
+        for f0 in (-0.1, 0.12):
+            K([(sx * 0.14, f0, 0.44), (sx * 0.15, f0, 0.25), (sx * 0.165, f0 * 1.1, 0.06)], [0.11, 0.115, 0.125])
+    E(0, 0.0, 0.26, 0.2, 0.2, 0.26, seg=20)
+    for sx in (-1, 1):
+        E(sx * 0.19, 0.01, 0.25, 0.09, 0.2, 0.25, seg=18)  # 两侧填实
+    E(0, -0.13, 0.25, 0.2, 0.095, 0.25, seg=18)  # 背后填实
+    E(0, -0.04, 0.45, 0.235, 0.185, 0.13, seg=20)  # 臀
+    K([(0, 0, 0.53), (0, 0.0, 0.69), (0, 0.015, 0.85), (0, 0.005, 0.945)], [0.152, 0.136, 0.146, 0.114], squash=(1.14, 0.78, 1))  # 躯干
+    K([(0, 0, 0.955), (0, 0.005, 1.035)], [0.062, 0.058])  # 颈（石），铜首插在上面
+    # 领口：一圈立起来的领子，前面低；两道镶边从领口斜着合到胸前
+    ring = [(0.078 * math.sin(i / 12 * math.tau), 0.07 * math.cos(i / 12 * math.tau) + 0.008, 0.995 - 0.035 * math.cos(i / 12 * math.tau)) for i in range(13)]
+    K(ring, [0.017] * 13)
+    belt = [(0.168 * math.sin(i / 16 * math.tau), 0.125 * math.cos(i / 16 * math.tau), 0.705) for i in range(17)]
+    K(belt, [0.019] * 17, squash=(1, 1, 1.3))  # 腰带
+    for sx in (-1, 1):
+        K([(sx * 0.066, 0.062, 0.98), (sx * 0.04, 0.132, 0.9), (sx * 0.006, 0.155, 0.815)], [0.015, 0.016, 0.014], squash=(1.3, 1, 1))  # 镶边
+        E(sx * 0.138, 0.0, 0.938, 0.07, 0.08, 0.055)  # 溜肩
+        K([(sx * 0.1, 0.02, 0.5), (sx * 0.15, 0.22, 0.52), (sx * 0.165, 0.42, 0.505)], [0.108, 0.1, 0.09])  # 大腿
+        K([(sx * 0.165, 0.42, 0.5), (sx * 0.17, 0.455, 0.28), (sx * 0.172, 0.45, 0.09)], [0.09, 0.08, 0.09])  # 小腿（袍子裹着）
+        E(sx * 0.12, 0.56, 0.034, 0.046, 0.085, 0.032)  # 鞋尖从袍下露出来
+    E(0, 0.2, 0.49, 0.18, 0.25, 0.08)  # 两膝之间绷着的袍面
+    E(0, 0.45, 0.26, 0.2, 0.07, 0.25)  # 两小腿之间垂下的袍
+    if sash:
+        E(0, 0.136, 0.705, 0.036, 0.022, 0.03)  # 带结
+        # 一条扁扁的绦带：搭过腿面，从两膝之间垂下去
+        K([(0, 0.15, 0.69), (0, 0.25, 0.598), (0, 0.4, 0.574), (0, 0.5, 0.532)], [0.017] * 4, squash=(2.6, 1, 0.5))
+        K([(0, 0.512, 0.52), (0, 0.532, 0.4), (0, 0.534, 0.3)], [0.017, 0.017, 0.019], squash=(2.6, 0.5, 1))
+        E(0, 0.534, 0.275, 0.052, 0.012, 0.03)
+        h.focus((0, 0.14, 0.705), 0.06)
+
+    # ---- 衣纹 ----
+    u_folds(h, 0.062 if sash else 0.0)
+    C([(0, 0.26, 0.565), (0, 0.4, 0.54), (0, 0.5, 0.47)], 0.05, 0.01 if sash else 0.018)  # 膝头之间的袍面往下塌
+    for sx in (-1, 1):
+        C([(sx * 0.25, 0.47, 0.42), (sx * 0.26, 0.47, 0.24), (sx * 0.272, 0.45, 0.07)], 0.022, 0.009)  # 小腿外侧的竖褶
+        C([(sx * 0.285, 0.16, 0.4), (sx * 0.295, 0.15, 0.2), (sx * 0.305, 0.15, 0.06)], 0.03, 0.006)
+        C([(sx * 0.27, -0.1, 0.4), (sx * 0.28, -0.11, 0.2), (sx * 0.29, -0.12, 0.06)], 0.03, 0.006)
+        C([(sx * 0.262, 0.38, 0.5), (sx * 0.28, 0.22, 0.455), (sx * 0.275, 0.06, 0.44)], 0.02, 0.007)  # 从膝头往后绷的斜褶
+        C([(sx * 0.105, 0.13, 0.9), (sx * 0.13, 0.132, 0.8)], 0.016, 0.005)  # 胸侧
+        C([(sx * 0.085, -0.13, 0.9), (sx * 0.105, -0.135, 0.78)], 0.016, 0.005)  # 背上
+    C([(0, 0.165, 0.8), (0, 0.148, 0.735)], 0.01, 0.005)  # 镶边合拢以下到腰带的一道缝
+    for k in range(5):
+        x = -0.16 + k * 0.08
+        C([(x, -0.19, 0.44), (x * 1.1, -0.22, 0.22), (x * 1.18, -0.245, 0.06)], 0.022, 0.008)  # 背后的竖褶
+    h.focus((0, 0.1, 0.97), 0.1)
+
+
+def b_sleeves(h):
+    """袖手：两只阔袖在胸腹之间对在一起，手拢在袖里"""
+    fig_base(h)
+    for sx in (-1, 1):
+        h.K([(sx * 0.17, 0, 0.925), (sx * 0.215, 0.04, 0.81), (sx * 0.235, 0.115, 0.715)], [0.05, 0.058, 0.07], squash=(0.9, 1.05, 1))  # 上臂：袖子从肩往下越来越阔
+        h.K([(sx * 0.235, 0.115, 0.715), (sx * 0.16, 0.225, 0.72), (sx * 0.07, 0.275, 0.725)], [0.066, 0.07, 0.074], squash=(1, 0.75, 1.22))  # 小臂
+        h.K([(sx * 0.2, 0.19, 0.69), (sx * 0.14, 0.265, 0.61), (sx * 0.07, 0.3, 0.555)], [0.055, 0.075, 0.065], squash=(1, 0.5, 1.1))  # 袖口垂下来的一大兜
+        h.E(sx * 0.188, 0.06, 0.77, 0.04, 0.06, 0.09)  # 袖子把臂与身之间填满
+        h.C([(sx * 0.262, 0.1, 0.81), (sx * 0.285, 0.15, 0.73), (sx * 0.245, 0.22, 0.67)], 0.02, 0.008)  # 肘弯
+        h.C([(sx * 0.215, 0.27, 0.8), (sx * 0.195, 0.31, 0.7), (sx * 0.155, 0.32, 0.6)], 0.02, 0.008)  # 袖上的弧形褶
+        h.C([(sx * 0.125, 0.34, 0.82), (sx * 0.115, 0.37, 0.7), (sx * 0.095, 0.355, 0.57)], 0.02, 0.008)
+    # 两只袖口在正中相对：各是一个鼓鼓的口，中间自然留一道缝；后面和下面垫实，不透空
+    h.E(0, 0.24, 0.72, 0.06, 0.05, 0.075)
+    h.E(0, 0.285, 0.6, 0.09, 0.04, 0.07)
+    h.focus((0, 0.37, 0.72), 0.1)
+
+
+def b_knees(h):
+    """抚膝：两手搭在膝头，阔袖垂在腿侧"""
+    fig_base(h, sash=True)
+    for sx in (-1, 1):
+        h.K([(sx * 0.17, 0, 0.925), (sx * 0.225, 0.05, 0.81), (sx * 0.25, 0.12, 0.705)], [0.05, 0.058, 0.068], squash=(0.9, 1.05, 1))  # 上臂
+        h.K([(sx * 0.25, 0.12, 0.705), (sx * 0.225, 0.26, 0.655), (sx * 0.19, 0.36, 0.63)], [0.068, 0.072, 0.076], squash=(1, 1, 0.85))  # 小臂：到袖口最阔
+        h.K([(sx * 0.27, 0.15, 0.66), (sx * 0.285, 0.27, 0.55), (sx * 0.265, 0.36, 0.48)], [0.055, 0.075, 0.05], squash=(0.6, 1, 1))  # 阔袖垂在大腿外侧
+        h.E(sx * 0.2, 0.07, 0.76, 0.04, 0.06, 0.09)  # 袖子把臂与身之间填满
+        h.E(sx * 0.172, 0.425, 0.612, 0.05, 0.05, 0.024)  # 手背
+        for j in range(4):  # 四指顺着膝头弯下去
+            x = 0.134 + j * 0.026
+            h.K([(sx * x, 0.455, 0.602), (sx * x, 0.49, 0.577), (sx * x, 0.512, 0.54)], [0.0135, 0.013, 0.011], sub=3)
+        h.K([(sx * 0.126, 0.408, 0.604), (sx * 0.106, 0.44, 0.59), (sx * 0.1, 0.468, 0.568)], [0.015, 0.013, 0.01], sub=3)  # 拇指
+        h.focus((sx * 0.165, 0.46, 0.59), 0.085)
+        h.C([(sx * 0.277, 0.09, 0.8), (sx * 0.3, 0.14, 0.72), (sx * 0.275, 0.2, 0.67)], 0.02, 0.008)  # 肘弯
+        h.C([(sx * 0.305, 0.2, 0.62), (sx * 0.31, 0.28, 0.54), (sx * 0.29, 0.35, 0.48)], 0.018, 0.007)  # 垂袖上的褶
+        h.C([(sx * 0.21, 0.3, 0.71), (sx * 0.26, 0.31, 0.64)], 0.014, 0.006)
+
+
+def b_tablet(h):
+    """捧笏：双手在胸前捧着一块笏板"""
+    fig_base(h, sash=True)
+    for sx in (-1, 1):
+        h.K([(sx * 0.17, 0, 0.925), (sx * 0.215, 0.045, 0.82), (sx * 0.235, 0.12, 0.735)], [0.05, 0.058, 0.068], squash=(0.9, 1.05, 1))  # 上臂
+        h.K([(sx * 0.235, 0.12, 0.735), (sx * 0.16, 0.225, 0.77), (sx * 0.07, 0.285, 0.805)], [0.068, 0.066, 0.06], squash=(1, 0.85, 1.05))  # 小臂抬到胸前
+        # 阔袖从小臂垂下来：一片下端圆的袖幅，挂在小臂下面
+        h.leaf((sx * 0.15, 0.255, 0.77), (sx * 0.125, 0.3, 0.55), 0.078, thick=0.018, normal=(sx * 0.35, 1, 0.15), shape="spoon")
+        h.E(sx * 0.188, 0.07, 0.78, 0.04, 0.06, 0.085)  # 袖子把臂与身之间填满
+        h.E(sx * 0.03, 0.31, 0.815, 0.034, 0.034, 0.04)  # 手：握着笏板的下端
+        for j in range(4):  # 四指横着扣在板前
+            z = 0.842 - j * 0.02
+            h.K([(sx * 0.055, 0.315, z), (sx * 0.03, 0.343, z), (sx * 0.004, 0.348, z)], [0.011, 0.012, 0.011], sub=3)
+        h.K([(sx * 0.045, 0.3, 0.85), (sx * 0.03, 0.305, 0.885)], [0.013, 0.011], sub=2)  # 拇指贴着板往上
+        h.C([(sx * 0.265, 0.1, 0.82), (sx * 0.287, 0.16, 0.75), (sx * 0.25, 0.23, 0.69)], 0.02, 0.008)  # 肘弯
+        h.C([(sx * 0.2, 0.3, 0.74), (sx * 0.185, 0.325, 0.65), (sx * 0.16, 0.335, 0.57)], 0.016, 0.006)  # 垂袖上的褶
+        h.C([(sx * 0.12, 0.33, 0.74), (sx * 0.11, 0.345, 0.65), (sx * 0.1, 0.345, 0.57)], 0.016, 0.006)
+    # 笏板：下端握在手里，上端微微靠向胸口
+    h.leaf((0, 0.318, 0.77), (0, 0.262, 1.0), 0.04, thick=0.011, normal=(0, 1, 0.24), shape="slab")
+    h.focus((0, 0.32, 0.84), 0.11)
+
+
+BODIES = [("sleeves", b_sleeves), ("knees", b_knees), ("tablet", b_tablet)]
+
+
+def build_body(sc, k):
+    name, f = BODIES[k]
+    h = Fig()
+    f(h)
+    return build_half(sc, "Body_" + name, h, 0.007, 3200, 3, "zodiac_body_%d" % k, floor=0.72)
+
+
 def halve(ob):
     """沿正中切开，只留 x ≥ 0 的半边"""
     bm = bmesh.new()
@@ -540,7 +629,7 @@ def halve(ob):
     ob.data.update()
 
 
-def decimate_weighted(ob, tris, keep):
+def decimate_weighted(ob, tris, keep, floor=0.4):
     """减面，但护住 keep 里的地方：先试一种权重方向，量一量五官处留下的顶点比例，方向反了就换另一种"""
     src = ob.data
     n = len(src.vertices)
@@ -551,7 +640,7 @@ def decimate_weighted(ob, tris, keep):
     near = np.zeros(n, dtype=bool)
     for c, r in keep:
         d = np.linalg.norm(co - np.array(c), axis=1) / r
-        w = np.minimum(w, np.clip(d, 0.0, 1.0) ** 2 * 0.6 + 0.4)
+        w = np.minimum(w, np.clip(d, 0.0, 1.0) ** 2 * (1 - floor) + floor)  # floor 越小，五官以外减得越狠
         near |= d < 1.0
     q = np.round(w * 7).astype(int)
     ntri = sum(len(p.vertices) - 2 for p in src.polygons)
@@ -680,17 +769,23 @@ def export_half(full, n, F, name):
     return {"half_verts": len(verts), "half_tris": len(idx) // 3, "full_tris": len(me.polygons), "bytes": os.path.getsize(path), "fixed_normals": fixed}
 
 
+def build_half(sc, name, h, voxel, tris, smooth, out, floor=0.4):
+    """融合 → 下刀 → 切成半边 → 护着细节减面 → 缝合 → 导出半边；返回镜像还原后的整件（预览用）"""
+    ob = fuse(sc, name + "_raw", h.bm, voxel, 10 ** 9, smooth=smooth, detail=lambda o: apply_cuts(o, h.cuts))
+    halve(ob)
+    gain = decimate_weighted(ob, tris, h.keep, floor)
+    seam_snap(ob)
+    full, n, F = mirror_full(sc, ob, name)
+    info = export_half(full, n, F, out)
+    info["keep"] = gain
+    bpy.data.objects.remove(ob, do_unlink=True)
+    return full, info
+
+
 def build_head(sc, i):
     h = Head()
     HEADS[i](h)
-    ob = fuse(sc, "Zodiac_" + NAMES[i], h.bm, 0.0042, 10 ** 9, smooth=2, detail=lambda o: apply_cuts(o, h.cuts))
-    halve(ob)
-    gain = decimate_weighted(ob, 2600 if NAMES[i] == "dragon" else 2000, h.keep)
-    seam_snap(ob)
-    full, n, F = mirror_full(sc, ob, "Head_" + NAMES[i])
-    info = export_half(full, n, F, "zodiac_%d" % i)
-    info["keep"] = gain
-    bpy.data.objects.remove(ob, do_unlink=True)
+    full, info = build_half(sc, "Head_" + NAMES[i], h, 0.0042, 2600 if NAMES[i] == "dragon" else 2000, 2, "zodiac_%d" % i)
     return full, h.mouth, info
 
 
@@ -699,11 +794,19 @@ clear(sc)
 result = {}
 T0 = time.time()
 SPACING = 0.64
-if "body" in WHAT:
-    body = build_body(sc)
-    result["body"] = export_bin(body, "zodiac_body")
-    preview(sc, "bl-zodiac-body", (0, -0.1, 0.62), 5.2, elev=8, azim=-62, res=(900, 900))
-    bpy.data.objects.remove(body, do_unlink=True)
+if "bodies" in WHAT:
+    figs = []
+    for k in range(len(BODIES)):
+        ob, info = build_body(sc, k)
+        result["body_" + BODIES[k][0]] = info
+        ob.location = (k * 1.0, 0, 0)
+        figs.append(ob)
+    c = ((len(BODIES) - 1) * 0.5, -0.12, 0.66)
+    preview(sc, "bl-zodiac-bodies-front", c, 6.6, elev=6, azim=-90, res=(1900, 980))
+    preview(sc, "bl-zodiac-bodies-side", c, 6.8, elev=14, azim=-52, res=(1900, 980))
+    preview(sc, "bl-zodiac-bodies-back", c, 6.8, elev=10, azim=118, res=(1900, 980))
+    for ob in figs:
+        bpy.data.objects.remove(ob, do_unlink=True)
 if "heads" in WHAT:
     mouths = []
     heads = []

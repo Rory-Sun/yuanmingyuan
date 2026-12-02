@@ -6,7 +6,7 @@ import { mirrorX, pierCap, shellFan, urn } from '../geo/classical.js';
 import { carvedCartouche, carvedFrieze, carvedPilaster } from '../geo/carved.js';
 import { bracketGeo, paintedBand, tiledRoof } from '../geo/roof.js';
 import { archGlassGeo, archSurroundGeo, balustrade, muntinGeo, yawOf } from './parts.js';
-import { zodiacBody, zodiacHead, ZODIAC, ZODIAC_MOUTH } from '../geo/statues.js';
+import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH } from '../geo/statues.js';
 
 /**
  * 海晏堂（乾隆二十四年，1759）—— 西洋楼里最大的一座建筑，坐东朝西。
@@ -355,7 +355,8 @@ export function buildHaiyantang(pieces, scene, materials) {
     const dLen = Math.hypot(B[0] - A[0], B[1] - A[1]);
     const ux = (B[0] - A[0]) / dLen;
     const uz = (B[1] - A[1]) / dLen;
-    const gBody = G('zodiac-body', zodiacBody);
+    const gBodies = [0, 1, 2].map((k) => G(`zodiac-body-${k}`, () => zodiacBody(k)));
+    const ZSEAT = 0.07; // 每尊像脚下一块石座
     const gHeads = ZODIAC.map((z, i) => G(`zodiac-head-${i}`, () => zodiacHead(i)));
     // 南岸（本地 +x）：子寅辰午申戌；北岸：丑卯巳未酉亥 —— 从靠近蚌壳的一端排起
     for (const s of [-1, 1]) {
@@ -379,14 +380,15 @@ export function buildHaiyantang(pieces, scene, materials) {
           const t = 1.7 + k * 2.25;
           // 人身（石）与兽首（铜）：面朝水池
           const face = 0;
-          bb.add(gBody, { x: X(t), y: 1.41, z: zf * 1.0, ry: face, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
+          bb.box(0.86, ZSEAT, 1.14, { x: X(t), y: 1.41, z: zf * 1.22, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+          bb.add(gBodies[zodiacPose(idx)], { x: X(t), y: 1.41 + ZSEAT, z: zf * 1.0, ry: face, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
           // 龙（4）和蛇（5）身上是鳞不是毛：用不带毛发细纹的红铜
-          bb.add(gHeads[idx], { x: X(t), y: 1.41, z: zf * 1.0, ry: face, mat: idx === 4 || idx === 5 ? 'bronzeRed' : 'bronzeFur', group: 'hyt-bronze', fate: 'pop' });
+          bb.add(gHeads[idx], { x: X(t), y: 1.41 + ZSEAT, z: zf * 1.0, ry: face, mat: idx === 4 || idx === 5 ? 'bronzeRed' : 'bronzeFur', group: 'hyt-bronze', fate: 'pop' });
           // 口的位置（世界坐标）与喷水的方向：朝着水池中央
           const [mf, mh] = ZODIAC_MOUTH[idx];
           const lx = s * (A[0] + ux * t - uz * (1.0 + mf));
           const lz = A[1] + uz * t + ux * (1.0 + mf);
-          jets.zodiac.push({ slot: idx, at: [lx, 1.41 + mh, lz] });
+          jets.zodiac.push({ slot: idx, at: [lx, 1.41 + ZSEAT + mh, lz] });
         }
         // 大台阶：在石壁的另一侧，自月台斜降到地面
         const nStep = 30;
