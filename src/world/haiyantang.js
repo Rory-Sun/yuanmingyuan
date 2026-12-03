@@ -4,6 +4,7 @@ import { L } from './layout.js';
 import { extrudeOutline, flatShape, lathe, merge, sweep, xf } from '../geo/kit.js';
 import { mirrorX, pierCap, shellFan, urn } from '../geo/classical.js';
 import { carvedCartouche, carvedFrieze, carvedPilaster } from '../geo/carved.js';
+import { mergeR, panel as panelR, plain as plainR } from '../geo/reliefgeo.js';
 import { bracketGeo, paintedBand, tiledRoof } from '../geo/roof.js';
 import { archGlassGeo, archSurroundGeo, balustrade, muntinGeo, yawOf } from './parts.js';
 import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP } from '../geo/statues.js';
@@ -324,8 +325,9 @@ export function buildHaiyantang(pieces, scene, materials) {
     const PSI = (47 * Math.PI) / 180; // 每一排与正面的夹角：外端靠前
     const ROW0 = [2.33, SHELL_Z + 1.05]; // 一排的起点（靠蚌壳的一端），在像的中线上
     const ROWLEN = 10.4;
-    const ZEND = 1.0; // 两头的像离石台端头多远
-    const ZGAP = (ROWLEN - ZEND * 2) / 5; // 相邻两尊的间距（约 1.68 米）
+    const ZEND = 0.75; // 第一尊离石台里端多远
+    const ZGAP = 1.42; // 相邻两尊的间距：石座一座挨一座（画上如此）；六尊占去 8.6 米，外端余下 1.8 米是端头的雕饰
+    const ZTAIL = ZEND + 5 * ZGAP + ZGAP / 2; // 最后一尊的石座到哪为止
     const BENCH_TOP = 1.41; // 石台的台面（高出水面约 1.1 米）
     const ZSEAT = 0.2; // 每尊像底下的小石座
     const BENCH_F = 0.78; // 石台的前沿在像的中线前面多少
@@ -500,10 +502,20 @@ export function buildHaiyantang(pieces, scene, materials) {
     };
     const gVolute = { 1: G('hyt-wall-volute', voluteGeo), [-1]: G('hyt-wall-volute-m', () => mirrorX(voluteGeo())) };
     // 水槽里的小石瓶：铜版画上挡墙每一级都立着小瓶；西文的记载说栏板上有五十股小喷泉，水一级一级跌下来。
-    // 把两条合起来读 —— 水是从这些小瓶里冒出来的 —— 是我的推断；每翼二十五只：上面五级每级三只，下面五级每级两只
+    // 把两条合起来读 —— 水是从这些小瓶里冒出来的 —— 是我的推断。
+    // 西文的记载还说：水沿栏板一级一级跌下去，最后落进底下的三只石盆。所以台阶两侧的栏板都该有水，不只靠水池的一侧：
+    // 每翼二十五只小瓶，里侧（靠水池的挡墙）十三只、外侧栏板十二只；外侧栏板脚下各一只石盆，第三只是池心的大水盆
+    // （"三只"怎么分配没有记载，这是我的读法；外侧石盆的样子也是我定的）。
     const VASE = 0.4;
     const gVase = G('hyt-spout-vase', () => urn(VASE, 0.125));
-    const spoutAt = (k) => (k < 5 ? [-0.3, 0, 0.3] : [-0.25, 0.25]); // 沿墙的位置（占这一级长度的几分之几）
+    const spoutIn = (k) => (k < 3 ? [-0.25, 0.25] : [0]); // 沿墙的位置（占这一级长度的几分之几）
+    const spoutOut = (k) => (k < 2 ? [-0.25, 0.25] : [0]);
+    const ZO = 0.35 + SW + 0.25; // 外侧栏板的轴线离挡墙的轴线多远
+    const segO = (segLen * (RA + ZO)) / RA; // 外侧栏板每一级的长
+    const FOOT_Y = 0.94; // 外侧石盆里的水面
+    const gFoot = G('hyt-foot-basin', () =>
+      lathe([[0, 0], [0.56, 0], [0.56, 0.12], [0.42, 0.2], [0.32, 0.34], [0.5, 0.5], [0.95, 0.68], [1.2, 0.86], [1.25, 0.94], [1.25, 1.02], [1.15, 1.02], [1.1, 0.92], [0, 0.86]], 24));
+    const gFootWater = G('hyt-foot-water', () => flatShape(Array.from({ length: 20 }, (_, i) => [Math.cos((i / 20) * Math.PI * 2) * 1.1, Math.sin((i / 20) * Math.PI * 2) * 1.1]), 0));
 
     for (const s of [-1, 1]) {
       for (let k = 0; k < NSEG; k++) {
@@ -515,17 +527,30 @@ export function buildHaiyantang(pieces, scene, materials) {
           // 墙顶是一道水槽（青石槽底，两边是槽帮）：水沿着它一级一级跌下去
           bb.box(segLen - 0.02, 0.035, 0.54, { y: hgt + 0.22, mat: 'paving', tint: new THREE.Color(0.3, 0.4, 0.42), plain: true, group: 'hyt-top', fate: 'pop', noShadow: true });
           for (const e of [-1, 1]) bb.box(segLen + 0.06, 0.1, 0.13, { y: hgt + 0.22, z: e * 0.335, plain: true, group: 'hyt-top', fate: 'pop' });
-          for (const dx of spoutAt(k)) bb.add(gVase, { x: dx * segLen, y: hgt + 0.25, group: 'hyt-top', fate: 'pop' });
-          // 台阶外侧的栏板：实心的，随台阶分段降低。高的栏板今天不会孤零零立着
-          bb.box((segLen * (RA + 0.6 + SW)) / RA + 0.08, stairY(k * segLen) + 0.8, 0.5, { z: -(0.35 + SW + 0.25), mat: 'stone', fate: stairY(k * segLen) < 1.3 ? [0.35, 0.3] : [0, 0.35] });
+          for (const dx of spoutIn(k)) bb.add(gVase, { x: dx * segLen, y: hgt + 0.25, group: 'hyt-top', fate: 'pop' });
+          // 台阶外侧的栏板：实心的，随台阶分段降低。高的栏板今天不会孤零零立着。顶上也是一道水槽（比里侧的窄）
+          const hp = stairY(k * segLen) + 0.8;
+          bb.box(segO + 0.08, hp, 0.5, { z: -ZO, mat: 'stone', fate: stairY(k * segLen) < 1.3 ? [0.35, 0.3] : [0, 0.35] });
+          bb.box(segO + 0.12, 0.17, 0.7, { y: hp, z: -ZO, fate: [0, 0.3] });
+          bb.box(segO - 0.02, 0.035, 0.4, { y: hp + 0.17, z: -ZO, mat: 'paving', tint: new THREE.Color(0.3, 0.4, 0.42), plain: true, group: 'hyt-top', fate: 'pop', noShadow: true });
+          for (const e of [-1, 1]) bb.box(segO + 0.06, 0.1, 0.11, { y: hp + 0.17, z: -ZO + e * 0.255, plain: true, group: 'hyt-top', fate: 'pop' });
+          for (const dx of spoutOut(k)) bb.add(gVase, { x: dx * segO, y: hp + 0.2, z: -ZO, group: 'hyt-top', fate: 'pop' });
         });
         // 这一级比下一级高出一截的地方：一对涡卷石夹着跌水，落在下一级的墙顶上
         if (k < NSEG - 1 && capTop(k) - capTop(k + 1) > 0.3) {
           wingAt(s, (k + 1) * segLen, (bb) => {
-            for (const e of [-1, 1]) bb.add(gVolute[s], { x: s * 0.03, y: capTop(k + 1), z: e * 0.335, group: 'hyt-top', fate: [0, 0.3] });
+            for (const e of [-1, 1]) {
+              bb.add(gVolute[s], { x: s * 0.03, y: capTop(k + 1), z: e * 0.335, group: 'hyt-top', fate: [0, 0.3] });
+              bb.add(gVolute[s], { x: s * 0.03, y: capTop(k + 1), z: -ZO + e * 0.255, s: 0.85, group: 'hyt-top', fate: [0, 0.3] });
+            }
           });
         }
       }
+      // 外侧栏板脚下的石盆：栏板上的水最后落进它里面
+      wingAt(s, dLen + 1.05, (bb) => {
+        bb.add(gFoot, { z: -ZO, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+        bb.add(gFootWater, { y: FOOT_Y, z: -ZO, mat: 'tankWater', group: 'hyt-top', fate: 'pop', noShadow: true });
+      });
       // 大台阶：在挡墙的外侧，从月台的侧边起步，沿着弧线降到地面
       const nStep = 30;
       const stepLen = (dLen - T0) / nStep;
@@ -550,8 +575,9 @@ export function buildHaiyantang(pieces, scene, materials) {
     // 依铜版画《海晏堂西面》：每排六尊，盘腿坐在各自的小石座上（两层叠涩的矮方座），石座一座挨一座排在一道长石台上，
     // 石台与坐像差不多高，正面一尊一块方板、板心一个团窠；身子朝着水池、略向池心侧转，头扭向池前沿正中的水盆。
     // 排的走向和长度是在遗址的航拍图上量的（见上面"楼前的平面"）；石台的高矮、石座的样子是按画上与坐像的比例估的。
-    // 画上石座一座挨一座；可遗址上的石台有十米多长，按真人大小的坐像排不满 —— 要么像比真人大，要么画得不准。
-    // 这里像的大小没有动，六尊在台上匀开摆，石座放大了一号，座与座之间留着空。
+    // 画上石座一座挨一座；可遗址上的石台有十米多长，按真人大小的坐像（"与真人相仿"）排不满。
+    // 这里照画：六尊紧挨着从里端排起，占 8.6 米；外端余下的 1.8 米做成端头的雕饰（画上外端正是一大团卷草、卧着一条鱼龙）。
+    // "余下的一段就是那团雕饰"是我的推断 —— 航拍图上数不出石座，没法核对。
     // 水池：两侧就是石台的正面（画上池水直接贴着石台）；石台外端以外，池岸再往外、往前走三四米到最宽处，
     // 然后一道往外鼓的弧线收到正西的尖上 —— 文字里说的"菱形"。前半截的弧线是照遗址上现在的池岸描的。
     const POOL_W = 10.7; // 最宽处的半宽
@@ -630,6 +656,63 @@ export function buildHaiyantang(pieces, scene, materials) {
     const gProp = (name, flip) => G(`zodiac-prop-${name}${flip ? '-m' : ''}`, () => (flip ? mirrorX(propGeo[name]()) : propGeo[name]()));
     const gPanel = G('hyt-bench-panel', () => carvedCartouche(0.62));
     const gPanelW = G('hyt-bench-panel-w', () => carvedCartouche(0.9)); // 石台正面的板：比墩子上的大，摆的时候再横向拉长一些
+    // 鱼龙：身子是一串由粗到细的鼓节（远看像鳞甲），头在 +x 一端垂下去，尾在 -x 一端翻上去分成两叶
+    const fishGeo = () => {
+      const spine = new THREE.CatmullRomCurve3(
+        [[0.62, 0.17], [0.4, 0.24], [0.1, 0.2], [-0.2, 0.22], [-0.42, 0.4], [-0.5, 0.68], [-0.4, 0.92], [-0.22, 1.0]].map(([x, y]) => new THREE.Vector3(x, y, 0)),
+      );
+      const parts = [];
+      const N = 26;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const p = spine.getPoint(t);
+        const tg = spine.getTangent(t);
+        const r = 0.24 * (1 - t) ** 0.7 + 0.05;
+        const seg = new THREE.SphereGeometry(1, 10, 7);
+        seg.scale(r * 1.7, r, r * 0.95); // 顺着脊线拉长、互相咬住：身子是圆滑的一条，只留一点起伏
+        seg.rotateZ(Math.atan2(tg.y, tg.x));
+        seg.translate(p.x, p.y, 0);
+        parts.push(seg);
+        // 背鳍：一排小尖
+        if (i > 2 && i < N - 4 && i % 3 === 0) {
+          const fin = new THREE.ConeGeometry(r * 0.42, r * 0.8, 4);
+          fin.scale(1, 1, 0.3);
+          fin.translate(0, r + r * 0.3, 0);
+          fin.rotateZ(Math.atan2(tg.y, tg.x) + Math.PI); // 脊线是从头走到尾的，背在它的右手边
+          fin.translate(p.x, p.y, 0);
+          parts.push(fin);
+        }
+      }
+      // 头：鼓额、上翘的吻、张着的嘴、一对鼓眼、两片腮鳍
+      parts.push(xf(new THREE.SphereGeometry(0.3, 12, 8), { x: 0.64, y: 0.24, sx: 1.05, sy: 0.95 }));
+      const snout = new THREE.ConeGeometry(0.15, 0.34, 7);
+      snout.rotateZ(-Math.PI / 2 + 0.5);
+      snout.translate(0.9, 0.3, 0);
+      const jaw = new THREE.ConeGeometry(0.12, 0.28, 7);
+      jaw.rotateZ(-Math.PI / 2 - 0.35);
+      jaw.translate(0.88, 0.1, 0);
+      parts.push(snout, jaw);
+      for (const e of [-1, 1]) {
+        parts.push(xf(new THREE.SphereGeometry(0.055, 7, 5), { x: 0.72, y: 0.34, z: e * 0.17 }));
+        const gill = new THREE.SphereGeometry(1, 6, 5);
+        gill.scale(0.2, 0.13, 0.03);
+        gill.rotateY(e * 0.7);
+        gill.rotateZ(0.5);
+        gill.translate(0.46, 0.2, e * 0.24);
+        parts.push(gill);
+      }
+      // 尾：两叶张开
+      for (const a of [0.9, -0.35]) {
+        const lobe = new THREE.SphereGeometry(1, 6, 5);
+        lobe.scale(0.3, 0.12, 0.05);
+        lobe.translate(0.26, 0, 0);
+        lobe.rotateZ(a);
+        lobe.translate(-0.24, 1.0, 0);
+        parts.push(lobe);
+      }
+      return merge(parts);
+    };
+    const gFish = { 1: G('hyt-fish', fishGeo), [-1]: G('hyt-fish-m', () => mirrorX(fishGeo())) };
     for (const s of [-1, 1]) {
       const outline = benchOutline.map(([x, z]) => [s * x, z]);
       b.add(G(`hyt-bench-${s}`, () => prism(outline, 1.25)), { ...front, mat: 'stone', fate: 'survive', lean: 0.004 });
@@ -642,13 +725,27 @@ export function buildHaiyantang(pieces, scene, materials) {
         bb.add(gPanel, { y: 0.16, z: 0.552, mat: 'marbleRelief', fate: [0, 0.3] });
         bb.add(gVolute[s], { x: -s * 0.25, y: 1.12, z: 0.1, s: 0.9, group: 'hyt-top', fate: [0, 0.3] });
       });
+      // 石台外端台面上的雕饰：一块满刻卷草的矮石座，上面卧一条鱼龙 —— 头朝外、垂向池沿，尾巴翻卷上去。
+      // 画上这里有这么一团东西，可细部看不清；鱼龙的姿态是照西洋楼别处的鱼形石雕和巴洛克喷泉上常见的"海豚"做的，是我的推断
+      {
+        const eLen = ROWLEN - ZTAIL - 0.08;
+        frameAt(s, rowAt(s, (ROWLEN + ZTAIL) / 2, 0.08), (bb) => {
+          const top = { group: 'hyt-top', fate: 'pop' };
+          bb.box(eLen, 0.34, 1.2, { ...top, y: BENCH_TOP, mat: 'marble' });
+          bb.box(eLen + 0.08, 0.07, 1.28, { ...top, y: BENCH_TOP + 0.34, mat: 'marble' });
+          bb.add(G(`hyt-bench-end-frieze`, () => carvedFrieze(eLen - 0.16, 0.26)), { ...top, x: -(eLen - 0.16) / 2, y: BENCH_TOP + 0.04, z: 0.604, mat: 'marbleRelief' });
+          bb.add(gFish[s], { ...top, y: BENCH_TOP + 0.41, z: 0.02, mat: 'marbleFine' });
+        });
+        // 这一段石台的正面：一块横长的团窠板，和六尊像底下的接上
+        frameAt(s, rowAt(s, (ROWLEN + ZTAIL) / 2, BENCH_F + 0.004), (bb) => bb.add(gPanelW, { y: 0.21, sx: 1.6, mat: 'marbleRelief', fate: [0, 0.3] }));
+      }
       for (let k = 0; k < 6; k++) {
         const idx = s > 0 ? k * 2 : k * 2 + 1; // 南岸（本地 +x）：子寅辰午申戌；北岸：丑卯巳未酉亥 —— 从靠近蚌壳的一端排起（与画上一致）
         const u = ZEND + k * ZGAP;
         const m0 = rowAt(s, u);
         // 石台正面：每尊像底下一块横长的板，板与板之间一道隔条
         frameAt(s, rowAt(s, u, BENCH_F + 0.004), (bb) => {
-          bb.add(gPanelW, { y: 0.21, sx: 1.38, mat: 'marbleRelief', fate: [0, 0.3] });
+          bb.add(gPanelW, { y: 0.21, sx: 1.22, mat: 'marbleRelief', fate: [0, 0.3] });
           bb.box(0.12, 0.98, 0.06, { x: ZGAP / 2, y: 0.24, z: 0.02, fate: [0, 0.3] });
           if (k === 0) bb.box(0.12, 0.98, 0.06, { x: -ZGAP / 2, y: 0.24, z: 0.02, fate: [0, 0.3] });
         });
@@ -659,9 +756,9 @@ export function buildHaiyantang(pieces, scene, materials) {
         const yBody = BENCH_TOP + ZSEAT;
         frameAt(s, m0, (bb) => {
           const top = { mat: 'marble', group: 'hyt-top', fate: 'pop' };
-          bb.box(1.3, 0.07, 1.24, { ...top, y: BENCH_TOP, z: 0.08 });
-          bb.box(1.14, 0.07, 1.08, { ...top, y: BENCH_TOP + 0.07, z: 0.08 });
-          bb.box(1.26, 0.06, 1.2, { ...top, y: BENCH_TOP + 0.14, z: 0.08 });
+          bb.box(ZGAP - 0.02, 0.07, 1.24, { ...top, y: BENCH_TOP, z: 0.08 });
+          bb.box(ZGAP - 0.18, 0.07, 1.08, { ...top, y: BENCH_TOP + 0.07, z: 0.08 });
+          bb.box(ZGAP - 0.06, 0.06, 1.2, { ...top, y: BENCH_TOP + 0.14, z: 0.08 });
           // 人身（石）：朝水池，略向水盆侧转；兽首（铜）：整个扭向水盆
           bb.add(gBodies[zodiacPose(idx)], { y: yBody, ry: phi * 0.4, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
           // 龙（4）和蛇（5）身上是鳞不是毛：用不带毛发细纹的红铜
@@ -694,12 +791,24 @@ export function buildHaiyantang(pieces, scene, materials) {
         const x0 = -segLen / 2 + (k === 0 ? 0.35 : 0.07);
         const x1 = segLen / 2 - (k === NSEG - 1 ? 0.2 : 0);
         sheets.push([P(k, x0, -0.25, y), P(k, x0, 0.25, y), P(k, x1, 0.25, y), P(k, x1, -0.25, y)]); // 槽里淌着的水
-        for (const dx of spoutAt(k)) jets.spouts.push(P(k, dx * segLen, 0, capTop(k) + 0.03 + VASE)); // 小石瓶的瓶口
-        if (k === NSEG - 1 || capTop(k) - capTop(k + 1) < 0.3) continue;
+        for (const dx of spoutIn(k)) jets.spouts.push(P(k, dx * segLen, 0, capTop(k) + 0.03 + VASE)); // 小石瓶的瓶口
+        // 外侧栏板上的那一道（窄一些）
+        const PO = (dx, dz, yy) => P(k, dx, dz - ZO, yy);
+        const o0 = -segO / 2 + (k === 0 ? 0.35 : 0.07);
+        const o1 = segO / 2 - (k === NSEG - 1 ? 0.05 : 0);
+        sheets.push([PO(o0, -0.19, y), PO(o0, 0.19, y), PO(o1, 0.19, y), PO(o1, -0.19, y)]);
+        for (const dx of spoutOut(k)) jets.spouts.push(PO(dx * segO, 0, capTop(k) + 0.03 + VASE));
+        const q = arcAt(s, (k + 1) * segLen);
+        if (k === NSEG - 1) {
+          falls.push({ at: PO(segO / 2 + 0.06, 0, y + 0.02), land: FOOT_Y, v: [q.tx * 0.7, q.tz * 0.7] }); // 最后落进石盆
+          continue;
+        }
+        if (capTop(k) - capTop(k + 1) < 0.3) continue;
         const yb = capTop(k + 1) + 0.035;
         sheets.push([P(k, segLen / 2 + 0.05, -0.25, y), P(k, segLen / 2 + 0.05, 0.25, y), P(k, segLen / 2 + 0.1, 0.25, yb), P(k, segLen / 2 + 0.1, -0.25, yb)]); // 跌下去的一级
-        const q = arcAt(s, (k + 1) * segLen);
         falls.push({ at: P(k, segLen / 2 + 0.02, 0, y + 0.02), land: yb, v: [q.tx * 0.7, q.tz * 0.7] });
+        sheets.push([PO(segO / 2 + 0.05, -0.19, y), PO(segO / 2 + 0.05, 0.19, y), PO(segO / 2 + 0.1, 0.19, yb), PO(segO / 2 + 0.1, -0.19, yb)]);
+        falls.push({ at: PO(segO / 2 + 0.02, 0, y + 0.02), land: yb, v: [q.tx * 0.7, q.tz * 0.7] });
       }
     }
 
@@ -792,11 +901,37 @@ export function buildHaiyantang(pieces, scene, materials) {
     const RIM = [[0.6, 0], [0.6, 0.12], [0.52, 0.18], [0.52, 0.5], [0.6, 0.56], [0.6, 0.66], [-0.03, 0.66], [-0.03, 0.56], [0.03, 0.5], [0.03, 0]];
     // 池子今天还在：航拍图上那圈轮廓就是量它量出来的。所以池沿不是"复原时才长出来"的，遗址态里就有 ——
     // 一段一段的石条，多数在原位，少数倒在旁边或者不见了（哪几段缺是随机的，不是照现场逐块对的）。
+    // 池沿朝外（朝看的人）的一面满刻卷草：画上整道池沿都是卷草。浮雕和石条并成一个构件，石条倒了它跟着倒。
+    // 遗址上的石条露天一百多年：比别的幸存构件脏，各自往土里陷下去一点。
     const KSEG = 5;
+    const FR_W = 2.4; // 卷草图案一个循环的长
+    const kerbS = [0];
+    for (let i = 1; i < kerbPath.length; i++) kerbS.push(kerbS[i - 1] + Math.hypot(kerbPath[i][0] - kerbPath[i - 1][0], kerbPath[i][1] - kerbPath[i - 1][1]));
+    const kerbTotal = kerbS[kerbS.length - 1];
+    const frac = (v) => v - Math.floor(v);
     for (let i = 0, k = 0; i < kerbPath.length - 1; i += KSEG, k++) {
       const part = kerbPath.slice(i, i + KSEG + 1);
       if (part.length < 2) break;
-      b.add(G(`hyt-pool-rim-${k}`, () => sweep(RIM, part, { flip: false, caps: true })), { ...front, mat: 'marble', fate: [0.74, 0.18] });
+      const i0 = i;
+      const geo = G(`hyt-pool-rim-${k}`, () => {
+        const parts = [plainR(sweep(RIM, part, { flip: false, caps: true }))];
+        for (let j = 0; j < part.length - 1; j++) {
+          const p = part[j];
+          const q = part[j + 1];
+          const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (len < 0.12) continue;
+          const d = [(p[0] - q[0]) / len, (p[1] - q[1]) / len]; // 面皮的 +x：从 q 走回 p，这样 +z 正好朝池外
+          const g = panelR(len - 0.01, 0.34, len / 2, 0.27, 0, 'frieze', { uRepeat: len / FR_W });
+          const uv = g.attributes.uv.array;
+          const u0 = (kerbTotal - kerbS[i0 + j + 1]) / FR_W; // 图案沿整道池沿连续
+          for (let m = 0; m < uv.length; m += 2) uv[m] += u0;
+          g.rotateY(Math.atan2(-d[1], d[0]));
+          g.translate(q[0] + d[1] * 0.026, 0, q[1] - d[0] * 0.026); // 石条的外皮在路径以里 0.03 米，面皮浮在它外面 4 毫米
+          parts.push(g);
+        }
+        return mergeR(parts);
+      });
+      b.add(geo, { ...front, mat: 'marbleRelief', fate: [0.74, 0.18], sink: 0.03 + 0.12 * frac(Math.sin(k * 12.9898) * 43758.5453), dirt: 0.7 + 0.3 * frac(Math.sin(k * 78.233) * 12543.21) });
     }
     b.add(G('hyt-pool-floor', () => flatShape(pool, 0.04)), { ...front, mat: 'paving', fate: 'rise', order: 0, noShadow: true, tint: new THREE.Color(0.42, 0.5, 0.5) });
     waters.push({ outline: pool.map(([x, z]) => toWorld(x, z)), level: WATER, floor: 0.05 });
