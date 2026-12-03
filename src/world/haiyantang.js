@@ -7,7 +7,7 @@ import { carvedCartouche, carvedFrieze, carvedPilaster } from '../geo/carved.js'
 import { mergeR, panel as panelR, plain as plainR } from '../geo/reliefgeo.js';
 import { dragonFish } from '../geo/dragonfish.js';
 import { bracketGeo, paintedBand, tiledRoof } from '../geo/roof.js';
-import { archGlassGeo, archSurroundGeo, balustrade, muntinGeo, yawOf } from './parts.js';
+import { archGlassGeo, archSurroundGeo, balustrade, muntinGeo, pilasterGeo, yawOf } from './parts.js';
 import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP } from '../geo/statues.js';
 
 /**
@@ -20,6 +20,7 @@ import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP }
  *   水池两侧的石台上，"八"字排开坐着十二生肖（两排直线，外端靠前） —— 兽首铜铸、人身石雕，盘腿坐在各自的小石座上 ——
  *   按时辰轮流喷水，正午齐喷，水都射向池心的那只高脚大水盆（文字里叫"圆形喷水塔"）；
  *   楼后是"工"字形的蓄水楼，砖石高台上砌着包锡的水池"锡海"，西洋楼各处喷泉的水都从这里来。
+ *   蓄水楼不贴着正楼：它在正楼以东隔着一个小院，位置照遗址上那座土台量的（见下面蓄水楼一节的说明）。
  * 现状依据：遗址上的大蚌壳石雕、水池和两排石台，一层的部分石墙石柱，蓄水楼的三合土高台。
  *
  * 楼前这一片的平面是量出来的，不是从画上估的：2026 年 12 月在卫星影像上（每像素约 0.11 米）量了遗址现存的
@@ -55,6 +56,141 @@ function moundGeo(wx, wz, h, { slope = 2, seed = 1 } = {}) {
     const top = 0.84 + 0.16 * n2(x, z); // 顶面的起伏
     p.setY(i, Math.max(0, h * side * top * (1 - gully * 0.5)));
   }
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * 三合土夯筑的高台残体：一层层夯上去的，风化以后层与层之间凹进去，立面上是一道道水平的层理；
+ * 壁面近乎直立、略有收分，顶上平、长了草。收在 wx × wz × h 的方盒子以内。带顶点色（配 materials.rammed）。
+ */
+function rammedMound(wx, wz, h, { seed = 1 } = {}) {
+  const R = 1.9; // 四角的圆角
+  const pos = [];
+  const col = [];
+  const idx = [];
+  const n1 = (a, b) => Math.sin(a * 1.7 + seed + b * 0.37) * 0.5 + Math.sin(a * 4.3 + b * 1.3 + seed * 2.1) * 0.3 + Math.sin(a * 9.1 - b * 0.7 + seed * 0.6) * 0.2;
+  const hash = (k) => {
+    const v = Math.sin(k * 127.1 + seed * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  // 外轮廓：圆角长方形，按弧长均匀取点（否则四角的点挤在一起，立面上出竖褶）
+  const ax = wx / 2 - R;
+  const az = wz / 2 - R;
+  const segs = [4 * 0 + 2 * az, (Math.PI / 2) * R, 2 * ax, (Math.PI / 2) * R, 2 * az, (Math.PI / 2) * R, 2 * ax, (Math.PI / 2) * R];
+  const LEN = segs.reduce((a, b) => a + b, 0);
+  const M = Math.round(LEN / 0.42);
+  const base = [];
+  for (let i = 0; i < M; i++) {
+    let d = (i / M) * LEN;
+    let q = 0;
+    while (d > segs[q]) d -= segs[q++];
+    const corner = (cx, cz, a0) => {
+      const a = a0 + d / R;
+      return [cx + Math.cos(a) * R, cz + Math.sin(a) * R, Math.cos(a), Math.sin(a)];
+    };
+    // 从 +x 边的下端起，逆时针（x-z 平面上）
+    const pt = [
+      () => [wx / 2, -az + d, 1, 0],
+      () => corner(ax, az, 0),
+      () => [ax - d, wz / 2, 0, 1],
+      () => corner(-ax, az, Math.PI / 2),
+      () => [-wx / 2, az - d, -1, 0],
+      () => corner(-ax, -az, Math.PI),
+      () => [-ax + d, -wz / 2, 0, -1],
+      () => corner(ax, -az, Math.PI * 1.5),
+    ][q]();
+    base.push({ x: pt[0], z: pt[1], nx: pt[2], nz: pt[3], s: (i / M) * LEN });
+  }
+  // 每一层的厚度不一样（一版夯土三四十厘米上下）
+  const lifts = [0];
+  for (let k = 0; lifts[lifts.length - 1] < h - 0.2; k++) lifts.push(Math.min(h, lifts[lifts.length - 1] + 0.3 + hash(k + 7) * 0.3));
+  lifts[lifts.length - 1] = h;
+  const N = lifts.length - 1;
+  // 层线不是水平的直线：整体有一点起伏
+  const wave = (i, k) => (k === 0 ? 0 : 0.07 * n1(base[i].s * 0.33, k * 0.5) + 0.04 * n1(base[i].s * 1.4, k * 2.0));
+  const insetAt = (i, k) => {
+    const sd = base[i].s;
+    const f = k / N;
+    const gully = Math.max(0, n1(sd * 0.36, 3.0) - 0.22) * 1.5 * f * f; // 雨水从顶上冲下来的沟，越往上越深
+    const slump = Math.max(0, n1(sd * 0.11, 11.0) - 0.3) * 1.2 * f; // 成片剥落的地方
+    return Math.min(R - 0.25, 0.08 + 0.6 * f ** 1.6 + 0.1 * n1(sd * 0.5, k * 0.9) + 0.06 * n1(sd * 2.3, k * 3.1) + gully + slump + hash(k) * 0.1);
+  };
+  const ring = (y, insetOf, c) => {
+    const b0 = pos.length / 3;
+    for (let i = 0; i < M; i++) {
+      const q = base[i];
+      const ins = insetOf(i);
+      pos.push(q.x - q.nx * ins, y(i), q.z - q.nz * ins);
+      const cc = typeof c === 'function' ? c(i) : c;
+      col.push(cc[0], cc[1], cc[2]);
+    }
+    return b0;
+  };
+  const strip = (a, b) => {
+    for (let i = 0; i < M; i++) {
+      const j = (i + 1) % M;
+      idx.push(a + i, b + i, a + j, a + j, b + i, b + j);
+    }
+  };
+  const topY = (i) => h - 0.2 + 0.2 * n1(base[i].s * 0.4, 7.0);
+  for (let k = 0; k < N; k++) {
+    const last = k === N - 1;
+    const y0 = (i) => lifts[k] + wave(i, k);
+    const y1 = last ? topY : (i) => lifts[k + 1] + wave(i, k + 1);
+    const tone = 0.74 + 0.4 * hash(k + 40); // 每一层土的成色不一样
+    const groove = 0.03 + 0.07 * hash(k + 90); // 层缝有深有浅，有的几乎看不出
+    const streak = (i) => 0.9 + 0.12 * n1(base[i].s * 0.9, 5.0); // 顺着墙面往下淌的水痕
+    const cTop = (i) => [tone * 1.04 * streak(i), tone * 1.02 * streak(i), tone * 0.97 * streak(i)];
+    const cBot = (i) => [tone * 0.8 * streak(i), tone * 0.78 * streak(i), tone * 0.74 * streak(i)];
+    const a = ring(y0, (i) => insetAt(i, k) + groove, cBot);
+    const m = ring((i) => y0(i) + (y1(i) - y0(i)) * 0.3, (i) => insetAt(i, k), cTop);
+    const b2 = ring(y1, (i) => insetAt(i, k) + (last ? 0.1 : 0.015), cTop);
+    strip(a, m);
+    strip(m, b2);
+    if (!last) {
+      const dust = [0.6, 0.58, 0.53];
+      const c = ring(y1, (i) => insetAt(i, k) + 0.015, dust);
+      const d = ring(y1, (i) => insetAt(i, k + 1) + 0.03 + 0.07 * hash(k + 91), dust);
+      strip(c, d);
+    }
+  }
+  // 顶面：长了草。从边缘一圈往里收，合到中线上
+  const grass = (i) => {
+    const g = 0.5 + 0.5 * n1(base[i].s * 0.8, 1.0);
+    return [0.5 + 0.14 * g, 0.6 + 0.1 * g, 0.33];
+  };
+  const edge = (i) => {
+    const q = base[i];
+    const ins = insetAt(i, N - 1) + 0.1;
+    return [q.x - q.nx * ins, q.z - q.nz * ins];
+  };
+  const cap = (a, dy, c) => {
+    const b0 = pos.length / 3;
+    const cx = wx / 2 - wz / 2;
+    for (let i = 0; i < M; i++) {
+      const [x, z] = edge(i);
+      const tx = Math.max(-cx, Math.min(cx, x));
+      pos.push(x + (tx - x) * a, topY(i) + dy + a * 0.12 * n1(x * 0.5, z * 0.7 + a * 3), z * (1 - a));
+      const cc = c(i);
+      col.push(cc[0], cc[1], cc[2]);
+    }
+    return b0;
+  };
+  const e0 = cap(0, 0, () => [0.78, 0.76, 0.66]);
+  const e1 = cap(0.14, 0.1, grass);
+  const e2 = cap(0.55, 0.16, grass);
+  const e3 = cap(0.99, 0.2, grass);
+  strip(e0, e1);
+  strip(e1, e2);
+  strip(e2, e3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const uv = [];
+  for (let v = 0; v < pos.length / 3; v++) uv.push(pos[v * 3] * 0.2, pos[v * 3 + 2] * 0.2);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
   g.computeVertexNormals();
   return g;
 }
@@ -951,48 +1087,317 @@ export function buildHaiyantang(pieces, scene, materials) {
       b.add(G('hyt-censer', () => merge([xf(urn(1.5, 0.62), {}), xf(new THREE.ConeGeometry(0.5, 0.9, 10), { y: 1.9 })])), { ...front, x: s * 28, y: 1.5, z: PZ1 + 16, mat: 'brass', group: 'hyt-top', fate: 'pop' });
     }
 
-    // =====================================================================  蓄水楼（楼后，"工"字的那一竖和后面一横）
+    // =====================================================================  蓄水楼（楼后）
+    // 平面依据（见记忆里的量测记录）：2026-12 在 Google 航拍图上量的遗址 ——
+    //   今天那座长条土台（顶长约 27.5 米、宽约 11 米）在大石蚌以东 55–82.5 米，沿着楼的中轴；与记载的锡海长 27.36 米相符，
+    //   所以土台就是锡海底下的台子。土台西边 13 米处（石蚌以东 42 米）有南北向的墙基。
+    // 形制依据：铜版画《海晏堂北面》《海晏堂东面》—— 北面 3 + 7 + 3 共十三间，两头各一座上有瓦顶小楼的方楼（水车房），
+    //   中间七间平顶就是锡海；巨柱式壁柱，假窗（长方窗上一个椭圆窗），实心的栏板墙上立石瓶；东面一道"之"字形的双跑大台阶。
+    // 合起来就是"工"字：两头两横（南北向），中间一竖（东西向的锡海）。
+    // 我自己定的：两横的南北长（21 米，画上只看得出"三间宽"）、楼高（台面 7.8 米：夯土台实测高约 6.3 米，加锡海深 1.44 米）、
+    //   东横与西横等宽、南立面与北立面对称（画上看不到南面）、正楼与蓄水楼之间那个院子的围墙（遗址上只认得出北边一道墙基）。
+    // 以前这里是一座贴着正楼的 26×24 米方台 —— 那是我没查画、没量遗址时想出来的，形状和位置都不对。
     const tank = { mat: 'stone', group: 'hyt-tank', plain: true };
-    const TZ0 = -HD; // 贴着正楼后墙
-    const TZ1 = -HD - 9; // 连接段
-    const TZ2 = TZ1 - 24; // 高台
-    const TW = 13; // 高台半宽
-    const TH = 8.6; // 高台的高
-    // 连接段：两层的过楼
-    b.at({ ...tank, z: (TZ0 + TZ1) / 2 }, (bb) => {
-      for (const s of [-1, 1]) {
-        bb.at({ x: s * 4.5, ry: Math.PI / 2 }, (b2) => b2.wall(TZ0 - TZ1, F1, 0.9, { course: 0.65, block: 1.5, ruin: { h: 0.9, vary: 0.8, debris: 0.2 } }));
-        bb.box(0.5, F2 + ENT, TZ0 - TZ1, { x: s * 4.5, y: F1, mat: 'plaster', group: 'hyt-wall', fate: 'rise' });
-      }
-      bb.box(9.6, 0.3, TZ0 - TZ1 + 0.4, { y: TOP - 0.1, mat: 'stone', group: 'hyt-roof', fate: 'rise' });
+    const U0 = SHELL_Z; // 航拍图上量的距离都从石蚌正面算起
+    const RW0 = U0 - 42; // 西横的西面
+    const RW1 = U0 - 55; // 西横的东面 = 锡海的西头
+    const RE0 = U0 - 82.5; // 锡海的东头 = 东横的西面
+    const RE1 = RE0 - 13; // 东横的东面
+    const BHW = 10.5; // 两横的半长（南北向）
+    const SHW = 5.6; // 中间一竖的半宽
+    const TH = 7.8; // 台面
+    const BASE = 1.3; // 石砌的墙脚
+    const PAR = 1.05; // 栏板墙的高
+
+    // ---- 构件 ----
+    const gPil = G('res-pilaster', () => pilasterGeo(0.82, 0.24, TH - BASE - 1.21));
+    // 假窗：长方窗套 + 窗台 + 窗楣；窗心是画出来的（文献：南北两面的窗是画的），用一块深色的板
+    const gWinFrame = G('res-win-frame', () => {
+      const W = 1.5;
+      const Ht = 2.7;
+      const parts = [];
+      for (const s of [-1, 1]) parts.push(xf(new THREE.BoxGeometry(0.2, Ht, 0.14), { x: s * (W / 2 + 0.1), y: Ht / 2, z: 0.07 }));
+      parts.push(xf(new THREE.BoxGeometry(W + 0.7, 0.16, 0.26), { y: -0.08, z: 0.13 })); // 窗台
+      parts.push(xf(new THREE.BoxGeometry(W + 0.4, 0.2, 0.16), { y: Ht + 0.1, z: 0.08 }));
+      parts.push(xf(new THREE.BoxGeometry(W + 0.8, 0.14, 0.3), { y: Ht + 0.27, z: 0.15 })); // 窗楣
+      for (const s of [-1, 1]) parts.push(xf(new THREE.BoxGeometry(0.18, 0.34, 0.2), { x: s * (W / 2 + 0.05), y: -0.33, z: 0.1 })); // 窗台下的托
+      // 窗棂：两竖三横
+      for (const x of [-0.25, 0.25]) parts.push(xf(new THREE.BoxGeometry(0.05, Ht, 0.04), { x, y: Ht / 2, z: 0.035 }));
+      for (const y of [0.68, 1.35, 2.02]) parts.push(xf(new THREE.BoxGeometry(W, 0.05, 0.04), { y, z: 0.035 }));
+      return merge(parts);
     });
-    // 高台：三合土夯筑，外包条石。今天石头被拆走，土台还在 —— 遗址上那座光秃秃的大土台就是它
-    const mound = new THREE.Mesh(moundGeo(TZ1 - TZ2 - 1.6, TW * 2 - 1.6, TH - 0.4, { slope: 3.4, seed: 7.7 }), materials.earth);
-    const mc = toWorld(0, (TZ1 + TZ2) / 2);
+    const gWinPane = G('res-win-pane', () => xf(new THREE.BoxGeometry(1.5, 2.7, 0.04), { y: 1.35, z: 0.01 }));
+    // 椭圆窗：一圈石套，上下各一个小花饰
+    const ovalPts = (rx, ry, n = 28) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * Math.PI * 2) * rx, Math.sin((i / n) * Math.PI * 2) * ry]);
+    const gOvalFrame = G('res-oval-frame', () => {
+      const ring = extrudeOutline(ovalPts(0.78, 0.56), 0.16, { holes: [ovalPts(0.58, 0.38).reverse()] });
+      const parts = [xf(ring, { z: 0.08 })];
+      for (const s of [-1, 1]) parts.push(xf(new THREE.SphereGeometry(0.11, 7, 5), { y: s * 0.6, z: 0.14, sx: 1.6, sz: 0.6 }));
+      for (const s of [-1, 1]) parts.push(xf(new THREE.SphereGeometry(0.08, 6, 5), { x: s * 0.82, z: 0.13, sy: 1.5, sz: 0.6 }));
+      return merge(parts);
+    });
+    const gOvalPane = G('res-oval-pane', () => xf(extrudeOutline(ovalPts(0.6, 0.4), 0.04), { z: 0.02 }));
+    // 券门：半圆券的石门套，拱心一块券心石
+    const archPts = (hw, h, n = 14) => {
+      const pts = [[-hw, 0]];
+      for (let i = 0; i <= n; i++) pts.push([-Math.cos((i / n) * Math.PI) * hw, h - hw + Math.sin((i / n) * Math.PI) * hw]);
+      pts.push([hw, 0]);
+      return pts;
+    };
+    const DOOR_H = 3.5;
+    const gDoorFrame = G('res-door-frame', () => {
+      const ring = extrudeOutline(archPts(1.25, DOOR_H + 0.25), 0.2, { holes: [archPts(1.0, DOOR_H).reverse()] });
+      const key = xf(new THREE.BoxGeometry(0.36, 0.6, 0.3), { y: DOOR_H + 0.15, z: 0.15 });
+      return merge([xf(ring, { z: 0.1 }), key]);
+    });
+    const gDoorPane = G('res-door-pane', () => xf(extrudeOutline(archPts(1.0, DOOR_H), 0.04), { z: 0.02 }));
+    const gUrnS = G('urn-s', () => urn(0.72, 0.24));
+    const dark = new THREE.Color(0.5, 0.52, 0.55);
+
+    // ---- 一面墙：从 (ax, az) 到 (bx, bz)，朝行进方向的右手一侧是外面；bays 间，door = 第几间开券门，open = 那一间栏板墙留口 ----
+    const face = (ax, az, bx, bz, bays, { door = -1, open = -1, bare = false } = {}) => {
+      const len = Math.hypot(bx - ax, bz - az);
+      b.at({ x: (ax + bx) / 2, z: (az + bz) / 2, ry: yawOf(bx - ax, bz - az) }, (bb) => {
+        // 墙身：石砌的墙脚（今天只剩它），上面是抹灰的墙
+        bb.wall(len, BASE, 0.9, { ...tank, z: -0.45, course: 0.65, block: 1.5, ruin: { h: 0.55, vary: 0.5, debris: 0.25 } });
+        bb.box(len + 0.04, 0.16, 1.0, { y: BASE, z: -0.42, mat: 'marble', group: 'hyt-tank', fate: [0, 0.25] });
+        bb.box(len, TH - BASE - 0.24, 0.8, { y: BASE + 0.16, z: -0.4, mat: 'plaster', group: 'hyt-wall', fate: 'rise' });
+        // 檐部：额枋、檐壁、挑檐
+        bb.box(len + 0.1, 0.3, 0.16, { y: TH - 1.05, z: 0.05, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+        bb.box(len + 0.5, 0.2, 0.5, { y: TH - 0.34, z: 0.16, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+        bb.box(len + 0.7, 0.16, 0.7, { y: TH - 0.16, z: 0.24, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+        if (bare || bays < 1) {
+          bb.box(len, PAR, 0.5, { y: TH, z: -0.3, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+          bb.box(len + 0.1, 0.12, 0.66, { y: TH + PAR, z: -0.3, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+          bb.add(gWinFrame, { y: 2.15, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+          bb.add(gWinPane, { y: 2.15, mat: 'glass', tint: dark, group: 'hyt-wall', fate: 'rise', noShadow: true });
+          bb.add(gOvalFrame, { y: 5.95, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+          bb.add(gOvalPane, { y: 5.95, mat: 'glass', tint: dark, group: 'hyt-wall', fate: 'rise', noShadow: true });
+          return;
+        }
+        const bl = len / bays;
+        for (let k = 0; k <= bays; k++) {
+          const x = -len / 2 + k * bl;
+          const inset = k === 0 ? 0.42 : k === bays ? -0.42 : 0; // 转角处的壁柱收进来一点，两面的壁柱在角上并成一根角柱
+          bb.add(gPil, { x: x + inset, y: BASE + 0.16, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+          // 栏板墙上的墩子和石瓶
+          bb.box(0.9, PAR + 0.2, 0.62, { x: x + inset, y: TH, z: -0.3, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+          bb.add(gUrnS, { x: x + inset, y: TH + PAR + 0.2, z: -0.3, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+        }
+        for (let k = 0; k < bays; k++) {
+          const x = -len / 2 + (k + 0.5) * bl;
+          // 檐壁上的一段卷草，栏板墙和它正面的雕花板
+          bb.add(G(`res-frieze-${bl.toFixed(2)}`, () => carvedFrieze(bl - 1.3, 0.36)), { x: x - (bl - 1.3) / 2, y: TH - 0.73, z: 0.012, mat: 'marbleRelief', group: 'hyt-order', fate: 'pop' });
+          if (k !== open) {
+            bb.box(bl - 0.86, PAR, 0.44, { x, y: TH, z: -0.3, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+            bb.box(bl - 0.8, 0.12, 0.6, { x, y: TH + PAR, z: -0.3, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+            bb.add(G(`res-par-${bl.toFixed(2)}`, () => carvedFrieze(bl - 1.5, 0.5)), { x: x - (bl - 1.5) / 2, y: TH + 0.28, z: -0.076, mat: 'marbleRelief', group: 'hyt-top', fate: 'pop' });
+          }
+          if (k === door) {
+            bb.add(gDoorFrame, { x, y: 0, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+            bb.add(gDoorPane, { x, y: 0, mat: 'glass', group: 'hyt-wall', fate: 'rise', noShadow: true });
+            bb.add(gOvalFrame, { x, y: 6.0, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+            bb.add(gOvalPane, { x, y: 6.0, mat: 'glass', group: 'hyt-wall', fate: 'rise', noShadow: true });
+          } else {
+            bb.add(gWinFrame, { x, y: 2.15, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+            bb.add(gWinPane, { x, y: 2.15, mat: 'glass', tint: dark, group: 'hyt-wall', fate: 'rise', noShadow: true });
+            bb.add(gOvalFrame, { x, y: 5.95, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+            bb.add(gOvalPane, { x, y: 5.95, mat: 'glass', tint: dark, group: 'hyt-wall', fate: 'rise', noShadow: true });
+          }
+        }
+      });
+    };
+    // "工"字一圈十二面（北面朝西走、西面朝南走、南面朝东走、东面朝北走：外面总在右手边）
+    face(-BHW, RE1, -BHW, RE0, 3, { door: 1 }); // 东横北面
+    face(-BHW, RE0, -SHW, RE0, 1, { bare: true });
+    face(-SHW, RE0, -SHW, RW1, 7, { door: 3 }); // 锡海北面
+    face(-SHW, RW1, -BHW, RW1, 1, { bare: true });
+    face(-BHW, RW1, -BHW, RW0, 3, { door: 1 }); // 西横北面
+    face(-BHW, RW0, BHW, RW0, 5, { door: 2 }); // 西横西面（朝着正楼）
+    face(BHW, RW0, BHW, RW1, 3, { door: 1 }); // 西横南面
+    face(BHW, RW1, SHW, RW1, 1, { bare: true });
+    face(SHW, RW1, SHW, RE0, 7, { door: 3 }); // 锡海南面
+    face(SHW, RE0, BHW, RE0, 1, { bare: true });
+    face(BHW, RE0, BHW, RE1, 3, { door: 1 }); // 东横南面
+    face(BHW, RE1, -BHW, RE1, 5, { door: 2, open: 2 }); // 东横东面：大台阶上到正中一间
+
+    // ---- 台面 ----
+    const resOutline = [[-BHW, RE1], [-BHW, RE0], [-SHW, RE0], [-SHW, RW1], [-BHW, RW1], [-BHW, RW0], [BHW, RW0], [BHW, RW1], [SHW, RW1], [SHW, RE0], [BHW, RE0], [BHW, RE1]];
+    b.add(G('res-deck', () => prism(resOutline.map(([x, z]) => [x * 0.985, z + (z > (RW0 + RE1) / 2 ? -0.15 : 0.15)]), 0.3)), { y: TH - 0.3, mat: 'paving', group: 'hyt-tank', fate: 'rise', order: 0.95 });
+    // 台子里面是三合土夯的实心。今天外包的砖石被拆走，锡海底下的那一段土台还在（实测高约 6.3 米），顶上后来铺了草
+    const mound = new THREE.Mesh(rammedMound(RW1 - RE0 - 0.8, 10.2, 6.3, { seed: 2.9 }), materials.rammed);
+    const mc = toWorld(0, (RW1 + RE0) / 2);
     mound.position.set(mc[0], 0, mc[1]);
     mound.castShadow = mound.receiveShadow = true;
     scene.add(mound);
-    const wallOpt = { course: 0.96, block: 2.4, ruin: { h: 1.2, vary: 1.0, debris: 0.1 } };
-    b.at({ ...tank, z: TZ1 - 0.45 }, (bb) => bb.wall(TW * 2, TH, 0.9, wallOpt));
-    b.at({ ...tank, z: TZ2 + 0.45 }, (bb) => bb.wall(TW * 2, TH, 0.9, wallOpt));
-    for (const s of [-1, 1]) b.at({ ...tank, x: s * (TW - 0.45), z: (TZ1 + TZ2) / 2, ry: Math.PI / 2 }, (bb) => bb.wall(TZ1 - TZ2 - 1.8, TH, 0.9, wallOpt));
-    // 台面与"锡海"：四周一圈栏杆，中间是包锡的蓄水池
-    b.box(TW * 2 - 0.2, 0.3, TZ1 - TZ2 - 0.2, { ...tank, y: TH - 0.3, z: (TZ1 + TZ2) / 2, mat: 'paving', fate: 'rise', order: 0.9 });
-    balustrade(b, [[-TW + 0.4, TZ1 - 0.4], [TW - 0.4, TZ1 - 0.4], [TW - 0.4, TZ2 + 0.4], [-TW + 0.4, TZ2 + 0.4]], { y: TH, bay: 2.4, closed: true, lod: true, group: 'hyt-top', fate: [0, 0.02] });
-    const tz = (TZ1 + TZ2) / 2;
-    for (const [w, d, x, z] of [[17, 0.6, 0, tz - 6.3], [17, 0.6, 0, tz + 6.3], [0.6, 12, -8.2, tz], [0.6, 12, 8.2, tz]]) b.box(w, 1.1, d, { ...tank, x, y: TH, z, mat: 'marble', fate: 'rise' });
-    b.box(15.8, 0.1, 12, { ...tank, y: TH + 0.75, z: tz, mat: 'tankWater', fate: 'pop', noShadow: true });
-    // 高台后端两角的水车房：小方亭，琉璃攒尖顶
-    const hutRoof = tiledRoof({ w: 6.4, d: 6.4, rise: 2.4, tile: 0.44, rows: 4, seed: 27 });
-    for (const s of [-1, 1]) {
-      b.at({ ...tank, x: s * (TW - 3.4), y: TH, z: TZ2 + 3.4, group: 'hyt-roof' }, (bb) => {
-        bb.box(4.6, 3.4, 4.6, { mat: 'plaster', fate: 'rise' });
-        for (const cx of [-1, 1]) for (const cz of [-1, 1]) bb.box(0.5, 3.4, 0.5, { x: cx * 2.2, z: cz * 2.2, mat: 'marble', fate: 'pop' });
-        bb.add(G('hyt-hut-soffit', () => hutRoof.soffit), { y: 3.6, mat: 'soffit', fate: 'rise' });
-        bb.add(G('hyt-hut-tiles', () => hutRoof.tiles), { y: 3.6, mat: 'tileBlue', fate: 'rise' });
-        bb.add(G('hyt-hut-hips', () => hutRoof.hips), { y: 3.6, mat: 'glazeYellow', fate: 'rise' });
-        bb.add(G('hyt-hut-finial', () => hutRoof.ridge), { y: 3.6, mat: 'gold', group: 'hyt-top', fate: 'pop' });
+
+    // ---- 锡海：27.36 × 5.72 米、深 1.44 米的包锡大水池，占满中间一竖的台面（尺寸是文献记载的） ----
+    {
+      const TL = 27.36;
+      const TWd = 5.72;
+      const zc = (RW1 + RE0) / 2;
+      const tin = new THREE.Color(0.62, 0.66, 0.7);
+      for (const s of [-1, 1]) {
+        b.box(0.34, 0.5, TL + 0.1, { x: s * (TWd / 2 + 0.17), y: TH - 0.2, z: zc, mat: 'stone', tint: tin, plain: true, group: 'hyt-top', fate: 'pop' });
+        b.box(TWd, 0.5, 0.34, { y: TH - 0.2, z: zc + s * (TL / 2 - 0.12), mat: 'stone', tint: tin, plain: true, group: 'hyt-top', fate: 'pop' });
+      }
+      b.box(TWd, 0.06, TL - 0.5, { y: TH + 0.08, z: zc, mat: 'tankWater', group: 'hyt-top', fate: 'pop', noShadow: true });
+    }
+
+    // ---- 两横顶上的水车房：三间的小楼，庑殿瓦顶（画上两头各一座；里面是提水的机械） ----
+    const atticRoof = tiledRoof({ w: 15.2, d: 9.4, topW: 6.6, rise: 2.7, tile: 0.44, rows: 7, seed: 27 });
+    const AH = 3.5;
+    for (const zc of [(RW0 + RW1) / 2, (RE0 + RE1) / 2]) {
+      b.at({ y: TH, z: zc, group: 'hyt-roof' }, (bb) => {
+        bb.box(12.4, AH, 6.6, { mat: 'plaster', fate: 'rise' });
+        bb.box(12.9, 0.3, 7.1, { mat: 'marble', fate: 'rise' });
+        for (const sz of [-1, 1]) {
+          for (let k = 0; k <= 3; k++) bb.box(0.5, AH, 0.3, { x: -6.2 + k * (12.4 / 3), z: sz * 3.3, mat: 'marble', fate: 'pop' });
+          bb.at({ z: sz * 3.3, ry: sz > 0 ? 0 : Math.PI }, (w) => {
+            for (let k = 0; k < 3; k++) {
+              const x = -6.2 + (k + 0.5) * (12.4 / 3);
+              w.add(gWinFrame, { x, y: 0.75, sy: 0.82, mat: 'marble', fate: 'pop' });
+              w.add(gWinPane, { x, y: 0.75, sy: 0.82, mat: 'glass', tint: dark, fate: 'rise', noShadow: true });
+            }
+          });
+        }
+        for (const sx of [-1, 1]) {
+          for (const z of [-3.15, 3.15]) bb.box(0.3, AH, 0.5, { x: sx * 6.2, z, mat: 'marble', fate: 'pop' });
+          bb.at({ x: sx * 6.2, ry: (sx * Math.PI) / 2 }, (w) => {
+            for (const x of [-1.5, 1.5]) {
+              w.add(gWinFrame, { x, y: 0.75, sy: 0.82, mat: 'marble', fate: 'pop' });
+              w.add(gWinPane, { x, y: 0.75, sy: 0.82, mat: 'glass', tint: dark, fate: 'rise', noShadow: true });
+            }
+          });
+        }
+        bb.box(13.0, 0.34, 7.2, { y: AH, mat: 'marble', fate: 'rise' });
+        bb.add(G('res-attic-soffit', () => atticRoof.soffit), { y: AH + 0.34, mat: 'soffit', fate: 'rise' });
+        bb.add(G('res-attic-tiles', () => atticRoof.tiles), { y: AH + 0.34, mat: 'tileBlue', fate: 'rise' });
+        bb.add(G('res-attic-hips', () => atticRoof.hips), { y: AH + 0.34, mat: 'glazeYellow', fate: 'rise' });
+        if (atticRoof.ridge) bb.add(G('res-attic-ridge', () => atticRoof.ridge), { y: AH + 0.34, mat: 'glazeYellow', fate: 'rise' });
       });
+    }
+
+    // ---- 东面的大台阶："之"字形的双跑（画上：下面一跑从正中往两边上到半高的平台，折回来再一跑上到正中的台面；平台底下正中是一个券洞门） ----
+    {
+      const LANE = 2.3; // 每一跑的宽
+      const XI = 1.9; // 靠中间的一头
+      const XO = 8.3; // 靠外的一头（再往外是半高的平台，到 BHW）
+      const NS = 24; // 每跑的级数
+      const HM = TH / 2;
+      const TR = (XO - XI) / NS;
+      const RS = HM / NS;
+      const PH = 1.0; // 栏板高
+      const ZE = LANE * 2 + 0.2; // 外侧栏板墙的中线
+      const stairOpt = { mat: 'paving', group: 'hyt-front' };
+      const mar = { mat: 'marble', group: 'hyt-front', fate: 'rise' };
+      const top = { mat: 'marble', group: 'hyt-top', fate: 'pop' };
+      b.at({ z: RE1, ry: Math.PI }, (bb) => {
+        // 这个坐标系里 +z 朝东（朝外），x 沿着东面
+        for (const s of [-1, 1]) {
+          const key = s > 0 ? 'a' : 'b';
+          const m = (pts) => pts.map(([x, y]) => [s * x, y]);
+          const slab = (name, pts, d) => G(`res-st-${name}-${key}`, () => extrudeOutline(m(pts), d));
+          for (let k = 0; k < NS; k++) {
+            bb.box(TR + 0.03, RS + 0.02, LANE, { ...stairOpt, x: s * (XI + (k + 0.5) * TR), y: k * RS, z: LANE * 1.5, fate: k < 3 ? [0.3, 0.3] : [0, 0.3] }); // 下面一跑：在外侧
+            bb.box(TR + 0.03, RS + 0.02, LANE, { ...stairOpt, x: s * (XO - (k + 0.5) * TR), y: HM + k * RS, z: LANE * 0.5, fate: [0, 0.25] }); // 上面一跑：贴着墙
+          }
+          // 台阶底下垫实
+          bb.add(slab('lo', [[XI, 0], [XO, 0], [XO, HM]], LANE - 0.1), { z: LANE * 1.5, mat: 'stone', group: 'hyt-front', fate: 'rise' });
+          bb.add(slab('up', [[XI, 0], [XO, 0], [XO, HM], [XI, TH]], LANE - 0.1), { z: LANE * 0.5, mat: 'plaster', group: 'hyt-front', fate: 'rise' });
+          // 下面一跑朝外的一面：一堵斜顶的石墙，墙顶就是栏板；沿着踏步的斜线出一道线脚，栏板顶上压一条扶手石
+          bb.add(slab('lw', [[XI - 0.3, 0], [XO, 0], [XO, HM + PH], [XI - 0.3, PH]], 0.4), { z: ZE, ...mar });
+          bb.add(slab('ls', [[XI - 0.3, -0.1], [XO, HM - 0.1], [XO, HM + 0.06], [XI - 0.3, 0.06]], 0.5), { z: ZE, ...mar });
+          bb.add(slab('lc', [[XI - 0.3, PH], [XO, HM + PH], [XO, HM + PH + 0.13], [XI - 0.3, PH + 0.13]], 0.56), { z: ZE, ...top });
+          bb.box(XO - XI + 0.3, 0.42, 0.52, { x: s * (XI - 0.3 + XO) / 2, z: ZE, ...mar });
+          // 上面一跑朝外的栏板
+          bb.add(slab('uw', [[XO, HM], [XI, TH], [XI, TH + PH], [XO, HM + PH]], 0.3), { z: LANE + 0.15, ...top });
+          bb.add(slab('uc', [[XO, HM + PH], [XI, TH + PH], [XI, TH + PH + 0.13], [XO, HM + PH + 0.13]], 0.46), { z: LANE + 0.15, ...top });
+          // 半高的平台：条石砌的两面墙，里面填实
+          const LW = BHW - XO;
+          bb.at({ x: s * (XO + BHW) / 2, z: LANE * 2 + 0.1 }, (w) => w.wall(LW, HM, 0.6, { mat: 'stone', plain: true, group: 'hyt-front', course: 0.65, block: 1.1, ruin: { h: 0.4, vary: 0.3, debris: 0.25 } }));
+          bb.at({ x: s * (BHW - 0.3), z: LANE - 0.1, ry: Math.PI / 2 }, (w) => w.wall(LANE * 2 - 0.2, HM, 0.6, { mat: 'stone', plain: true, group: 'hyt-front', course: 0.65, block: 1.15, ruin: { h: 0.4, vary: 0.3, debris: 0.25 } }));
+          bb.box(LW - 0.6, HM - 0.14, LANE * 2 - 0.2, { x: s * ((XO + BHW) / 2 - 0.3), z: LANE - 0.1, mat: 'stone', plain: true, group: 'hyt-front', fate: 'rise' });
+          bb.box(LW + 0.1, 0.16, LANE * 2 + 0.5, { ...stairOpt, x: s * (XO + BHW) / 2, y: HM - 0.14, z: LANE + 0.15, fate: [0, 0.2] });
+          bb.box(LW + 0.16, 0.14, LANE * 2 + 0.56, { x: s * (XO + BHW) / 2, y: HM - 0.28, z: LANE + 0.15, ...mar }); // 平台沿口的线脚
+          bb.box(LW - 0.5, PH, 0.36, { x: s * (XO + BHW) / 2, y: HM, z: ZE, ...top });
+          bb.box(LW - 0.4, 0.13, 0.52, { x: s * (XO + BHW) / 2, y: HM + PH, z: ZE, ...top });
+          bb.box(0.36, PH, LANE * 2, { x: s * (BHW - 0.2), y: HM, z: LANE + 0.05, ...top });
+          bb.box(0.52, 0.13, LANE * 2, { x: s * (BHW - 0.2), y: HM + PH, z: LANE + 0.05, ...top });
+          bb.add(G('res-st-lpanel', () => carvedFrieze(LW - 1.1, 0.5)), { x: s * (XO + BHW) / 2 - (LW - 1.1) / 2, y: HM + 0.25, z: ZE + 0.184, mat: 'marbleRelief', group: 'hyt-top', fate: 'pop' });
+          // 墩子：台阶起步、平台的两个角、上到台面的地方，上面立石瓶
+          for (const [px, pz, y0, hh, grp] of [[XI - 0.3, ZE, 0, PH + 0.35, 'hyt-front'], [XO + 0.1, ZE, 0, HM + PH + 0.3, 'hyt-front'], [BHW - 0.2, ZE, 0, HM + PH + 0.3, 'hyt-front'], [XI - 0.05, LANE + 0.15, TH, PH + 0.3, 'hyt-top']]) {
+            bb.box(0.7, hh, 0.7, { x: s * px, y: y0, z: pz, mat: 'marble', group: grp, fate: grp === 'hyt-top' ? 'pop' : 'rise' });
+            bb.box(0.86, 0.12, 0.86, { x: s * px, y: y0 + hh, z: pz, ...top });
+            bb.add(gUrnS, { x: s * px, y: y0 + hh + 0.12, z: pz, ...top });
+          }
+        }
+        // 正中：上面两跑到头的平台（就是台面的高度）；它底下是空的，正面一道券洞，进去是东面正中那一间的券门
+        bb.box(XI * 2 + 0.1, 0.3, LANE + 0.2, { ...stairOpt, y: TH - 0.3, z: LANE * 0.5 + 0.1, fate: [0, 0.2] });
+        const AW = 1.4;
+        const AHt = 5.3;
+        bb.add(G('res-st-arch', () => extrudeOutline([[-XI, 0], ...archPts(AW, AHt), [XI, 0], [XI, TH - 0.3], [-XI, TH - 0.3]], 0.4)), { z: LANE + 0.15, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+        bb.add(G('res-st-archring', () => {
+          const pts = archPts(AW + 0.26, AHt + 0.26);
+          const inner = archPts(AW, AHt).reverse();
+          return merge([xf(extrudeOutline([...pts, ...inner], 0.14), { z: 0.07 }), xf(new THREE.BoxGeometry(0.4, 0.66, 0.26), { y: AHt + 0.12, z: 0.13 })]);
+        }), { z: LANE + 0.35, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+        bb.box(XI * 2 + 0.3, 0.16, 0.6, { y: TH - 0.3, z: LANE + 0.2, mat: 'marble', group: 'hyt-order', fate: 'pop' });
+        bb.box(XI * 2 - 0.7, PH, 0.3, { y: TH, z: LANE + 0.15, ...top });
+        bb.box(XI * 2 - 0.6, 0.13, 0.46, { y: TH + PH, z: LANE + 0.15, ...top });
+        bb.add(G('res-stair-cart', () => carvedCartouche(1.15)), { y: AHt + 0.62, z: LANE + 0.35, mat: 'marbleRelief', group: 'hyt-top', fate: 'pop' });
+      });
+    }
+
+    // ---- 正楼与蓄水楼之间：一个夹在两楼当中的小院，南北各一道院墙（遗址上北边那道的墙基还认得出；南边按对称补的） ----
+    for (const s of [-1, 1]) {
+      b.at({ x: s * 5.3, z: (-HD + RW0) / 2, ry: Math.PI / 2 }, (bb) => {
+        bb.wall(-HD - RW0, 3.4, 0.6, { ...tank, course: 0.68, block: 1.5, ruin: { h: 0.35, vary: 0.3, debris: 0.2 } });
+        bb.box(-HD - RW0 + 0.02, 0.2, 0.84, { y: 3.4, mat: 'marble', group: 'hyt-tank', fate: [0, 0.2] });
+      });
+    }
+
+    // ---- 楼北的花园：三个喷泉池（画上正中一个圆的、带栏杆，两边各一个多边形的；两边那两个的池沿今天还在，位置是航拍图上量的） ----
+    {
+      const RIMG = [[0.5, 0], [0.5, 0.1], [0.43, 0.15], [0.43, 0.46], [0.5, 0.52], [0.5, 0.62], [-0.03, 0.62], [-0.03, 0.52], [0.03, 0.46], [0.03, 0]];
+      const ringOf = (R, n, a0 = 0) => Array.from({ length: n }, (_, i) => [Math.cos(a0 + (i / n) * Math.PI * 2) * R, Math.sin(a0 + (i / n) * Math.PI * 2) * R]);
+      const oct = ringOf(3.6, 8, Math.PI / 8);
+      const round = ringOf(4.6, 32);
+      const gOctRim = G('res-pool-oct-rim', () => sweep(RIMG, oct, { closed: true }));
+      const gOctFloor = G('res-pool-oct-floor', () => flatShape(oct, 0.04));
+      const gRndRim = G('res-pool-rnd-rim', () => sweep(RIMG, round, { closed: true }));
+      const gRndFloor = G('res-pool-rnd-floor', () => flatShape(round, 0.04));
+      const gJetVase = G('res-pool-vase', () => merge([xf(urn(1.0, 0.36), {}), xf(new THREE.CylinderGeometry(0.42, 0.52, 0.5, 10), { y: -0.25 })]));
+      const floorTint = new THREE.Color(0.42, 0.5, 0.5);
+      const pool = (cx, cz, kind) => {
+        const ring = kind === 'oct' ? oct : round;
+        const R = kind === 'oct' ? 3.6 : 4.6;
+        // 两个多边形池子的池沿今天还在原地：遗址态里就有，老旧、下陷
+        b.add(kind === 'oct' ? gOctRim : gRndRim, { x: cx, z: cz, mat: 'marble', group: 'hyt-front', ...(kind === 'oct' ? { fate: 'survive', old: true, sink: 0.12, dirt: 0.9 } : { fate: 'rise' }) });
+        b.add(kind === 'oct' ? gOctFloor : gRndFloor, { x: cx, z: cz, mat: 'paving', group: 'hyt-front', fate: 'rise', order: 0, noShadow: true, tint: floorTint });
+        b.add(gJetVase, { x: cx, y: 0.5, z: cz, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+        waters.push({ outline: ring.map(([x, z]) => toWorld(cx + x, cz + z)), level: WATER, floor: 0.05 });
+        jets.pool.push({ at: toWorld(cx, cz), y: 1.52, v: kind === 'oct' ? 5.6 : 7.4, r: 0.06 });
+        const n = kind === 'oct' ? 4 : 8;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + 0.4;
+          jets.pool.push({ at: toWorld(cx + Math.cos(a) * R * 0.62, cz + Math.sin(a) * R * 0.62), v: 3.4, r: 0.035 });
+        }
+        if (kind === 'round') balustrade(b, ringOf(R + 1.5, 16).map(([x, z]) => [cx + x, cz + z]), { y: 0, bay: 1.8, closed: true, lod: true, group: 'hyt-top', fate: [0, 0.02] });
+      };
+      const GP = [[-24.5, U0 - 46.9, 'oct'], [-30, U0 - 67, 'round'], [-25.7, U0 - 86.7, 'oct']];
+      for (const [x, z, kind] of GP) pool(x, z, kind);
+      // 成行的盆栽：画上花园里是一行行修剪过的树。沿着楼北一行、池子之间各一对
+      const need = (k) => pieces.geo(k, () => { throw new Error('几何体 ' + k + ' 应当已由 buildGarden 建好'); });
+      const gCone = need('topiary-cone');
+      const gBalls = need('topiary-balls');
+      const gPlanter = need('planter');
+      const potted = (x, z, kind) => {
+        b.add(gPlanter, { x, z, mat: 'marble', group: 'planter', fate: 'pop' });
+        b.add(kind === 'ball' ? gBalls : gCone, { x, y: 0.72, z, mat: 'hedge', group: 'garden', fate: 'rise' });
+      };
+      for (let z = RW0 - 2; z > RE1 + 1; z -= 6.2) potted(-BHW - 5.9, z, 'cone'); // 路的北沿
+      for (const z of [U0 - 57, U0 - 77]) for (const x of [-22, -30]) potted(x, z, 'ball');
     }
   });
 

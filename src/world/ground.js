@@ -76,11 +76,13 @@ function drawMask() {
   // 西院（海晏堂）：从门洞向西的甬路，绕楼一圈的散水，楼前的大月台
   const H = L.hyt;
   const C = L.court;
-  rect(gR, C.x1 - 1, L.gate.z0 - 0.5, P.x0 + 5, L.gate.z1 + 0.5); // 穿过院墙，接上东院的边路
-  rect(gR, H.x + 8, H.z - 3, C.x1, H.z + 3); // 门洞到蓄水楼
-  rect(gR, H.x - 10, H.z - H.w / 2 - 6, H.x + 46, H.z - H.w / 2 - 2); // 楼北的路
-  rect(gR, H.x - 10, H.z + H.w / 2 + 2, H.x + 46, H.z + H.w / 2 + 6); // 楼南的路
-  rect(gR, H.x + 42, H.z - H.w / 2 - 6, H.x + 46, H.z + H.w / 2 + 6);
+  rect(gR, H.x + 6.5, H.z - 5.3, H.x + 25.6, H.z + 5.3); // 正楼与蓄水楼之间的小院
+  rect(gR, -44.5, H.z - 12.5, P.x0 + 5, H.z + 12.5); // 蓄水楼东头大台阶落脚处，接上东院的边路
+  rect(gR, H.x - 10, H.z - H.w / 2 - 6, H.x + 12, H.z - H.w / 2 - 2); // 楼北的路
+  rect(gR, H.x + 8, H.z - H.w / 2 - 6, H.x + 12, H.z - 12); // 拐向蓄水楼北的花园
+  rect(gR, H.x + 8, H.z - 15.2, P.x0 + 5, H.z - 12); // 花园里贴着蓄水楼北面的一条路，往东通到东院
+  for (const [gx, gz, gr] of [[-91.55, -16.5, 6.2], [-71.45, -22, 8.4], [-51.75, -17.7, 6.2]]) disc(gR, gx, gz, gr); // 花园三个喷泉池的池畔（位置同 haiyantang.js）
+  rect(gR, H.x - 10, H.z + H.w / 2 + 2, P.x0 + 5, H.z + H.w / 2 + 6); // 楼南的路，一直通到东院的横路
   rect(gR, H.x - 46, H.z - 30, H.x - 6, H.z + 30); // 楼前月台
   disc(gR, H.x - 46, H.z, 30);
   for (const s of [-1, 1]) disc(gR, H.x, H.z + s * 36, 7.6); // 楼南楼北两个小喷泉池的池畔
@@ -100,7 +102,8 @@ function drawMask() {
   for (const t of L.towers) disc(gB, t.x, t.z, 6.5);
   // 海晏堂遗址：楼前的大蚌壳一带被游人踩实，蓄水楼的土台四周也是裸土
   rect(gB, H.x - 40, H.z - 18, H.x - 4, H.z + 18);
-  rect(gB, H.x + 6, H.z - 14, H.x + 44, H.z + 14);
+  rect(gB, H.x + 20, H.z - 14, P.x0 + 2, H.z + 14);
+  for (const [gx, gz] of [[-91.55, -16.5], [-51.75, -17.7]]) disc(gB, gx, gz, 5.5); // 花园里两个还认得出的池子
   line(gB, C.x1 + 6, 28, H.x - 30, H.z + 22, 7); // 从东院过来的游人道
 
   const dR = gR.getImageData(0, 0, rw, rh).data;

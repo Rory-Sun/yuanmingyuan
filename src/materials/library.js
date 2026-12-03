@@ -51,6 +51,11 @@ export function createMaterials() {
     detailScale: 0.6, bump: 0.6, mottle: 0.4, weather: 0,
   });
 
+  // 三合土（石灰、黄土、砂石）夯的高台：比素土浅，灰黄色；层理和顶上的草色写在顶点色里
+  M.rammed = patchSurface(new THREE.MeshStandardMaterial({ color: 0x9c8c70, roughness: 1, vertexColors: true }), {
+    detailScale: 0.6, bump: 0.6, mottle: 0.4, weather: 0,
+  });
+
   M.plaster = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe3c5b4, roughness: 0.86 }), {
     detailScale: 0.5, bump: 0.12, mottle: 0.08, weather: 0.5, topDirt: 0.2, lived: { tone: 0.97, tint: [1, 1, 1], cloud: 0.035, grime: 1.3, block: 0, floors },
   });

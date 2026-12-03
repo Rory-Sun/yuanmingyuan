@@ -27,7 +27,7 @@ const PATHS = { east: KEYS, west: KEYS_WEST };
 const HY = L.hyt;
 const OBSTACLES = [
   [HY.x - 10, HY.x + 7.5, HY.z - 24, HY.z + 24, 22], // 海晏堂正楼（屋脊约 18 米）
-  [HY.x + 6, HY.x + 41, HY.z - 14, HY.z + 14, 19], // 蓄水楼
+  [HY.x + 24, L.plaza.x0 + 3, HY.z - 13, HY.z + 13, 17], // 蓄水楼（两头水车房的屋脊约 14.5 米）
   [L.court.x1 - 9, L.court.x1 + 19, -50, 66, 18], // 两院之间的墙和树（最高的 13 米多）
   [-30, 30, -46, -8, 30], // 远瀛观
   [-17, 17, -8, 3.5, 15], // 大水法石龛

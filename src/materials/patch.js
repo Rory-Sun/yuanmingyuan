@@ -199,7 +199,9 @@ vec3 yFresh = yBase;
   float yRain2 = texture2D( uDetail, vec2( dot( vYWorldPos.xz, vec2( 0.71, 0.71 ) ) * 2.1 + 0.37, vYWorldPos.y * 0.12 ) ).b;
   yFresh *= 1.0 - ( smoothstep( 0.4, 0.8, yStreakN ) * 0.24 + smoothstep( 0.5, 0.85, yRain2 ) * 0.2 ) * yVert * uYLived.z;
   // 墙脚：潮气和雨水溅起的泥，贴地最重，往上半米渐渐没有
-  float yGh = vYWorldPos.y - ( vYWorldPos.y > uYFloor.y - 0.02 ? uYFloor.y : uYFloor.x );
+  // 第二层地面只有东院远瀛观的高台才有（x ±27、z < 0，连两侧的大台阶）；别处的高墙不能在这个标高上再"返潮"一次，否则墙腰上一道暗带
+  bool yOnTerrace = vYWorldPos.y > uYFloor.y - 0.02 && abs( vYWorldPos.x ) < 33.0 && vYWorldPos.z < 1.0;
+  float yGh = vYWorldPos.y - ( yOnTerrace ? uYFloor.y : uYFloor.x );
   float yDamp = ( 1.0 - smoothstep( 0.03, 0.2 + 0.5 * yMac, yGh ) ) * yVert;
   yFresh = mix( yFresh, yFresh * vec3( 0.58, 0.6, 0.52 ), yDamp * 0.8 * uYLived.z );
   // 朝天的面落灰

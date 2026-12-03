@@ -1019,6 +1019,9 @@ export function createVegetation(scene, ground, groundUniforms) {
     (Math.abs(x) < 12 && z > 20 && z < 50) || // 中轴：游人从大水法走到观水法的路（镜头在这两处之间飞也走这里）
     L.towers.some((t) => Math.hypot(x - t.x, z - t.z) < 6);
 
+  // 蓄水楼和楼北的花园占的地方（盛时、今天都不长大树：今天这里是土台和游人道）
+  const resClear = (x, z) => x > -101 && x < -35 && z > -33 && z < 40; // 南边一直清到楼南通往东院的那条路
+
   const density = createNoise2D(4711);
   const list = { broadleaf: [[], [], []], pine: [[], [], []], cypress: [[], [], []] };
   const add = (kind, x, z, h, life, rng, autumn) => {
@@ -1058,7 +1061,7 @@ export function createVegetation(scene, ground, groundUniforms) {
     for (let i = 0; i < 900 && placed < 46; i++) {
       const x = rng.range(S.x0, S.x1);
       const z = rng.range(S.z0, S.z1);
-      if (ruinClear(x, z)) continue;
+      if (ruinClear(x, z) || resClear(x, z)) continue;
       if (!builtUp(x, z) && rng.chance(0.5)) continue;
       const q = rng.next();
       if (q < 0.5) add('pine', x, z, rng.range(7, 12), [1, 0], rng, 0);
@@ -1076,7 +1079,7 @@ export function createVegetation(scene, ground, groundUniforms) {
     for (let i = 0; i < 900 && placed < 40; i++) {
       const x = rng.range(CT.x0 + 3, CT.x1 - 3);
       const z = rng.range(CT.z0 + 3, CT.z1 - 3);
-      if (hytClear(x, z)) continue;
+      if (hytClear(x, z) || resClear(x, z)) continue;
       const q = rng.next();
       if (q < 0.45) add('pine', x, z, rng.range(7, 12), [1, 0], rng, 0);
       else if (q < 0.85) add('broadleaf', x, z, rng.range(7, 13), [1, 0], rng, rng.range(0.5, 1));
@@ -1095,8 +1098,8 @@ export function createVegetation(scene, ground, groundUniforms) {
     for (const sx of [-1, 1]) {
       for (let z = S.z0 + 6; z < S.z1 - 4; z += 7.5) {
         const x = sx * (S.x1 - 5 + rng.range(-0.6, 0.6));
-        add('cypress', x, z + rng.range(-0.8, 0.8), rng.range(8, 10), [0, 1], rng, 0);
-        if (!builtUp(sx * 49, z)) add('broadleaf', sx * (49 + rng.range(-1.5, 1.5)), z + 3.5, rng.range(10, 14), [0, 1], rng, 0.5);
+        if (!resClear(x, z)) add('cypress', x, z + rng.range(-0.8, 0.8), rng.range(8, 10), [0, 1], rng, 0);
+        if (!builtUp(sx * 49, z) && !resClear(sx * 49, z + 3.5)) add('broadleaf', sx * (49 + rng.range(-1.5, 1.5)), z + 3.5, rng.range(10, 14), [0, 1], rng, 0.5);
       }
     }
     for (let x = S.x0 + 8; x < S.x1 - 6; x += 8) {
