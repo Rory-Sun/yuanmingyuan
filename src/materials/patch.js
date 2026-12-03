@@ -152,7 +152,9 @@ yGrad = yGrad * 2.0 - vec3( yW.y + yW.z, yW.x + yW.z, yW.x + yW.y );
 
 float yUp = clamp( vYWorldNrm.y, 0.0, 1.0 );
 // aFx.w 的整数部分：这件构件在乾隆四十八年已经立了多少年（十分之几的风化）；小数部分：倒地石头的额外污损
-float yKeep = floor( vYFx.w ) * 0.1;
+float yFl = floor( vYFx.w );
+float yOld = step( 19.5, yFl ); // 加了 20：一直留在原地、露天一百多年的石头（遗址上的池沿之类）
+float yKeep = ( yFl - 20.0 * yOld ) * 0.1;
 float yDirt = clamp( ( fract( vYFx.w ) - 0.001 ) / 0.99, 0.0, 1.0 );
 float yStain = smoothstep( 0.42 - yDirt * 0.14, 0.72, yMac * 0.75 + yDet.b * 0.25 );
 float yStreakN = texture2D( uDetail, vec2( dot( vYWorldPos.xz, vec2( 0.71, 0.71 ) ) * 0.55, vYWorldPos.y * 0.045 ) ).b;
@@ -170,6 +172,14 @@ yAged = mix( yAged, yBase * vec3( 0.26, 0.25, 0.23 ), yStreak * 0.65 );
 yAged = mix( yAged, yBase * vec3( 0.15, 0.145, 0.13 ), clamp( ( 1.0 - yRAO ) * 1.5, 0.0, 1.0 ) * 0.86 );
 yAged *= 1.0 + yRHt * 0.2;
 yAged = mix( yAged, vec3( 0.105, 0.11, 0.06 ), yTop * 0.55 );
+if ( yOld > 0.5 ) {
+  yAge = max( yAge, uWeather * 0.94 ); // 汉白玉平时只按一小部分做旧（复原后要白）；这一档不打折
+  // 整体发灰发黄，石面上一块块的黑垢；贴地的一截溅着泥，顶面和背阴处生苔
+  yAged = mix( yAged, yBase * vec3( 0.5, 0.47, 0.4 ), 0.5 + 0.3 * yMac );
+  yAged = mix( yAged, yBase * vec3( 0.2, 0.19, 0.17 ), smoothstep( 0.45, 0.7, yPatN ) * 0.6 );
+  yAged = mix( yAged, vec3( 0.2, 0.15, 0.1 ), smoothstep( 0.3, 0.0, vYLocalPos.y + ( yDet.b - 0.5 ) * 0.2 ) * 0.75 );
+  yAged = mix( yAged, vec3( 0.1, 0.12, 0.05 ), yUp * smoothstep( 0.35, 0.6, yMac * 0.5 + yDet.b * 0.5 ) * 0.6 );
+}
 // 刚落成的石头也不是一块白塑料：石料自己有云纹和色差，用了几年就有雨痕、墙脚的潮气、顶面的浮尘
 vec3 yFresh = yBase;
 #ifdef Y_LIVED

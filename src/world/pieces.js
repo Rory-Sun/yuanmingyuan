@@ -188,6 +188,7 @@ export class Pieces {
       lean: opts.lean || 0, // 幸存构件的倾斜（弧度）
       sink: opts.sink || 0, // 幸存构件陷入土中的深度（米）
       dirt: opts.dirt, // 幸存构件的污损程度 0..1（不给则随机取 0–0.35）
+      old: !!opts.old, // 幸存构件：一直露天留在原地，遗址态里要老旧得多（着色器里另有一档）
       tint: opts.tint || null,
       noShadow: !!opts.noShadow,
       region: opts.region || 'east', // 所在的区：东院（大水法）或西院（海晏堂）
@@ -348,7 +349,7 @@ export class Pieces {
         let dirt = fate === FATE.debris ? rng.range(0.45, 1) : fate === FATE.rubble ? rng.range(0.55, 1) : fate === FATE.survive ? rng.range(0, 0.35) : 0;
         if (fate === FATE.survive && it.dirt !== undefined) dirt = it.dirt; // 随机数照取，免得后面的构件跟着变
         // w：整数部分 = 保留的旧色（十分之几），小数部分 = 额外污损（留出一点余量，免得插值误差跨过整数）
-        fx.setXYZW(i, 0, 0, rng.next() * 10, Math.round((this.keep[it.group] || 0) * 10) + 0.001 + Math.min(1, dirt) * 0.99);
+        fx.setXYZW(i, 0, 0, rng.next() * 10, Math.round((this.keep[it.group] || 0) * 10) + (it.old && fate === FATE.survive ? 20 : 0) + 0.001 + Math.min(1, dirt) * 0.99);
         // 每块石头深浅略有不同：一色的白是塑料
         const tv = 0.9 + rng.next() * 0.17;
         color.setRGB(tv * (1 + rng.gauss() * 0.012), tv, tv * (1 - Math.abs(rng.gauss()) * 0.03));

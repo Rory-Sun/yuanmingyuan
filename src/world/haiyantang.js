@@ -5,6 +5,7 @@ import { extrudeOutline, flatShape, lathe, merge, sweep, xf } from '../geo/kit.j
 import { mirrorX, pierCap, shellFan, urn } from '../geo/classical.js';
 import { carvedCartouche, carvedFrieze, carvedPilaster } from '../geo/carved.js';
 import { mergeR, panel as panelR, plain as plainR } from '../geo/reliefgeo.js';
+import { dragonFish } from '../geo/dragonfish.js';
 import { bracketGeo, paintedBand, tiledRoof } from '../geo/roof.js';
 import { archGlassGeo, archSurroundGeo, balustrade, muntinGeo, yawOf } from './parts.js';
 import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP } from '../geo/statues.js';
@@ -512,9 +513,31 @@ export function buildHaiyantang(pieces, scene, materials) {
     const spoutOut = (k) => (k < 2 ? [-0.25, 0.25] : [0]);
     const ZO = 0.35 + SW + 0.25; // 外侧栏板的轴线离挡墙的轴线多远
     const segO = (segLen * (RA + ZO)) / RA; // 外侧栏板每一级的长
-    const FOOT_Y = 0.94; // 外侧石盆里的水面
-    const gFoot = G('hyt-foot-basin', () =>
-      lathe([[0, 0], [0.56, 0], [0.56, 0.12], [0.42, 0.2], [0.32, 0.34], [0.5, 0.5], [0.95, 0.68], [1.2, 0.86], [1.25, 0.94], [1.25, 1.02], [1.15, 1.02], [1.1, 0.92], [0, 0.86]], 24));
+    const FOOT_B = 0.3; // 石盆底下方石座的高
+    const FOOT_Y = FOOT_B + 0.94; // 外侧石盆里的水面
+    // 石盆：方石座上一只高脚盆 —— 圈足、束腰上一道鼓节、盆腹一圈凸起的莲瓣、盆口一道串珠。
+    // 样式跟着池心的大水盆走（同一套石作），尺寸小一号；它本身的样子没有图可依，是我定的
+    const gFoot = G('hyt-foot-basin', () => {
+      const parts = [lathe([[0, 0], [0.56, 0], [0.56, 0.1], [0.5, 0.14], [0.4, 0.2], [0.3, 0.3], [0.28, 0.38], [0.36, 0.44], [0.3, 0.5], [0.5, 0.56], [0.95, 0.7], [1.2, 0.86], [1.24, 0.94], [1.27, 0.97], [1.27, 1.02], [1.15, 1.02], [1.1, 0.92], [0, 0.86]], 32)];
+      for (let i = 0; i < 20; i++) {
+        const leaf = new THREE.SphereGeometry(1, 7, 6);
+        leaf.scale(0.105, 0.34, 0.085);
+        leaf.rotateZ(-1.12); // 顺着盆腹的斜面
+        leaf.translate(0.84, 0.69, 0);
+        leaf.rotateY((i / 20) * Math.PI * 2);
+        parts.push(leaf);
+      }
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2;
+        parts.push(xf(new THREE.SphereGeometry(0.032, 6, 4), { x: Math.cos(a) * 1.275, y: 0.995, z: Math.sin(a) * 1.275 }));
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        parts.push(xf(new THREE.SphereGeometry(0.06, 6, 5), { x: Math.cos(a) * 0.37, y: 0.44, z: Math.sin(a) * 0.37, sy: 0.8 }));
+      }
+      return merge(parts);
+    });
+    const gFootPanel = G('hyt-foot-panel', () => carvedFrieze(1.2, 0.2));
     const gFootWater = G('hyt-foot-water', () => flatShape(Array.from({ length: 20 }, (_, i) => [Math.cos((i / 20) * Math.PI * 2) * 1.1, Math.sin((i / 20) * Math.PI * 2) * 1.1]), 0));
 
     for (const s of [-1, 1]) {
@@ -548,7 +571,14 @@ export function buildHaiyantang(pieces, scene, materials) {
       }
       // 外侧栏板脚下的石盆：栏板上的水最后落进它里面
       wingAt(s, dLen + 1.05, (bb) => {
-        bb.add(gFoot, { z: -ZO, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+        const top = { group: 'hyt-top', fate: 'pop' };
+        bb.box(1.5, FOOT_B - 0.06, 1.5, { ...top, z: -ZO, mat: 'marble' });
+        bb.box(1.6, 0.06, 1.6, { ...top, y: FOOT_B - 0.06, z: -ZO, mat: 'marble' });
+        for (let q = 0; q < 4; q++) {
+          const a = (q * Math.PI) / 2;
+          bb.add(gFootPanel, { ...top, x: -0.6 * Math.cos(a) + 0.754 * Math.sin(a), y: 0.02, z: -ZO + 0.6 * Math.sin(a) + 0.754 * Math.cos(a), ry: a, mat: 'marbleRelief' });
+        }
+        bb.add(gFoot, { ...top, y: FOOT_B, z: -ZO, mat: 'marbleFine' });
         bb.add(gFootWater, { y: FOOT_Y, z: -ZO, mat: 'tankWater', group: 'hyt-top', fate: 'pop', noShadow: true });
       });
       // 大台阶：在挡墙的外侧，从月台的侧边起步，沿着弧线降到地面
@@ -656,63 +686,8 @@ export function buildHaiyantang(pieces, scene, materials) {
     const gProp = (name, flip) => G(`zodiac-prop-${name}${flip ? '-m' : ''}`, () => (flip ? mirrorX(propGeo[name]()) : propGeo[name]()));
     const gPanel = G('hyt-bench-panel', () => carvedCartouche(0.62));
     const gPanelW = G('hyt-bench-panel-w', () => carvedCartouche(0.9)); // 石台正面的板：比墩子上的大，摆的时候再横向拉长一些
-    // 鱼龙：身子是一串由粗到细的鼓节（远看像鳞甲），头在 +x 一端垂下去，尾在 -x 一端翻上去分成两叶
-    const fishGeo = () => {
-      const spine = new THREE.CatmullRomCurve3(
-        [[0.62, 0.17], [0.4, 0.24], [0.1, 0.2], [-0.2, 0.22], [-0.42, 0.4], [-0.5, 0.68], [-0.4, 0.92], [-0.22, 1.0]].map(([x, y]) => new THREE.Vector3(x, y, 0)),
-      );
-      const parts = [];
-      const N = 26;
-      for (let i = 0; i <= N; i++) {
-        const t = i / N;
-        const p = spine.getPoint(t);
-        const tg = spine.getTangent(t);
-        const r = 0.24 * (1 - t) ** 0.7 + 0.05;
-        const seg = new THREE.SphereGeometry(1, 10, 7);
-        seg.scale(r * 1.7, r, r * 0.95); // 顺着脊线拉长、互相咬住：身子是圆滑的一条，只留一点起伏
-        seg.rotateZ(Math.atan2(tg.y, tg.x));
-        seg.translate(p.x, p.y, 0);
-        parts.push(seg);
-        // 背鳍：一排小尖
-        if (i > 2 && i < N - 4 && i % 3 === 0) {
-          const fin = new THREE.ConeGeometry(r * 0.42, r * 0.8, 4);
-          fin.scale(1, 1, 0.3);
-          fin.translate(0, r + r * 0.3, 0);
-          fin.rotateZ(Math.atan2(tg.y, tg.x) + Math.PI); // 脊线是从头走到尾的，背在它的右手边
-          fin.translate(p.x, p.y, 0);
-          parts.push(fin);
-        }
-      }
-      // 头：鼓额、上翘的吻、张着的嘴、一对鼓眼、两片腮鳍
-      parts.push(xf(new THREE.SphereGeometry(0.3, 12, 8), { x: 0.64, y: 0.24, sx: 1.05, sy: 0.95 }));
-      const snout = new THREE.ConeGeometry(0.15, 0.34, 7);
-      snout.rotateZ(-Math.PI / 2 + 0.5);
-      snout.translate(0.9, 0.3, 0);
-      const jaw = new THREE.ConeGeometry(0.12, 0.28, 7);
-      jaw.rotateZ(-Math.PI / 2 - 0.35);
-      jaw.translate(0.88, 0.1, 0);
-      parts.push(snout, jaw);
-      for (const e of [-1, 1]) {
-        parts.push(xf(new THREE.SphereGeometry(0.055, 7, 5), { x: 0.72, y: 0.34, z: e * 0.17 }));
-        const gill = new THREE.SphereGeometry(1, 6, 5);
-        gill.scale(0.2, 0.13, 0.03);
-        gill.rotateY(e * 0.7);
-        gill.rotateZ(0.5);
-        gill.translate(0.46, 0.2, e * 0.24);
-        parts.push(gill);
-      }
-      // 尾：两叶张开
-      for (const a of [0.9, -0.35]) {
-        const lobe = new THREE.SphereGeometry(1, 6, 5);
-        lobe.scale(0.3, 0.12, 0.05);
-        lobe.translate(0.26, 0, 0);
-        lobe.rotateZ(a);
-        lobe.translate(-0.24, 1.0, 0);
-        parts.push(lobe);
-      }
-      return merge(parts);
-    };
-    const gFish = { 1: G('hyt-fish', fishGeo), [-1]: G('hyt-fish-m', () => mirrorX(fishGeo())) };
+    // 鱼龙：几何体在 geo/dragonfish.js（头在 +x 一端）
+    const gFish = { 1: G('hyt-fish', dragonFish), [-1]: G('hyt-fish-m', () => mirrorX(dragonFish())) };
     for (const s of [-1, 1]) {
       const outline = benchOutline.map(([x, z]) => [s * x, z]);
       b.add(G(`hyt-bench-${s}`, () => prism(outline, 1.25)), { ...front, mat: 'stone', fate: 'survive', lean: 0.004 });
@@ -921,7 +896,7 @@ export function buildHaiyantang(pieces, scene, materials) {
           const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
           if (len < 0.12) continue;
           const d = [(p[0] - q[0]) / len, (p[1] - q[1]) / len]; // 面皮的 +x：从 q 走回 p，这样 +z 正好朝池外
-          const g = panelR(len - 0.01, 0.34, len / 2, 0.27, 0, 'frieze', { uRepeat: len / FR_W });
+          const g = panelR(len + 0.012, 0.34, len / 2, 0.27, 0, 'frieze', { uRepeat: len / FR_W }); // 略长一点，相邻两片在转折处咬住，不露缝
           const uv = g.attributes.uv.array;
           const u0 = (kerbTotal - kerbS[i0 + j + 1]) / FR_W; // 图案沿整道池沿连续
           for (let m = 0; m < uv.length; m += 2) uv[m] += u0;
@@ -931,7 +906,7 @@ export function buildHaiyantang(pieces, scene, materials) {
         }
         return mergeR(parts);
       });
-      b.add(geo, { ...front, mat: 'marbleRelief', fate: [0.74, 0.18], sink: 0.03 + 0.12 * frac(Math.sin(k * 12.9898) * 43758.5453), dirt: 0.7 + 0.3 * frac(Math.sin(k * 78.233) * 12543.21) });
+      b.add(geo, { ...front, mat: 'marbleRelief', fate: [0.74, 0.18], sink: 0.03 + 0.12 * frac(Math.sin(k * 12.9898) * 43758.5453), dirt: 0.7 + 0.3 * frac(Math.sin(k * 78.233) * 12543.21), old: true });
     }
     b.add(G('hyt-pool-floor', () => flatShape(pool, 0.04)), { ...front, mat: 'paving', fate: 'rise', order: 0, noShadow: true, tint: new THREE.Color(0.42, 0.5, 0.5) });
     waters.push({ outline: pool.map(([x, z]) => toWorld(x, z)), level: WATER, floor: 0.05 });
