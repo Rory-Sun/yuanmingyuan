@@ -7,8 +7,6 @@ import lionData from '../assets/lion.bin?inline';
 import zodiacBody0 from '../assets/zodiac_body_0.bin?inline';
 import zodiacBody1 from '../assets/zodiac_body_1.bin?inline';
 import zodiacBody2 from '../assets/zodiac_body_2.bin?inline';
-import zodiacBody3 from '../assets/zodiac_body_3.bin?inline';
-import zodiacBody4 from '../assets/zodiac_body_4.bin?inline';
 import zodiac0 from '../assets/zodiac_0.bin?inline';
 import zodiac1 from '../assets/zodiac_1.bin?inline';
 import zodiac2 from '../assets/zodiac_2.bin?inline';
@@ -141,16 +139,19 @@ export const ZODIAC = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '
 const ZODIAC_HEADS = [zodiac0, zodiac1, zodiac2, zodiac3, zodiac4, zodiac5, zodiac6, zodiac7, zodiac8, zodiac9, zodiac10, zodiac11];
 
 /**
- * 生肖的人身：穿袍端坐的石像（tools/blender/make_zodiac.py），五种姿态 —— 0 袖手，1 抚膝，2 捧笏，3 按带，4 拱手。
- * 面朝 +z，脚踩在 y = 0，连颈高约 1.25 米。和兽首一样左右对称，只存了半边。
+ * 生肖的人身：穿袍盘腿而坐的石像（tools/blender/make_zodiac.py），三种姿态 —— 0 袖手，1 抚膝，2 拱手（手里可以拿东西）。
+ * 面朝 +z，坐在 y = 0 上，到领口高约 0.74 米（"与真人相仿"）。和兽首一样左右对称，只存了半边。
+ * 铜版画《海晏堂西面》上十二尊的姿态各不相同，这里只做了三种轮着用。
  */
-export const zodiacBody = (pose = 0) => decode([zodiacBody0, zodiacBody1, zodiacBody2, zodiacBody3, zodiacBody4][pose], true);
-/** 第 i 尊（按地支）用哪种姿态。南岸坐的是 0 2 4 6 8 10，北岸是 1 3 5 7 9 11：每一岸五种都有，相邻的两尊不重样 */
-export const zodiacPose = (i) => [0, 1, 3, 2, 4, 0, 1, 4, 2, 3, 3, 0][i];
+export const zodiacBody = (pose = 0) => decode([zodiacBody0, zodiacBody1, zodiacBody2][pose], true);
+/** 第 i 尊（按地支）用哪种姿态。南岸坐的是 0 2 4 6 8 10，北岸是 1 3 5 7 9 11：相邻的两尊不重样 */
+export const zodiacPose = (i) => [0, 1, 1, 2, 0, 0, 1, 2, 2, 0, 0, 1][i];
+/** 手里拿的东西 —— 铜版画上看得清的三件：卯兔执一把打开的折扇，未羊斜执一根短棍，申猴扛一根长杖。其余的看不清，空着手 */
+export const ZODIAC_PROP = [null, null, null, 'fan', null, null, null, 'stick', 'staff', null, null, null];
 /** 第 i 个生肖的铜兽首：与人身同一坐标，脖子插在石身的领口里。兽首左右对称，文件里只存了半边 */
 export const zodiacHead = (i) => decode(ZODIAC_HEADS[i], true);
-/** 各兽首口的位置：[向前, 离脚底的高度]（米）—— 水从这里喷出 */
+/** 各兽首口的位置：[向前, 离石座面的高度]（米）—— 水从这里喷出。make_zodiac.py 跑完会打印这一组数 */
 export const ZODIAC_MOUTH = [
-  [0.376, 1.427], [0.323, 1.349], [0.275, 1.381], [0.294, 1.408], [0.423, 1.421], [0.456, 1.489],
-  [0.463, 1.303], [0.361, 1.357], [0.243, 1.405], [0.302, 1.454], [0.358, 1.419], [0.353, 1.411],
+  [0.349, 0.912], [0.3, 0.84], [0.255, 0.87], [0.273, 0.895], [0.393, 0.907], [0.424, 0.97],
+  [0.43, 0.797], [0.335, 0.847], [0.225, 0.892], [0.28, 0.937], [0.333, 0.905], [0.328, 0.897],
 ];

@@ -128,6 +128,7 @@ uniform sampler2D uGMask;
 uniform float uGroundP;
 uniform vec4 uGRect; // 遮罩覆盖的范围：左上角 xy，宽高的倒数 zw
 uniform float uGFore; // 世界 x 小于它的铺地是海晏堂的前庭
+uniform float uGAxis; // 海晏堂中轴线的世界 z
 varying vec3 vGW;
 float gHash( vec2 p ) {
   vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
@@ -181,14 +182,22 @@ gsp.x += floor( gsp.y ) * 0.5;
 vec2 gjw = vec2( 0.025, 0.05 );
 float gDia = step( gp.x, uGFore );
 if ( gDia > 0.5 ) {
-  // 海晏堂的前庭：斜墁的方砖（按原样重建的实物如此），深浅两色相间
-  gsp = vec2( gp.x + gp.y, gp.x - gp.y ) * ( 0.7071 / 0.92 );
-  gjw = vec2( 0.035 );
+  // 海晏堂的前庭（铜版画《海晏堂西面》）：长方的石板斜着错缝墁，长边指向楼的正中，以中轴为界左右对称成"人"字；
+  // 正中一条直墁的甬路，每块石板横贯路面。石板的大小是按画上与石台的比例估的
+  float gAx = gp.y - uGAxis;
+  if ( abs( gAx ) < 1.55 ) {
+    gsp = vec2( gAx / 3.1 + 0.5, gp.x / 1.05 );
+    gjw = vec2( 0.012, 0.035 );
+  } else {
+    vec2 gd = vec2( gp.x, abs( gAx ) );
+    gsp = vec2( ( gd.x - gd.y ) * 0.7071 / 1.3, ( gd.x + gd.y ) * 0.7071 / 0.65 );
+    gsp.x += floor( gsp.y ) * 0.5;
+    gjw = vec2( 0.022, 0.044 );
+  }
 }
 vec2 gsf = fract( gsp );
 float gJoint = smoothstep( 0.0, gjw.x, gsf.x ) * smoothstep( 1.0, 1.0 - gjw.x, gsf.x ) * smoothstep( 0.0, gjw.y, gsf.y ) * smoothstep( 1.0, 1.0 - gjw.y, gsf.y );
 vec3 gPaveC = vec3( 0.50, 0.468, 0.41 ) * ( 0.84 + 0.26 * gHash( floor( gsp ) ) ) * ( 0.82 + 0.36 * g1.b );
-gPaveC *= 1.0 - 0.09 * gDia * mod( floor( gsp.x ) + floor( gsp.y ), 2.0 );
 gPaveC *= mix( 0.5, 1.0, gJoint );
 vec3 gRest = mix( gMeadow, gLawn, gm.g );
 gRest = mix( gRest, gPaveC, gm.r );
@@ -250,6 +259,7 @@ export function createGround(scene, textures) {
     uGroundP: { value: 0 },
     uGRect: { value: new THREE.Vector4(MASK.x0, MASK.z0, 1 / MASK.w, 1 / MASK.h) },
     uGFore: { value: L.hyt.x - 6 }, // 整个前庭（与楼南楼北的路相接处正好换纹样）
+    uGAxis: { value: L.hyt.z },
   };
   // 草和土几乎没有镜面反射：把高光压低，否则掠射角下整片地面会泛出天空的蓝光
   const material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 1, metalness: 0, specularIntensity: 0.12 });

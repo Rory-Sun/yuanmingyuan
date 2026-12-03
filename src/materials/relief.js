@@ -726,6 +726,47 @@ const TILES = [
   ['frieze', 2.4, 0.5, 220, paintFrieze],
 ];
 
+/**
+ * 把一行打包成 RGBA。单独写成一个小函数、一行调一次：调上几百次它就被编译成优化过的机器码；
+ * 写在 getRelief 那个大函数里的话，整个循环只进一次，大半时间跑的是没优化的代码
+ */
+function packRow(data, o, H, row, up, dn, Ws, sw, sh, fyRaw, QD, GK) {
+  const fy = Math.min(sh - 1.001, Math.max(0, fyRaw));
+  const y0 = Math.floor(fy);
+  const ty = fy - y0;
+  const w0 = y0 * sw;
+  const w1 = w0 + sw;
+  const last = SIZE - 1;
+  for (let xx = 0; xx < SIZE; xx++, o += 4) {
+    const fx = Math.min(sw - 1.001, Math.max(0, (xx + 0.5) / QD - 0.5));
+    const x0 = fx | 0;
+    const tx = fx - x0;
+    const a = Ws[w0 + x0] + (Ws[w0 + x0 + 1] - Ws[w0 + x0]) * tx;
+    const b = Ws[w1 + x0] + (Ws[w1 + x0 + 1] - Ws[w1 + x0]) * tx;
+    const h = H[row + xx];
+    const xl = H[row + (xx > 0 ? xx - 1 : 0)];
+    const xr = H[row + (xx < last ? xx + 1 : xx)];
+    data[o] = h * 255;
+    data[o + 1] = (xr - xl) * GK + 127.5;
+    data[o + 2] = (H[up + xx] - H[dn + xx]) * GK + 127.5; // 贴图里 v 向上
+    data[o + 3] = (1 - Math.max(0, a + (b - a) * ty - h) * 2.6) * 255;
+  }
+}
+
+/** 横向 / 纵向的 [1 2 3 2 1] / 9 平滑，各一行（同样为了让它们早点被优化，单独成函数） */
+function blurRowH(H, tmp, o) {
+  const K = 1 / 9;
+  for (let xx = 2; xx < SIZE - 2; xx++) tmp[o + xx] = (H[o + xx - 2] + H[o + xx + 2] + 2 * (H[o + xx - 1] + H[o + xx + 1]) + 3 * H[o + xx]) * K;
+  for (const xx of [0, 1, SIZE - 2, SIZE - 1]) {
+    const c = (d) => H[o + Math.min(SIZE - 1, Math.max(0, xx + d))];
+    tmp[o + xx] = (c(-2) + c(2) + 2 * (c(-1) + c(1)) + 3 * c(0)) * K;
+  }
+}
+function blurRowV(tmp, S, o, a2, a1, b1, b2) {
+  const K = 1 / 9;
+  for (let xx = 0; xx < SIZE; xx++) S[o + xx] = (tmp[a2 + xx] + tmp[b2 + xx] + 2 * (tmp[a1 + xx] + tmp[b1 + xx]) + 3 * tmp[o + xx]) * K;
+}
+
 let instance = null;
 
 /** 取得浮雕图集（首次调用时绘制） */
@@ -784,23 +825,8 @@ export function getRelief() {
   // 平滑：抹掉 8 位灰度的台阶，否则法线上会出现一圈圈等高线。
   // 核是 [1 2 3 2 1] / 9（等于连做两遍三点方框模糊），横竖各一遍；四百万像素，写成整行直通的循环
   const S = new Float32Array(n);
-  const K = 1 / 9;
-  for (let yy = 0; yy < rows; yy++) {
-    const o = yy * SIZE;
-    for (let xx = 2; xx < SIZE - 2; xx++) tmp[o + xx] = (H[o + xx - 2] + H[o + xx + 2] + 2 * (H[o + xx - 1] + H[o + xx + 1]) + 3 * H[o + xx]) * K;
-    for (const xx of [0, 1, SIZE - 2, SIZE - 1]) {
-      const c = (d) => H[o + Math.min(SIZE - 1, Math.max(0, xx + d))];
-      tmp[o + xx] = (c(-2) + c(2) + 2 * (c(-1) + c(1)) + 3 * c(0)) * K;
-    }
-  }
-  for (let yy = 0; yy < rows; yy++) {
-    const o = yy * SIZE;
-    const a2 = Math.max(0, yy - 2) * SIZE;
-    const a1 = Math.max(0, yy - 1) * SIZE;
-    const b1 = Math.min(rows - 1, yy + 1) * SIZE;
-    const b2 = Math.min(rows - 1, yy + 2) * SIZE;
-    for (let xx = 0; xx < SIZE; xx++) S[o + xx] = (tmp[a2 + xx] + tmp[b2 + xx] + 2 * (tmp[a1 + xx] + tmp[b1 + xx]) + 3 * tmp[o + xx]) * K;
-  }
+  for (let yy = 0; yy < rows; yy++) blurRowH(H, tmp, yy * SIZE);
+  for (let yy = 0; yy < rows; yy++) blurRowV(tmp, S, yy * SIZE, Math.max(0, yy - 2) * SIZE, Math.max(0, yy - 1) * SIZE, Math.min(rows - 1, yy + 1) * SIZE, Math.min(rows - 1, yy + 2) * SIZE);
   H = S;
   // 大半径模糊 → 遮蔽：比周围低的地方（被高处围住的凹处）发暗
   // 这张图只要"周围大致多高"，所以缩到四分之一再模糊，用的时候插值：比在原尺寸上做快十几倍
@@ -830,44 +856,23 @@ export function getRelief() {
     }
     Ws = dst;
   }
-  const wideAt = (xx, yy) => {
-    const fx = Math.min(sw - 1.001, Math.max(0, (xx + 0.5) / QD - 0.5));
-    const fy = Math.min(sh - 1.001, Math.max(0, (yy + 0.5) / QD - 0.5));
-    const x0 = Math.floor(fx);
-    const y0 = Math.floor(fy);
-    const tx = fx - x0;
-    const ty = fy - y0;
-    const a = Ws[y0 * sw + x0] + (Ws[y0 * sw + x0 + 1] - Ws[y0 * sw + x0]) * tx;
-    const b = Ws[(y0 + 1) * sw + x0] + (Ws[(y0 + 1) * sw + x0 + 1] - Ws[(y0 + 1) * sw + x0]) * tx;
-    return a + (b - a) * ty;
-  };
-
   const tBlur = performance.now();
-  const data = new Uint8Array(n * 4);
+  // 打包成 RGBA：高度、两个方向的梯度、遮蔽。四百万像素 —— 写成整行直通的循环：
+  // 四分之一尺寸的那张"周围多高"按行按列插值（行上的权重一行算一次），取整和截断交给 Uint8ClampedArray
+  const data = new Uint8ClampedArray(n * 4);
+  const GK = RELIEF_GRAD_K * 0.5 * 0.5 * 255;
   for (let yy = 0; yy < SIZE; yy++) {
-    const dstRow = (SIZE - 1 - yy) * SIZE; // 画布第 0 行在上，贴图 v=0 在下
-    for (let xx = 0; xx < SIZE; xx++) {
-      const i = yy * SIZE + xx;
-      const o = (dstRow + xx) * 4;
-      if (yy >= rows) {
+    const dstRow = (SIZE - 1 - yy) * SIZE * 4; // 画布第 0 行在上，贴图 v=0 在下
+    if (yy >= rows) {
+      for (let xx = 0, o = dstRow; xx < SIZE; xx++, o += 4) {
         data[o] = 0;
         data[o + 1] = 128;
         data[o + 2] = 128;
         data[o + 3] = 255;
-        continue;
       }
-      const xl = H[yy * SIZE + Math.max(0, xx - 1)];
-      const xr = H[yy * SIZE + Math.min(SIZE - 1, xx + 1)];
-      const yu = H[Math.max(0, yy - 1) * SIZE + xx];
-      const yd = H[Math.min(rows - 1, yy + 1) * SIZE + xx];
-      const gx = (xr - xl) * 0.5;
-      const gy = (yu - yd) * 0.5; // 贴图里 v 向上
-      const ao = 1 - Math.max(0, wideAt(xx, yy) - H[i]) * 2.6;
-      data[o] = Math.round(H[i] * 255);
-      data[o + 1] = Math.max(0, Math.min(255, Math.round((gx * RELIEF_GRAD_K * 0.5 + 0.5) * 255)));
-      data[o + 2] = Math.max(0, Math.min(255, Math.round((gy * RELIEF_GRAD_K * 0.5 + 0.5) * 255)));
-      data[o + 3] = Math.max(0, Math.min(255, Math.round(ao * 255)));
+      continue;
     }
+    packRow(data, dstRow, H, yy * SIZE, Math.max(0, yy - 1) * SIZE, Math.min(rows - 1, yy + 1) * SIZE, Ws, sw, sh, (yy + 0.5) / QD - 0.5, QD, GK);
   }
   const tex = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat);
   tex.magFilter = THREE.LinearFilter;

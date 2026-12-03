@@ -471,7 +471,7 @@ export class Fountain {
     if (denom <= 0) return;
     const v = Math.sqrt((G * d * d) / denom);
     const { hit = 0, ...o } = opts;
-    this.jet(from[0], from[1], from[2], dx * v * c, v * Math.sin(elevation), dz * v * c, { land: Math.min(to[1], from[1]) - 0.4, life: d / (v * c), ...o });
+    this.jet(from[0], from[1], from[2], (dx / d) * v * c, v * Math.sin(elevation), (dz / d) * v * c, { land: Math.min(to[1], from[1]) - 0.4, life: d / (v * c), ...o });
     if (hit > 0) this.burst(to[0] - (dx / d) * 0.25, to[1], to[2] - (dz / d) * 0.25, hit, 1.4, (o.size || 0.2) * 0.7);
   }
 
@@ -817,28 +817,31 @@ export function setupFountain(fountain, water, niche, hyt = null) {
   return fountain.build();
 }
 
-/** 海晏堂：蚌壳涌水、叠落的水帘、池中的小喷泉，和按时辰轮流喷水的十二生肖 */
+/** 海晏堂：蚌壳涌水落进池前的水盆、挡墙上的叠落流水和小喷头，和按时辰轮流向水盆喷水的十二生肖 */
 function setupHaiyantang(fountain, hyt) {
   const W = L.pool.water;
   for (const w of hyt.waters) fountain.addSurface(w);
-  // 蚌壳里涌出的水（海晏堂朝西：往 -x 淌）
-  fountain.jet(hyt.shell[0], hyt.shell[1], hyt.shell[2], -1.3, 0.5, 0, { n: 26, size: 0.3, spread: 0.06, land: hyt.shell[1] - 1.1, ribbon: 0.16, splash: 4 });
+  // 从 from 沿一道抛物线落到 to（e：出射仰角）
+  const arc = (from, to, e, opts) => {
+    const dx = to[0] - from[0];
+    const dz = to[2] - from[2];
+    const d = Math.hypot(dx, dz);
+    const c = Math.cos(e);
+    const v = Math.sqrt((G * d * d) / (2 * c * c * (d * Math.tan(e) - (to[1] - from[1]))));
+    fountain.jet(from[0], from[1], from[2], (dx / d) * v * c, v * Math.sin(e), (dz / d) * v * c, { land: to[1], ...opts });
+  };
+  // 蚌壳里涌出的水：一道宽水柱越过叠石，落进池前沿的水盆（铜版画上从正面看是一根竖直的水柱）
+  for (const off of [-0.2, 0, 0.2]) {
+    arc([hyt.shell[0], hyt.shell[1], hyt.shell[2] + off], [hyt.basin[0], hyt.basin[1], hyt.basin[2] + off * 1.6], 0.2, { n: 20, size: 0.3, spread: 0.07, ribbon: 0.13, ring: 0.5, splash: 3 });
+  }
+  // 挡墙水槽里的小石瓶：每只冒一小股水，落回槽里
+  for (const p of hyt.spouts) fountain.jet(p[0], p[1], p[2], 0, 2.7, 0, { n: 5, size: 0.13, spread: 0.1, land: p[1] - 0.38, ribbon: 0.016 });
   for (const v of hyt.veils) {
     fountain.veilQuad([v.a[0], v.yTop, v.a[1]], [v.b[0], v.yTop, v.b[1]], [v.b[0] - 0.06, v.yBot, v.b[1]], [v.a[0] - 0.06, v.yBot, v.a[1]]);
   }
   for (const q of hyt.sheets) fountain.veilQuad(q[0], q[1], q[2], q[3]);
   for (const f of hyt.falls) fountain.jet(f.at[0], f.at[1], f.at[2], f.v ? f.v[0] : -0.75, 0.15, f.v ? f.v[1] : 0, { n: 9, size: 0.26, spread: 0.12, land: f.land, ribbon: 0.11, splash: 2, ring: f.land <= W + 0.01 ? 0.5 : 0 });
   for (const j of hyt.pool) fountain.jet(j.at[0], j.at[1], j.at[2], 0, j.v, 0, { n: 30, size: 0.32, spread: 0.2, land: W, mist: 5, ribbon: j.r, ring: 0.9, splash: 4 });
-  // 十二生肖：各自顺着脸的朝向喷一道弧线。两排是直的，所以一排六道水柱互相平行，略朝水池的中线
-  for (const z of hyt.zodiac) {
-    const from = z.at;
-    // 顺着脸的朝向喷出去，落在五米外的池面上（方向没有文献可依，见 haiyantang.js）
-    const dx = z.dir[0];
-    const dz = z.dir[1];
-    const d = 5.0;
-    const e = 0.42;
-    const c = Math.cos(e);
-    const v = Math.sqrt((G * d * d) / (2 * c * c * (d * Math.tan(e) - (W - from[1]))));
-    fountain.jet(from[0], from[1], from[2], dx * v * c, v * Math.sin(e), dz * v * c, { n: 26, size: 0.24, spread: 0.05, land: W, ribbon: 0.036, ring: 0.6, splash: 4, gate: z.slot });
-  }
+  // 十二生肖：水从口中射向池前沿的水盆（铜版画上午时的马正喷着，水线一直落进盆里）。仰角画上看不出，取 34°
+  for (const z of hyt.zodiac) arc(z.at, z.to, 0.6, { n: 26, size: 0.24, spread: 0.05, ribbon: 0.036, ring: 0.4, splash: 3, gate: z.slot });
 }
