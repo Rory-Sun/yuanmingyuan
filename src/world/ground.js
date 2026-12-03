@@ -99,7 +99,7 @@ function drawMask() {
   disc(gB, L.guan.x, L.guan.z, 10);
   for (const t of L.towers) disc(gB, t.x, t.z, 6.5);
   // 海晏堂遗址：楼前的大蚌壳一带被游人踩实，蓄水楼的土台四周也是裸土
-  rect(gB, H.x - 34, H.z - 16, H.x - 4, H.z + 16);
+  rect(gB, H.x - 40, H.z - 18, H.x - 4, H.z + 18);
   rect(gB, H.x + 6, H.z - 14, H.x + 44, H.z + 14);
   line(gB, C.x1 + 6, 28, H.x - 30, H.z + 22, 7); // 从东院过来的游人道
 

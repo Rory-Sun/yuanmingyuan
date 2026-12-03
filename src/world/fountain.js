@@ -830,10 +830,13 @@ function setupHaiyantang(fountain, hyt) {
     const v = Math.sqrt((G * d * d) / (2 * c * c * (d * Math.tan(e) - (to[1] - from[1]))));
     fountain.jet(from[0], from[1], from[2], (dx / d) * v * c, v * Math.sin(e), (dz / d) * v * c, { land: to[1], ...opts });
   };
-  // 蚌壳里涌出的水：一道宽水柱越过叠石，落进池前沿的水盆（铜版画上从正面看是一根竖直的水柱）
+  // 蚌壳里涌出的水：落在脚下的叠石上，顺着石头淌进池里。
+  // （以前让它一直射进水盆 —— 那时把水盆摆在蚌壳前四米；按遗址，水盆在十二米开外，蚌壳口涌出来的水到不了那里）
   for (const off of [-0.2, 0, 0.2]) {
-    arc([hyt.shell[0], hyt.shell[1], hyt.shell[2] + off], [hyt.basin[0], hyt.basin[1], hyt.basin[2] + off * 1.6], 0.2, { n: 20, size: 0.3, spread: 0.07, ribbon: 0.13, ring: 0.5, splash: 3 });
+    arc([hyt.shell[0], hyt.shell[1], hyt.shell[2] + off], [hyt.shellTo[0], hyt.shellTo[1], hyt.shellTo[2] + off * 1.6], 0.2, { n: 14, size: 0.3, spread: 0.09, ribbon: 0.13, splash: 3 });
   }
+  // 水盆正中往上喷的一股：铜版画上盆顶有一根竖线，我读作盆里自己的喷头（文字里它叫"喷水塔"）；多高画上看不出
+  fountain.jet(hyt.basin[0], hyt.basin[1] + 0.25, hyt.basin[2], 0, 6.2, 0, { n: 22, size: 0.3, spread: 0.16, land: hyt.basin[1], ribbon: 0.05, splash: 3 });
   // 挡墙水槽里的小石瓶：每只冒一小股水，落回槽里
   for (const p of hyt.spouts) fountain.jet(p[0], p[1], p[2], 0, 2.7, 0, { n: 5, size: 0.13, spread: 0.1, land: p[1] - 0.38, ribbon: 0.016 });
   for (const v of hyt.veils) {
@@ -842,6 +845,7 @@ function setupHaiyantang(fountain, hyt) {
   for (const q of hyt.sheets) fountain.veilQuad(q[0], q[1], q[2], q[3]);
   for (const f of hyt.falls) fountain.jet(f.at[0], f.at[1], f.at[2], f.v ? f.v[0] : -0.75, 0.15, f.v ? f.v[1] : 0, { n: 9, size: 0.26, spread: 0.12, land: f.land, ribbon: 0.11, splash: 2, ring: f.land <= W + 0.01 ? 0.5 : 0 });
   for (const j of hyt.pool) fountain.jet(j.at[0], j.at[1], j.at[2], 0, j.v, 0, { n: 30, size: 0.32, spread: 0.2, land: W, mist: 5, ribbon: j.r, ring: 0.9, splash: 4 });
-  // 十二生肖：水从口中射向池前沿的水盆（铜版画上午时的马正喷着，水线一直落进盆里）。仰角画上看不出，取 34°
-  for (const z of hyt.zodiac) arc(z.at, z.to, 0.6, { n: 26, size: 0.24, spread: 0.05, ribbon: 0.036, ring: 0.4, splash: 3, gate: z.slot });
+  // 十二生肖：水从口中射向池心的水盆（铜版画上午时的马正喷着，水线一直落进盆里）。仰角画上看不出，取 34°。
+  // 按遗址的尺寸，这一道水要射出去十到十二米
+  for (const z of hyt.zodiac) arc(z.at, z.to, 0.6, { n: 44, size: 0.24, spread: 0.05, ribbon: 0.036, ring: 0.4, splash: 3, gate: z.slot });
 }
