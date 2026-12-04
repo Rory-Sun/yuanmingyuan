@@ -26,6 +26,9 @@ import { buildXieqiqu } from './world/xieqiqu.js';
 import { buildXianfa } from './world/xianfa.js';
 import { Fountain, setupFountain } from './world/fountain.js';
 import { createVegetation } from './world/vegetation.js';
+import { buildJz } from './world/jz/index.js';
+import { J } from './world/jz/layout.js';
+import { VIEWS } from './core/director.js';
 import { createUI } from './ui.js';
 import { installDebug, installShot } from './debug.js';
 
@@ -123,6 +126,7 @@ const ambience = new Ambience();
 // ---------- 搭建世界 ----------
 stage('材质');
 await say('垒石筑台');
+const baseChildren = new Set(scene.children); // 天空、太阳这些两个景区共用的东西
 const ground = createGround(scene, textures);
 const pieces = new Pieces({ groundY: ground.groundY, seed: 20241 });
 pieces.zone('default', { cx: 0, cz: 10, rx: 30, rz: 20 });
@@ -156,6 +160,13 @@ stage('喷泉与植被');
 // 以及栏杆瓶柱之类不到一米的小构件 —— 它们占了全场四分之一的三角形，在晃动的倒影里却根本分辨不出
 reflection.hide(env.sky, fountain.rings, vegetation.blades, ...fountain.surfaces.map((s) => s.mesh));
 reflection.hide(...pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5).map((b) => b.mesh));
+// 西洋楼这一片的所有东西收进一个组：镜头去了另一个景区（一公里多以外）时整个组不画
+const zoneA = new THREE.Group();
+zoneA.name = 'xyl';
+for (const o of [...scene.children]) if (!baseChildren.has(o)) zoneA.add(o);
+scene.add(zoneA);
+let zone = 'xyl';
+let jz = null; // 中轴景区：第一次切过去时才搭
 console.info('[圆明园] 构件', JSON.stringify(stats), '喷泉', JSON.stringify(drops), '植被', JSON.stringify(vegetation.counts));
 
 // 画一帧：池里有水之后先画水面的倒影，再画主画面
@@ -165,8 +176,9 @@ function renderFrame(t, force = false) {
   const hy = Math.min(1, Math.max(0, (camera.position.y - 22) / 70));
   // 鸟瞰全景要退到六七百米外才收得下八百多米长的整段：再淡一档，否则全蒙在雾里
   const hy2 = Math.min(1, Math.max(0, (camera.position.y - 200) / 220));
-  scene.fog.density = env.state.fogDensity * (1 - 0.6 * hy * hy * (3 - 2 * hy)) * (1 - 0.6 * hy2);
-  if (fountain.fill > 0.001) reflection.render(camera, fountain.waterY, force);
+  scene.fog.density = env.state.fogDensity * (1 - 0.6 * hy * hy * (3 - 2 * hy)) * (1 - 0.6 * hy2) * (zone === 'jz' ? 0.45 : 1); // 中轴这一片隔着两三百米的湖面对望：雾再淡一档
+  if (zone === 'jz') reflection.render(camera, J.waterY, force); // 湖水今天也在
+  else if (fountain.fill > 0.001) reflection.render(camera, fountain.waterY, force);
   else reflection.off();
   pipeline.render(t);
 }
@@ -185,6 +197,7 @@ function setProgress(p) {
   pieces.setProgress(p);
   fountain.setProgress(p);
   vegetation.setProgress(p);
+  if (jz) jz.setProgress(p);
   shadowDirty = true;
 }
 const refresh = (rebake = false) => {
@@ -238,8 +251,59 @@ function setQuality(name, remember = false) {
 
 // 镜头正看着哪一带：东院（大水法）、西院（海晏堂）、再往西（方外观、五竹亭、养雀笼）
 function regionOf() {
+  if (zone === 'jz') return controls.target.z > 1085 ? 'jz1' : 'jz2';
   const x = controls.target.x;
   return x > 70 ? 'xf' : x < L.court.x0 - 5 ? 'far' : x < L.hytWest ? 'mid' : x < -58 ? 'west' : 'east';
+}
+
+// ---------- 两个景区之间：不飞，转场 ----------
+const elCut = document.getElementById('cut');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function setZone(z) {
+  zone = z;
+  zoneA.visible = z === 'xyl';
+  if (jz) jz.group.visible = z === 'jz';
+  shadowDirty = true;
+}
+async function ensureJz() {
+  if (jz) return;
+  const t0 = performance.now();
+  jz = buildJz({ textures, materials, mainGround: ground, vegetation, fountain });
+  scene.add(jz.group);
+  reflection.hide(jz.water);
+  jz.setProgress(progress);
+  // 新出现的几种材质先交给显卡编译好，免得转场一结束卡一下
+  zoneA.visible = false;
+  try {
+    renderer.setRenderTarget(pipeline.sceneRT);
+    const job = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(null);
+    await job;
+  } catch (e) {
+    renderer.setRenderTarget(null);
+  }
+  console.info('[圆明园] 中轴景区', JSON.stringify(jz.stats), Math.round(performance.now() - t0), 'ms');
+}
+let cutting = false;
+async function goView(id) {
+  const v = VIEWS.find((x) => x.id === id);
+  if (!v || cutting) return;
+  const vz = v.zone || 'xyl';
+  if (vz === zone) return director.goView(id, progress);
+  cutting = true;
+  if (elCut) {
+    elCut.textContent = vz === 'jz' && !jz ? '正在搭建 · 九州清晏' : '';
+    elCut.classList.add('on');
+    await wait(380);
+  }
+  if (vz === 'jz') await ensureJz();
+  setZone(vz);
+  director.goView(id, progress);
+  director.finish();
+  controls.update();
+  renderer.shadowMap.needsUpdate = true;
+  if (elCut) elCut.classList.remove('on');
+  cutting = false;
 }
 
 const ui = createUI({
@@ -256,7 +320,8 @@ const ui = createUI({
     env.timeWarp = 0;
     setProgress(p);
   },
-  goView: (id) => director.goView(id, progress),
+  goView,
+  zone: () => zone,
   region: regionOf,
   high: () => camera.position.y > 120,
   flyTo: (pos, tgt) => director.flyTo(pos, tgt),
@@ -411,7 +476,7 @@ function frame() {
   env.update(dt);
   fountain.update(pipeline.height * pipeline.dpr);
   vegetation.update(camera);
-  ambience.update(progress, fountain.flow);
+  ambience.update(progress, zone === 'jz' ? 0 : fountain.flow);
   // 1860 年前后：画面泛起火光
   const fire = Math.exp(-Math.pow((progress - 0.53) / 0.075, 2));
   pipeline.gradeUniforms.uFlash.value.set(1.0, 0.4, 0.1, fire * 0.34);
@@ -419,7 +484,9 @@ function frame() {
   {
     const tx = controls.target.x;
     const high = camera.position.y > 34;
-    const mode = camera.position.y > 120
+    const mode = zone === 'jz'
+      ? camera.position.y > 60 ? 'jzAll' : controls.target.z > 1085 ? 'jz1' : 'jz2'
+      : camera.position.y > 120
       ? 'all'
       : high
       ? tx > 90 ? 'wideE' : tx < -176 ? 'wideW' : tx > -146 ? 'wide' : shadowMode.startsWith('wide') ? shadowMode : tx < -161 ? 'wideW' : 'wide'
@@ -443,6 +510,13 @@ frame();
 
 // 调试入口
 window.__app = {
+  goView, ensureJz, setZone,
+  get jz() {
+    return jz;
+  },
+  get zone() {
+    return zone;
+  },
   boot, THREE, renderer, scene, camera, controls, pipeline, env, reflection, renderFrame, relief, shared, pieces, ground, materials, fountain, vegetation, director, setProgress, play, setQuality, refresh, ENV_KEYS,
   get progress() {
     return progress;

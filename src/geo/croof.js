@@ -1,0 +1,355 @@
+import * as THREE from 'three';
+import { merge } from './kit.js';
+
+/**
+ * 中式建筑的屋顶：歇山（xieshan）、硬山 / 悬山（gable），可做卷棚（脊是圆的，没有正脊和吻）。
+ * 圆明园的殿宇多是灰筒瓦卷棚顶（《四十景图》上一色的灰瓦），和西洋楼那边的琉璃庑殿顶是两回事，所以另写。
+ *
+ *   w, d    檐口外包尺寸（x 是面阔方向，z 是进深方向）
+ *   rise    檐口到脊的高度
+ *   shou    歇山的"收山"：山面那一坡从檐口往里收多少米就到山花（只有 xieshan 用）
+ *
+ * 做法和 roof.js 一样：屋面高度只是平面位置的函数，瓦垄是真实的几何（一垄一道半圆筒瓦）。
+ * 返回 { tiles, ridges, gable, soffit, surf }：瓦面（带 uv、顶点色）、脊件、山花与博风、檐底。
+ */
+export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng = true, tile = 0.36, rows = 10, lip = 0.1, sag = 0.11, curl = null, flare = null, seed = 1, ends = true, eaveSeg = 12 }) {
+  const hw = w / 2;
+  const hd = d / 2;
+  const hip = type === 'xieshan';
+  const g = hip ? Math.min(shou, hd * 0.8) : 0;
+  const CURL = hip ? (curl ?? Math.min(0.6, 0.036 * d)) : 0;
+  const FLARE = hip ? (flare ?? Math.min(0.32, 0.018 * d)) : 0;
+  const Lc = Math.min(0.42 * d, 5.5);
+  const TILE_H = Math.min(0.085, tile * 0.24);
+  // 举折：中段下凹；卷棚到脊上收成圆的
+  const T0 = 0.84;
+  const base = (t) => t - sag * Math.sin(Math.PI * t);
+  const dbase = (t) => 1 - sag * Math.PI * Math.cos(Math.PI * t);
+  const prof = (t) => {
+    if (!juanpeng || t <= T0) return base(t);
+    const u = t - T0;
+    const s0 = dbase(T0);
+    return base(T0) + s0 * u - (s0 / (2 * (1 - T0))) * u * u;
+  };
+  const top = prof(1);
+  const H = (t) => (rise * prof(t)) / top;
+
+  const out = new THREE.Vector3();
+  const surf = (px, pz) => {
+    const ex = hw - Math.abs(px);
+    const ez = hd - Math.abs(pz);
+    let t;
+    if (!hip || ex >= g) t = ez / hd;
+    else t = Math.min(ex, ez) / hd;
+    t = Math.max(0, Math.min(1, t));
+    let k = 0;
+    if (hip) {
+      const a = Math.max(0, 1 - Math.hypot(ex, ez) / Lc);
+      k = a * a * (1 - t) * (1 - t);
+    }
+    const fl = FLARE * k;
+    return out.set(px + Math.sign(px) * fl, H(t) + CURL * k, pz + Math.sign(pz) * fl);
+  };
+
+  const PROFILE = [
+    [0.0, 0.0, 0.62], [0.28, 0.0, 0.66], [0.37, 0.6, 0.9], [0.5, 1.0, 1.0], [0.63, 0.6, 0.9], [0.72, 0.0, 0.66],
+  ];
+  let rs = seed * 7919 + 13;
+  const rnd = () => {
+    rs = (rs * 16807) % 2147483647;
+    return rs / 2147483647;
+  };
+
+  const P = [];
+  const N = [];
+  const C = [];
+  const U = [];
+  const pushFace = (axis, sgn) => {
+    const half = axis === 0 ? hw : hd;
+    const nCols = Math.max(2, Math.round((half * 2) / tile));
+    const tileW = (half * 2) / nCols;
+    const across = [];
+    for (let c = 0; c < nCols; c++) {
+      const tint = 0.88 + rnd() * 0.2;
+      for (const p of PROFILE) across.push([-half + (c + p[0]) * tileW, p[1] * TILE_H, p[2] * tint]);
+    }
+    across.push([half, 0, 0.64]);
+    const nA = across.length;
+    const nR = rows + 2;
+    const pos = new Float32Array(nA * nR * 3);
+    const col = new Float32Array(nA * nR * 3);
+    const uvs = new Float32Array(nA * nR * 2);
+    for (let i = 0; i < nA; i++) {
+      const c = across[i][0];
+      // 这一垄从檐口往上能走多远
+      let eMax;
+      if (axis === 0) eMax = !hip || hw - Math.abs(c) >= g ? hd : hw - Math.abs(c);
+      else eMax = Math.min(g, hd - Math.abs(c));
+      for (let r = 0; r < nR; r++) {
+        const rr = Math.max(0, r - 1);
+        const e = eMax * (rr / rows);
+        const p = axis === 0 ? surf(c, sgn * (hd - e)) : surf(sgn * (hw - e), c);
+        const o = (i * nR + r) * 3;
+        pos[o] = p.x;
+        pos[o + 1] = p.y + across[i][1] - (r === 0 ? lip : 0);
+        pos[o + 2] = p.z;
+        const shade = across[i][2] * (r === 0 ? 0.8 : 0.9 + 0.1 * (rr / rows));
+        col[o] = col[o + 1] = col[o + 2] = shade;
+        uvs[(i * nR + r) * 2] = (c + half) / tileW;
+        uvs[(i * nR + r) * 2 + 1] = r === 0 ? -0.12 : e * 1.12;
+      }
+    }
+    const idx = [];
+    for (let i = 0; i < nA - 1; i++) {
+      for (let r = 0; r < nR - 1; r++) {
+        const a = i * nR + r;
+        const b = (i + 1) * nR + r;
+        idx.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const nrm = geo.attributes.normal;
+    let sy = 0;
+    for (let i = 0; i < nrm.count; i++) sy += nrm.getY(i); // 全部加起来：隔几个取一个会正好只取到檐口那一排竖着的面
+    const flip = sy < 0;
+    for (let i = 0; i < idx.length; i += 3) {
+      const tri = flip ? [idx[i], idx[i + 2], idx[i + 1]] : [idx[i], idx[i + 1], idx[i + 2]];
+      for (const v of tri) {
+        P.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]);
+        N.push(nrm.getX(v) * (flip ? -1 : 1), nrm.getY(v) * (flip ? -1 : 1), nrm.getZ(v) * (flip ? -1 : 1));
+        C.push(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]);
+        U.push(uvs[v * 2], uvs[v * 2 + 1]);
+      }
+    }
+    // 檐口的勾头（每垄筒瓦檐端一枚圆瓦当）
+    const nOut = axis === 0 ? [0, 0, sgn] : [sgn, 0, 0];
+    for (let c = 0; c < nCols; c++) {
+      const cc = -half + (c + 0.5) * tileW;
+      const p = axis === 0 ? surf(cc, sgn * hd) : surf(sgn * hw, cc);
+      const e = [p.x, p.y, p.z];
+      const R = tileW * 0.25;
+      const cy = TILE_H * 0.3 - lip * 0.5;
+      const at = (da, dy) => (axis === 0 ? [e[0] + da, e[1] + dy, e[2] + sgn * 0.03] : [e[0] + sgn * 0.03, e[1] + dy, e[2] + da]);
+      const ctr = at(0, cy);
+      for (let k = 0; k < 6; k++) {
+        const a0 = (k / 6) * Math.PI * 2;
+        const a1 = ((k + 1) / 6) * Math.PI * 2;
+        const q0 = at(Math.cos(a0) * R, cy + Math.sin(a0) * R);
+        const q1 = at(Math.cos(a1) * R, cy + Math.sin(a1) * R);
+        const nx = (q0[1] - ctr[1]) * (q1[2] - ctr[2]) - (q0[2] - ctr[2]) * (q1[1] - ctr[1]);
+        const nz = (q0[0] - ctr[0]) * (q1[1] - ctr[1]) - (q0[1] - ctr[1]) * (q1[0] - ctr[0]);
+        for (const q of nx * nOut[0] + nz * nOut[2] >= 0 ? [ctr, q0, q1] : [ctr, q1, q0]) {
+          P.push(q[0], q[1], q[2]);
+          N.push(nOut[0], 0, nOut[2]);
+          C.push(0.95, 0.95, 0.95);
+          U.push(c + 0.5, -0.3);
+        }
+      }
+    }
+  };
+  pushFace(0, 1);
+  pushFace(0, -1);
+  if (hip) {
+    pushFace(1, 1);
+    pushFace(1, -1);
+  }
+  const tiles = new THREE.BufferGeometry();
+  tiles.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  tiles.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  tiles.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  tiles.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+
+  // ---- 脊 ----
+  const ridgeParts = [];
+  const tube = (pts, r, seg = 12) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, r, 6, false);
+  const ball = (p, r) => {
+    const s = new THREE.SphereGeometry(r, 7, 5);
+    s.translate(p.x, p.y, p.z);
+    return s;
+  };
+  const gx = hw - g; // 山花所在的 x（歇山）；硬山、悬山就是屋面的两头
+  // 脊顶：卷棚是一道圆的"罗锅"过垄脊，否则是正脊加两头的吻
+  if (juanpeng) {
+    const r = tube([new THREE.Vector3(-gx - 0.05, rise + 0.02, 0), new THREE.Vector3(0, rise + 0.02, 0), new THREE.Vector3(gx + 0.05, rise + 0.02, 0)], 0.17, 4);
+    r.scale(1, 0.7, 1.9);
+    r.translate(0, (rise + 0.02) * 0.3, 0);
+    ridgeParts.push(r);
+  } else {
+    const beam = new THREE.BoxGeometry(gx * 2 + 0.3, 0.46, 0.3);
+    beam.translate(0, rise + 0.2, 0);
+    ridgeParts.push(beam);
+    for (const s of [-1, 1]) {
+      const wen = new THREE.BoxGeometry(0.5, 1.0, 0.32);
+      wen.translate(s * (gx + 0.05), rise + 0.5, 0);
+      ridgeParts.push(wen);
+    }
+  }
+  // 垂脊：沿山花（或山墙）的边，从脊上顺着前后坡下来
+  for (const sx of ends ? [-1, 1] : []) {
+    for (const sz of [-1, 1]) {
+      const pts = [];
+      const n = 10;
+      const zEnd = hip ? hd - g : hd - 0.25;
+      for (let i = 0; i <= n; i++) {
+        const z = sz * (i / n) * zEnd; // 从脊（z = 0）顺坡走到山花脚下（或檐口）
+        const x = sx * (gx - 0.12);
+        pts.push(new THREE.Vector3(x, surf(x, z).y + 0.09, z));
+      }
+      ridgeParts.push(tube(pts, 0.13));
+      ridgeParts.push(ball(pts[pts.length - 1], 0.17));
+    }
+  }
+  if (hip) {
+    // 戗脊：四个屋角
+    for (const sx of [1, -1]) {
+      for (const sz of [1, -1]) {
+        const pts = [];
+        const n = 10;
+        for (let i = 0; i <= n; i++) {
+          const e = (i / n) * g;
+          const p = surf(sx * (hw - e), sz * (hd - e));
+          pts.push(new THREE.Vector3(p.x, p.y + 0.1, p.z));
+        }
+        ridgeParts.push(tube(pts, 0.13));
+        ridgeParts.push(ball(pts[0].clone().add(new THREE.Vector3(0, 0.1, 0)), 0.12));
+        // 几只小兽
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const len = curve.getLength();
+        for (let k = 0; k < 3; k++) {
+          const u = (0.5 + k * 0.45) / len;
+          if (u > 0.5) break;
+          const q = curve.getPointAt(u);
+          const beast = new THREE.ConeGeometry(0.085, 0.28, 5);
+          beast.translate(q.x, q.y + 0.24, q.z);
+          ridgeParts.push(beast);
+        }
+      }
+    }
+    // 博脊：山花脚下横着的一道
+    for (const sx of [-1, 1]) {
+      const y = H(g / hd) + 0.1;
+      ridgeParts.push(tube([new THREE.Vector3(sx * (gx + 0.02), y, -(hd - g)), new THREE.Vector3(sx * (gx + 0.02), y, 0), new THREE.Vector3(sx * (gx + 0.02), y, hd - g)], 0.12, 4));
+    }
+  }
+  const ridges = merge(ridgeParts);
+
+  // ---- 山花板与博风板（歇山、悬山）----
+  const gableParts = [];
+  if (hip || type === 'xuanshan') {
+    const z0 = hip ? hd - g : hd - 0.05;
+    const y0 = hip ? H(g / hd) : H(0.05 / hd) - 0.3;
+    const n = 14;
+    for (const sx of [-1, 1]) {
+      const x = sx * (gx - (hip ? 0.22 : 0.02));
+      const pos = [];
+      const tri = (a, b, c) => {
+        // 朝外（±x）
+        const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+        for (const q of nx * sx >= 0 ? [a, b, c] : [a, c, b]) pos.push(...q);
+      };
+      for (let i = 0; i < n; i++) {
+        const za = -z0 + (i / n) * 2 * z0;
+        const zb = -z0 + ((i + 1) / n) * 2 * z0;
+        const ya = H((hd - Math.abs(za)) / hd) - 0.02;
+        const yb = H((hd - Math.abs(zb)) / hd) - 0.02;
+        if (hip) {
+          // 山花板
+          tri([x, y0, za], [x, y0, zb], [x, yb, zb]);
+          tri([x, y0, za], [x, yb, zb], [x, ya, za]);
+        }
+        // 博风板：贴着屋面边缘往下一条
+        const xb = sx * (gx + (hip ? -0.1 : 0.04));
+        const bw = 0.42;
+        tri([xb, ya, za], [xb, yb, zb], [xb, yb - bw, zb]);
+        tri([xb, ya, za], [xb, yb - bw, zb], [xb, ya - bw, za]);
+      }
+      const gg = new THREE.BufferGeometry();
+      gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      gg.computeVertexNormals();
+      gableParts.push(gg);
+    }
+  }
+  const gable = gableParts.length ? merge(gableParts) : null;
+
+  // ---- 檐底 ----
+  const over = Math.min(hd * 0.5, 1.5);
+  const seg = eaveSeg;
+  const sPos = [];
+  const sUv = [];
+  const edge = (axis, sgn) => {
+    const half = axis === 0 ? hw : hd;
+    const Pt = (c, inset) => {
+      if (inset === 2) {
+        // 连檐：檐口那一条竖着的边，屋面才不像一张纸
+        const p = axis === 0 ? surf(c, sgn * hd) : surf(sgn * hw, c);
+        return [p.x, p.y - lip + 0.02, p.z];
+      }
+      if (!inset) {
+        const p = axis === 0 ? surf(c, sgn * hd) : surf(sgn * hw, c);
+        return [p.x, p.y - lip - 0.17, p.z];
+      }
+      // 里口：贴在那个位置的屋面底下（翼角起翘的地方跟着屋面走，不会从瓦面上戳出来）
+      const ci = hip ? Math.max(-(half - over), Math.min(half - over, c)) : c;
+      const p = axis === 0 ? surf(ci, sgn * (hd - over)) : surf(sgn * (hw - over), ci);
+      return [p.x, p.y - 0.2, p.z];
+    };
+    for (let i = 0; i < seg; i++) {
+      const c0 = -half + (i / seg) * half * 2;
+      const c1 = -half + ((i + 1) / seg) * half * 2;
+      const a = [Pt(c0, false), [c0 + half, 0]];
+      const b = [Pt(c1, false), [c1 + half, 0]];
+      const c = [Pt(c1, true), [c1 + half, 1]];
+      const e = [Pt(c0, true), [c0 + half, 1]];
+      // 连檐朝外的一面
+      const fa = [Pt(c0, 2), [c0 + half, 0.05]];
+      const fb = [Pt(c1, 2), [c1 + half, 0.05]];
+      for (const t of [[a, b, fb], [a, fb, fa]]) {
+        const [p0, p1, p2] = t.map((v) => v[0]);
+        const nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
+        const nz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
+        const outw = axis === 0 ? nz * sgn : nx * sgn;
+        for (const v of outw >= 0 ? t : [t[0], t[2], t[1]]) {
+          sPos.push(...v[0]);
+          sUv.push(...v[1]);
+        }
+      }
+      for (const t of [[a, b, c], [a, c, e]]) {
+        const [p0, p1, p2] = t.map((v) => v[0]);
+        const ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
+        for (const v of ny <= 0 ? t : [t[0], t[2], t[1]]) {
+          sPos.push(...v[0]);
+          sUv.push(...v[1]);
+        }
+      }
+    }
+  };
+  edge(0, 1);
+  edge(0, -1);
+  if (hip) {
+    edge(1, 1);
+    edge(1, -1);
+  }
+  const soffit = new THREE.BufferGeometry();
+  soffit.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+  soffit.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
+  soffit.computeVertexNormals();
+
+  return { tiles, ridges, gable, soffit, surf: (x, z) => surf(x, z).clone(), H, gx };
+}
+
+/**
+ * 一面墙上的门窗：每个开间一块面片，着色器按 uv 画出隔扇（u：一格 = 一扇；v：米，自下而上）。
+ * kind 0 = 隔扇门（下面是裙板），1 = 槛窗（v 加 10：整扇都是棂格）
+ */
+export function latticePanel(w, h, leaves, kind = 0) {
+  const g = new THREE.BufferGeometry();
+  const v0 = kind ? 10 : 0;
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-w / 2, 0, 0, w / 2, 0, 0, w / 2, h, 0, -w / 2, h, 0], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, v0, leaves, v0, leaves, v0 + h, 0, v0 + h], 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  return g;
+}

@@ -41,13 +41,32 @@ const KEYS_XF = [
   { p: 0.7, pos: [101.5, 6.2, 23.1], tgt: [144, 7.5, 13.6] },
   { p: 1.0, pos: [99.5, 7.6, 26.1], tgt: [144, 7.5, 13.1] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF };
+// 中轴景区（一公里多以外，另一套坐标段）。正大光明：从殿前月台下的低机位后退升起，落在出入贤良门内的全景
+const KEYS_ZD = [
+  { p: 0.0, pos: [-1388, 1.9, 1181], tgt: [-1377, 4, 1150] },
+  { p: 0.35, pos: [-1390, 2.6, 1183], tgt: [-1377, 4.5, 1150] },
+  { p: 0.7, pos: [-1393, 4, 1185], tgt: [-1377, 5, 1150] },
+  { p: 1.0, pos: [-1395, 5.2, 1187], tgt: [-1377, 5.4, 1150] },
+];
+// 九州清晏：从前湖南岸隔水北望，慢慢升到湖面上空 —— 接近《四十景图》"九州清晏"一页的取景
+const KEYS_JZ = [
+  { p: 0.0, pos: [-1392, 2.4, 1108], tgt: [-1377, 3, 1020] },
+  { p: 0.35, pos: [-1394, 6, 1112], tgt: [-1377, 4, 1016] },
+  { p: 0.7, pos: [-1397, 13, 1118], tgt: [-1377, 5, 1008] },
+  { p: 1.0, pos: [-1399, 20, 1124], tgt: [-1377, 5, 1000] },
+];
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
 const HY = L.hyt;
 const OBSTACLES = [
+  // 中轴景区
+  [-1399, -1355, 1138, 1162, 16], // 正大光明殿
+  [-1413, -1341, 1226, 1238, 11], // 出入贤良门和两座朝房
+  [-1443, -1311, 1106, 1130, 21], // 寿山和山上的松
+  [-1495, -1259, 936, 1040, 14], // 九州清晏岛上的院落
   [HY.x - 10, HY.x + 7.5, HY.z - 27, HY.z + 27, 22], // 海晏堂正楼（屋脊约 18 米）
   [HY.x + 24, HY.x + 80, HY.z - 13, HY.z + 13, 17], // 蓄水楼（两头水车房的屋脊约 14.5 米）
   [L.court.x1 - 9, L.plaza.x0 + 3, -50, 82, 18], // 两院之间的树（最高的 13 米多）
@@ -94,6 +113,10 @@ export const VIEWS = [
   { id: 'xfs', name: '线法山' },
   { id: 'xfh', name: '线法画', pos: [262, 7.5, 14.5], tgt: [400, 3.5, 14.5] }, // 铜版画《湖东线法画》也是从河面上往东看的
   { id: 'aerial', name: '鸟瞰全景', pos: [19, 480, 532], tgt: [19, 0, 16] },
+  // ---- 中轴景区 ----
+  { id: 'zd', name: '正大光明', zone: 'jz' },
+  { id: 'jz', name: '九州清晏', zone: 'jz' },
+  { id: 'jzair', name: '鸟瞰中轴', zone: 'jz', pos: [-1377, 230, 1400], tgt: [-1377, 0, 1050] },
 ];
 
 /**
@@ -173,6 +196,19 @@ export class Director {
       p1,
       t1: new THREE.Vector3(...tgt),
     };
+  }
+
+  /** 正在飞的话直接到位（两个景区之间转场用） */
+  finish() {
+    const tw = this.tween;
+    if (!tw) return;
+    this.camera.position.copy(tw.p1);
+    this.controls.target.copy(tw.t1);
+    this.tween = null;
+    if (tw.thenAuto) {
+      this.auto = true;
+      this.blend = 1;
+    }
   }
 
   goView(id, progress) {

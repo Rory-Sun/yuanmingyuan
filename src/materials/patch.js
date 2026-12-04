@@ -297,6 +297,38 @@ yGloss = 0.0;
   yGloss = smoothstep( 0.3, 0.45, pT.g ) * smoothstep( 0.25, 0.45, pT.r - pT.b ); // 沥粉贴金的线
 }
 #endif
+#ifdef Y_LATTICE
+{
+  // 隔扇门窗：u 一格是一扇，v 是离地的米数（槛窗的 v 加了 10：整扇都是棂格，没有裙板）。
+  // 边梃、抹头是木头本色；棂心是横竖的细棂，后面糊纸；门的下段是裙板和绦环板
+  float lWin = step( 5.0, vYUv2.y );
+  float lV = vYUv2.y - 10.0 * lWin;
+  float lA = fract( vYUv2.x );
+  float lE = min( lA, 1.0 - lA );
+  float lWu = fwidth( vYUv2.x );
+  float lWv = fwidth( vYUv2.y );
+  float lFrame = 1.0 - smoothstep( 0.06, 0.06 + lWu, lE );
+  float lSkirtTop = mix( 0.98, 0.0, lWin );
+  float lLatBot = mix( 1.34, 0.08, lWin );
+  // 横向的抹头
+  float lRail = 1.0 - smoothstep( 0.07, 0.07 + lWv, lV );
+  lRail = max( lRail, ( 1.0 - lWin ) * ( smoothstep( lSkirtTop - lWv, lSkirtTop, lV ) * ( 1.0 - smoothstep( 1.06, 1.06 + lWv, lV ) ) + smoothstep( 1.26 - lWv, 1.26, lV ) * ( 1.0 - smoothstep( lLatBot, lLatBot + lWv, lV ) ) ) );
+  float lInLat = step( lLatBot, lV );
+  vec2 lC = vec2( ( lA - 0.06 ) / 0.88 * 4.0, lV / 0.2 );
+  vec2 lCf = abs( fract( lC ) - 0.5 );
+  vec2 lCw = fwidth( lC );
+  float lBar = max( smoothstep( 0.4 - lCw.x, 0.4, lCf.x ), smoothstep( 0.4 - lCw.y, 0.4, lCf.y ) );
+  lBar = mix( lBar, 0.36, smoothstep( 0.35, 1.2, max( lCw.x, lCw.y ) ) ); // 远了棂条细过一个像素：换成平均
+  vec3 lWood = diffuseColor.rgb;
+  vec3 lPaper = vec3( 0.2, 0.185, 0.15 ) * ( 0.8 + 0.4 * yDet.b );
+  // 裙板：四边起一道线
+  vec2 lP = vec2( lE, min( lV - 0.07, lSkirtTop - lV ) * 0.9 );
+  float lGroove = ( 1.0 - lInLat ) * ( 1.0 - lWin ) * step( lV, lSkirtTop ) * ( 1.0 - smoothstep( 0.0, 0.03, abs( min( lP.x - 0.13, lP.y - 0.1 ) ) ) );
+  vec3 lCol = mix( lWood * ( 1.0 - 0.35 * lGroove ), mix( lPaper, lWood * 0.9, lBar ), lInLat );
+  diffuseColor.rgb = mix( lCol, lWood, max( lFrame, lRail ) );
+  yGloss = 0.0;
+}
+#endif
 #ifdef Y_ASHLAR
 {
   // 大件不是一整块石头凿出来的：按世界坐标划出一皮一皮错缝的石块，每块深浅不同，缝里是暗的
@@ -431,7 +463,7 @@ export function patchSurface(mat, opts = {}) {
     uniforms.uYFloor = { value: new THREE.Vector2(...l.floors) };
   }
   if (o.uvMode) {
-    mat.defines = { ...(mat.defines || {}), Y_UV: 1, [{ tile: 'Y_TILE', soffit: 'Y_SOFFIT', paint: 'Y_PAINT' }[o.uvMode]]: 1 };
+    mat.defines = { ...(mat.defines || {}), Y_UV: 1, [{ tile: 'Y_TILE', soffit: 'Y_SOFFIT', paint: 'Y_PAINT', lattice: 'Y_LATTICE' }[o.uvMode]]: 1 };
   }
   if (o.bronze) {
     const br = { verdigris: 0.7, patina: 0.6, ...o.bronze };

@@ -217,6 +217,8 @@ uniform float uGroundP;
 uniform vec4 uGRect; // 遮罩覆盖的范围：左上角 xy，宽高的倒数 zw
 uniform float uGFore; // 世界 x 小于它的铺地是海晏堂的前庭
 uniform float uGAxis; // 海晏堂中轴线的世界 z
+uniform vec3 uGPave; // 铺地的底色
+uniform float uGWater; // 1 = 这片地的遮罩 A 通道记着湖床
 varying vec3 vGW;
 float gHash( vec2 p ) {
   vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
@@ -234,7 +236,11 @@ vec3 gPerturb( vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir ) {
 }
 `;
 
-const FRAG_COLOR = /* glsl */ `
+// 西洋楼这一片地的两条距离：离"栽了树的范围"多远、离中轴多远
+const MAIN_WOOD = `float gAx = min( min( length( gp - vec2( clamp( gp.x, ${(L.apronX + 10).toFixed(1)}, 0.0 ), ${L.hyt.z.toFixed(1)} ) ), length( gp - vec2( ${L.xqq.x.toFixed(1)}, clamp( gp.y, ${(L.maze.z - 35).toFixed(1)}, ${(L.xqq.z + 38).toFixed(1)} ) ) ) ), length( gp - vec2( clamp( gp.x, 0.0, 440.0 ), ${L.xf.z.toFixed(1)} ) ) );`;
+const MAIN_DIST = `float gDist = min( min( length( gp - vec2( clamp( gp.x, ${L.yql.x.toFixed(1)}, 0.0 ), ${(L.hyt.z - 4).toFixed(1)} ) ), length( gp - vec2( ${(L.xqq.x - 2).toFixed(1)}, clamp( gp.y, ${L.maze.z.toFixed(1)}, ${(L.xqq.z + 4).toFixed(1)} ) ) ) ), length( gp - vec2( clamp( gp.x, 0.0, 420.0 ), ${L.xf.z.toFixed(1)} ) ) ); // 从大水法到养雀笼的整条中轴，加上谐奇趣到黄花阵的那一段`;
+
+const fragColor = ({ wood, dist }) => /* glsl */ `
 vec2 gp = vGW.xz;
 vec4 g1 = texture2D( uGDetail, gp * 0.37 );
 vec4 g2 = texture2D( uGDetail, gp * 0.047 + vec2( 0.37, 0.11 ) );
@@ -242,7 +248,8 @@ vec4 g3 = texture2D( uGDetail, gp * 0.0083 + vec2( 0.71, 0.53 ) );
 vec4 g0 = texture2D( uGDetail, gp * 2.3 + vec2( 0.13, 0.57 ) ); // 草叶尺度的细颗粒
 vec2 gmuv = ( gp - uGRect.xy ) * uGRect.zw;
 vec4 gm = vec4( 0.0 );
-if ( gmuv.x > 0.0 && gmuv.x < 1.0 && gmuv.y > 0.0 && gmuv.y < 1.0 ) gm = texture2D( uGMask, gmuv );
+float gIn = 0.0;
+if ( gmuv.x > 0.0 && gmuv.x < 1.0 && gmuv.y > 0.0 && gmuv.y < 1.0 ) { gm = texture2D( uGMask, gmuv ); gIn = 1.0; }
 float gPatch = g2.b * 0.6 + g3.b * 0.4;
 
 // 遗址：深秋的枯草与裸土（草色压得比直觉更暗，低角度阳光下才不会发荧光）
@@ -285,7 +292,7 @@ if ( gDia > 0.5 ) {
 }
 vec2 gsf = fract( gsp );
 float gJoint = smoothstep( 0.0, gjw.x, gsf.x ) * smoothstep( 1.0, 1.0 - gjw.x, gsf.x ) * smoothstep( 0.0, gjw.y, gsf.y ) * smoothstep( 1.0, 1.0 - gjw.y, gsf.y );
-vec3 gPaveC = vec3( 0.50, 0.468, 0.41 ) * ( 0.84 + 0.26 * gHash( floor( gsp ) ) ) * ( 0.82 + 0.36 * g1.b );
+vec3 gPaveC = uGPave * ( 0.84 + 0.26 * gHash( floor( gsp ) ) ) * ( 0.82 + 0.36 * g1.b );
 gPaveC *= mix( 0.5, 1.0, gJoint );
 vec3 gRest = mix( gMeadow, gLawn, gm.g );
 gRest = mix( gRest, gPaveC, gm.r );
@@ -294,17 +301,21 @@ gRest *= 1.0 - 0.4 * smoothstep( 0.04, 0.3, gm.r ) * ( 1.0 - smoothstep( 0.3, 0.
 float gLawnK = gm.g * ( 1.0 - gm.r );
 
 // 栽了树的范围以外：不是一马平川的草地，而是成片的林子 —— 用几十米见方的深色块来暗示树冠连成的一片
-float gAx = min( min( length( gp - vec2( clamp( gp.x, ${(L.apronX + 10).toFixed(1)}, 0.0 ), ${L.hyt.z.toFixed(1)} ) ), length( gp - vec2( ${L.xqq.x.toFixed(1)}, clamp( gp.y, ${(L.maze.z - 35).toFixed(1)}, ${(L.xqq.z + 38).toFixed(1)} ) ) ) ), length( gp - vec2( clamp( gp.x, 0.0, 440.0 ), ${L.xf.z.toFixed(1)} ) ) );
+${wood}
 float gWood = smoothstep( 0.4, 0.58, g3.b * 0.55 + g2.b * 0.45 ) * smoothstep( 84.0, 170.0, gAx ) * 0.85;
 gRuin = mix( gRuin, vec3( 0.075, 0.062, 0.03 ) * ( 0.6 + 0.8 * g1.b ), gWood );
 gRest = mix( gRest, vec3( 0.036, 0.062, 0.024 ) * ( 0.6 + 0.8 * g1.b ), gWood );
 
 // 复原像潮水一样从中轴向四周漫开
-float gDist = min( min( length( gp - vec2( clamp( gp.x, ${L.yql.x.toFixed(1)}, 0.0 ), ${(L.hyt.z - 4).toFixed(1)} ) ), length( gp - vec2( ${(L.xqq.x - 2).toFixed(1)}, clamp( gp.y, ${L.maze.z.toFixed(1)}, ${(L.xqq.z + 4).toFixed(1)} ) ) ) ), length( gp - vec2( clamp( gp.x, 0.0, 420.0 ), ${L.xf.z.toFixed(1)} ) ) ); // 从大水法到养雀笼的整条中轴，加上谐奇趣到黄花阵的那一段
+${dist}
 // 到最后一口气漫到天边：否则三百米以外永远是深秋的枯草，升到高处一眼就看到园子外面一圈黄地
 float gRad = uGroundP * 330.0 + pow( uGroundP, 7.0 ) * 1900.0;
 float gL = clamp( ( gRad - gDist ) / ( 46.0 + gDist * 0.12 ), 0.0, 1.0 );
 gL = gL * gL * ( 3.0 - 2.0 * gL );
+// 水底（只有带水面的那一片地用得上）：遮罩的 A 通道 = 0 的地方是湖床，一色的深泥
+float gBed = uGWater * ( 1.0 - gm.a ) * gIn;
+gRuin = mix( gRuin, vec3( 0.045, 0.05, 0.035 ), gBed );
+gRest = mix( gRest, vec3( 0.04, 0.05, 0.036 ), gBed );
 diffuseColor.rgb = mix( gRuin, gRest, gL );
 float gPave = gm.r * gL;
 gLawnK *= gL;
@@ -324,6 +335,29 @@ const FRAG_NORMAL = /* glsl */ `
   normal = gPerturb( - vViewPosition, normal, gDH, faceDirection );
 }
 `;
+
+/**
+ * 地面材质。uniforms 由调用方给（遮罩、范围、进度）；wood / dist 是两段 GLSL：
+ * 各算出 gAx（离栽了树的范围多远，更远处画成成片的林子）和 gDist（离中轴多远，复原从中轴往外漫开）
+ */
+export function groundMaterial(uniforms, { wood, dist, key }) {
+  // 草和土几乎没有镜面反射：把高光压低，否则掠射角下整片地面会泛出天空的蓝光
+  const material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 1, metalness: 0, specularIntensity: 0.12 });
+  const frag = fragColor({ wood, dist });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${frag}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`);
+  };
+  material.customProgramCacheKey = () => key;
+  return material;
+}
 
 export function createGround(scene, textures) {
   const hillNoise = createNoise2D(7);
@@ -350,21 +384,10 @@ export function createGround(scene, textures) {
     uGRect: { value: new THREE.Vector4(MASK.x0, MASK.z0, 1 / MASK.w, 1 / MASK.h) },
     uGFore: { value: L.hyt.x - 6 }, // 整个前庭（与楼南楼北的路相接处正好换纹样）
     uGAxis: { value: L.hyt.z },
+    uGPave: { value: new THREE.Vector3(0.5, 0.468, 0.41) },
+    uGWater: { value: 0 },
   };
-  // 草和土几乎没有镜面反射：把高光压低，否则掠射角下整片地面会泛出天空的蓝光
-  const material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 1, metalness: 0, specularIntensity: 0.12 });
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${FRAG_COLOR}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`);
-  };
-  material.customProgramCacheKey = () => 'ymy-ground';
+  const material = groundMaterial(uniforms, { wood: MAIN_WOOD, dist: MAIN_DIST, key: 'ymy-ground' });
 
   // 大地
   const geo = new THREE.PlaneGeometry(2600, 2600, 170, 170).rotateX(-Math.PI / 2);

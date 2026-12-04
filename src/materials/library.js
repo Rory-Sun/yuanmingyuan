@@ -87,6 +87,28 @@ export function createMaterials() {
     detailScale: 2.0, bump: 0.6, mottle: 0.3, weather: 0.2,
   });
 
+  // ---- 中式殿宇（圆明园中轴）----
+  // 灰筒瓦：不上釉的布瓦，和西洋楼的琉璃瓦是两种东西
+  M.tileGreyRoof = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5d6163, roughness: 0.86, vertexColors: true }), {
+    detailScale: 0.8, bump: 0.3, mottle: 0.26, weather: 0.3, streak: 0.5, topDirt: 0.2, uvMode: 'tile',
+  });
+  // 隔扇门窗
+  M.lattice = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7a2318, roughness: 0.6 }), {
+    detailScale: 1.4, bump: 0.1, mottle: 0.1, weather: 0.4, topDirt: 0, streak: 0, uvMode: 'lattice',
+  });
+  // 白粉墙（《四十景图》上山墙、院墙都是白的）
+  M.whitewash = patchSurface(new THREE.MeshStandardMaterial({ color: 0xd9d5c8, roughness: 0.9 }), {
+    detailScale: 0.5, bump: 0.12, mottle: 0.09, weather: 0.5, topDirt: 0.2, lived: { tone: 0.97, tint: [1, 1, 1], cloud: 0.04, grime: 1.2, block: 0, floors: [0, 0] },
+  });
+  // 青砖：槛墙、墙的下碱
+  M.brick = patchSurface(new THREE.MeshStandardMaterial({ color: 0x6f7376, roughness: 0.9 }), {
+    detailScale: 1.0, bump: 0.3, mottle: 0.2, weather: 0.4, topDirt: 0.3, ashlar: [0.075, 0.3],
+  });
+  // 虎皮石墙：大小不一的毛石，灰缝勾得很宽
+  M.rubbleWall = patchSurface(new THREE.MeshStandardMaterial({ color: 0x9a8f7c, roughness: 0.95 }), {
+    detailScale: 0.5, bump: 0.7, mottle: 0.5, weather: 0.4, topDirt: 0.4, ashlar: [0.34, 0.5],
+  });
+
   // 修剪的绿篱与盆栽柏：靠很强的凹凸读出枝叶的碎影
   M.hedge = patchSurface(new THREE.MeshStandardMaterial({ color: 0x3d5a2c, roughness: 0.9 }), {
     detailScale: 1.4, bump: 0.5, mottle: 0.5, weather: 0, leafy: 1.9,

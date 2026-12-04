@@ -35,12 +35,25 @@ const ERAS = [
   { until: 0, text: '乾隆四十八年（1783 年），远瀛观落成，西洋楼景区至此全部建成。' },
 ];
 
+// 中轴景区（正大光明、九州清晏）另有一套：西洋楼那几句讲的是水法，挂不到这边
+const ERAS_JZ = [
+  { until: 1977, text: '今日 · 遗址公园。' },
+  { until: 1901, text: '二十世纪：残存的砖石木料被陆续拆运一空。1929 年，三一八烈士公墓建在九州清晏岛上。' },
+  { until: 1861, text: '光绪二十六年（1900 年）八国联军入京，园中尚存的殿宇与古木再遭毁掠。' },
+  { until: 1859, text: '咸丰十年（1860 年）十月，英法联军劫掠圆明园，继而纵火。正大光明殿和九州清晏的殿宇都毁于这场大火。' },
+  { until: 1794, text: '嘉庆、道光、咸丰三朝：皇帝仍然每年大半时间住在园中，在正大光明殿听政，寝宫就在九州清晏。' },
+  { until: 1784, text: '乾隆朝：正大光明殿是园中的正殿，受贺、赐宴、殿试都在这里；殿后隔着寿山和前湖，就是寝宫九州清晏。' },
+  { until: 0, text: '雍正三年（1725 年）起，圆明园成为皇帝长年居住、处理政务的地方，正大光明殿是它的正殿。' },
+];
+
 // "今日"那一句跟着镜头所在的一组走：石屏风是大水法的事，不该挂在别处的标题底下
 const TODAY = {
   high: '今日 · 遗址公园。西洋楼是圆明园里留下石构件最多的一处，东西八百多米，残石大多仍在原地。',
   xf: '今日 · 遗址公园。线法山成了一座长满树的土丘，方河的池子还在，蓄着水。',
   far: '今日 · 遗址公园。谐奇趣的残石散在原地；黄花阵是 1987 至 1989 年在原址上重建的。',
   mid: '今日 · 遗址公园。方外观只剩几根石柱和门前的石桥，养雀笼一带成了堆放残石的场地。',
+  jz1: '今日 · 遗址公园。正大光明殿的旧址是一片草地，殿后的寿山还在；南面出入贤良门的遗址上盖着考古保护棚。',
+  jz2: '今日 · 遗址公园。九州清晏岛四面的水还在，岛上是树林，中路三座殿的台基清理了出来；西侧立着三一八烈士纪念碑。',
   west: '今日 · 遗址公园。楼前水池的石蚌壳和池沿还在；十二尊兽首 1860 年后流散，至今回归七尊。',
 };
 
@@ -166,6 +179,55 @@ const SPOTS = [
     then: '又叫线法墙。"线法"就是西洋的透视画法：方河东岸砌了七道左右对称的"八"字形断墙，一道比一道靠后、靠里，墙上挂着画有西洋街市的油画布景，从对岸望过去俨然一条伸向远山的街道 —— 一座露天的布景戏台。相传画的是香妃家乡阿克苏的街景，布景可以随时更换。布景两侧临河各有一座券门小楼。',
     now: '今天地面上什么都没有了，原址是树林和停车场。"七道八字断墙、前后距离渐次增大"出自圆明园管理处的介绍（另有"五道"一说）；两座券门小楼和尽头的远山照铜版画《湖东线法画》；每道墙多长、多高、斜多少是我推定的，墙上的房子是我照铜版画的意思画的，不是原画。',
   },
+  // ---- 中轴景区 ----
+  {
+    name: '正大光明殿',
+    at: [-1377, 12, 1150],
+    fly: { pos: [-1397, 4.6, 1186], tgt: [-1377, 5, 1150] },
+    when: '雍正三年 · 1725',
+    then: '圆明园的正殿，皇帝在这里听政、受贺、赐宴。文献记它面阔七间、四面出廊、檐柱高一丈六尺（5.12 米），灰瓦卷棚歇山顶；殿前的月台长十二丈二尺、宽四丈二尺、高四尺，这几个数是照着做的。红柱、白台基、殿后寿山上的笋石和松，照的是《圆明园四十景图》。各间的宽窄、进深和台阶的位置是推定的；月台是乾隆中后期加建的，这里画的是有月台之后的样子。',
+    now: '殿址今天是一片草地，地面上没有留下立着的东西，只有殿后的寿山还在。',
+  },
+  {
+    name: '出入贤良门',
+    at: [-1377, 9, 1232],
+    fly: { pos: [-1394, 3.2, 1270], tgt: [-1377, 4, 1232] },
+    when: '雍正三年 · 1725',
+    then: '圆明园的二宫门，五间门殿，当中三间开门；两侧各一座朝房，门前一道弯成"几"字的月牙河，河上架石平桥，两岸是红栏杆 —— 这些照的是《四十景图》。门的尺寸、河的宽窄和走向、桥的座数（按一种说法做了三座）没有可靠的数字，是推定的。',
+    now: '门址经过考古发掘，上面盖着保护棚；月牙河早已填平。',
+  },
+  {
+    name: '九洲清晏殿',
+    at: [-1368, 15, 952.5],
+    fly: { pos: [-1402, 9, 908], tgt: [-1377, 5, 948] },
+    when: '康熙末年至雍正初年',
+    then: '岛上中路最北的一座，皇帝的寝宫，面朝后湖。文献记它七间、周围廊、北面出三间抱厦；抱厦前有码头，可以从这里登船。屋顶做成灰瓦卷棚歇山是照《四十景图》上的样子，开间和进深是推定的。',
+    now: '殿的台基已经清理出来，地面上能看到条石边和柱础。',
+  },
+  {
+    name: '奉三无私殿',
+    at: [-1377, 11.5, 984.5],
+    fly: { pos: [-1389, 12, 1016], tgt: [-1377, 4, 986] },
+    when: '康熙末年至雍正初年',
+    then: '中路当中的一座，七间，是举行家宴和宗亲宴的地方。它的前檐离圆明园殿的后檐十丈六尺（33.9 米），这个距离有记载，是照着摆的；院子宽约 26 米，取自同治年间的重修图。两边的游廊照《四十景图》，殿本身的尺寸是推定的。',
+    now: '台基已清理出来。',
+  },
+  {
+    name: '圆明园殿',
+    at: [-1386, 8.5, 1030],
+    fly: { pos: [-1393, 3, 1078], tgt: [-1377, 4, 1030] },
+    when: '康熙四十八年赐园之后 · 1709—',
+    then: '岛的正门，五间，面朝前湖，殿上悬康熙御书"圆明园"匾。五间有文献；做成歇山顶、当中三间开门、前后出廊都是推定的。',
+    now: '台基已清理出来。隔着前湖南望，就是寿山和正大光明殿址。',
+  },
+  {
+    name: '清晖阁',
+    at: [-1459, 13, 953],
+    fly: { pos: [-1492, 10, 922], tgt: [-1459, 6, 953] },
+    when: '雍正年间',
+    then: '岛西北角的一座两层楼，七间，对着后湖。文献说它是两层七间，《四十景图》上西北角也画着一座楼；它在岛上的准确位置、每层的高矮和屋顶样式是推定的。东西两路其余的院落只知道有哪几组（乐安和、怡情书史、天地一家春……），每一座房子的位置和大小都是按画面的疏密布的，不是按图复原。',
+    now: '岛上东西两路今天都是树林。',
+  },
 ];
 
 /** 把 HTML 界面接到应用上。api 由 main.js 提供 */
@@ -204,12 +266,39 @@ export function createUI(api) {
 
   // ---------- 机位 ----------
   const elViews = $('views');
+  // 两个景区各一组机位，顶上两个页签切换（切过去就是那一片的第一个机位）
+  const ZONES = [['xyl', '西洋楼', 'hero'], ['jz', '中轴', 'jz']];
+  const elTabs = document.createElement('div');
+  elTabs.className = 'row tabs';
+  const tabs = {};
+  for (const [id, label, first] of ZONES) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      if (api.zone() !== id) api.goView(first);
+    });
+    elTabs.appendChild(b);
+    tabs[id] = b;
+  }
+  elViews.appendChild(elTabs);
+  const viewButtons = [];
   for (const v of VIEWS) {
     const b = document.createElement('button');
     b.textContent = v.name;
     b.addEventListener('click', () => api.goView(v.id));
     elViews.appendChild(b);
+    viewButtons.push([v.zone || 'xyl', b]);
   }
+  let lastZone = '';
+  const showZone = (z) => {
+    if (z === lastZone) return;
+    lastZone = z;
+    for (const k of Object.keys(tabs)) tabs[k].classList.toggle('on', k === z);
+    const place = document.querySelector('.place');
+    if (place) place.textContent = z === 'jz' ? '圆明园 · 九州景区中轴' : '圆明园 · 长春园西洋楼';
+    for (const [vz, b] of viewButtons) b.style.display = vz === z ? '' : 'none';
+  };
+  showZone('xyl');
 
   // ---------- 画质 / 声音 / 全屏 ----------
   const elQuality = $('quality');
@@ -285,15 +374,17 @@ export function createUI(api) {
     update(camera, width, height) {
       const p = api.progress();
       const playing = api.playing();
+      showZone(api.zone());
 
       // 年代
       const y = yearOf(p);
       const reg = api.region();
-      const where = api.high() ? 'high' : reg;
+      const where = reg.startsWith('jz') ? reg : api.high() ? 'high' : reg;
       if (y !== lastYear || where !== lastWhere) {
         lastWhere = where;
-        const era = ERAS.find((e) => y >= e.until) || ERAS[ERAS.length - 1];
-        const text = era === ERAS[0] ? TODAY[where] || era.text : era.text;
+        const eras = where.startsWith('jz') ? ERAS_JZ : ERAS;
+        const era = eras.find((e) => y >= e.until) || eras[eras.length - 1];
+        const text = era === eras[0] ? TODAY[where] || era.text : era.text;
         if (text !== lastCaption) {
           lastCaption = text;
           elCaption.textContent = text;
@@ -306,7 +397,7 @@ export function createUI(api) {
       }
 
       // 标题跟着镜头走：看着西院时是海晏堂
-      const heading = api.high() ? (p < 0.5 ? '西洋楼遗址' : '西洋楼 · 盛时全景') : reg === 'xf' ? (p < 0.5 ? '线法山遗址' : '线法山 · 方河 · 线法画') : reg === 'far' ? (p < 0.5 ? '谐奇趣遗址' : '谐奇趣 · 黄花阵') : reg === 'mid' ? (p < 0.5 ? '方外观遗址' : '方外观 · 五竹亭 · 养雀笼') : reg === 'west' ? (p < 0.5 ? '海晏堂遗址' : '海晏堂 · 十二生肖') : p < 0.5 ? '大水法遗址' : '大水法 · 远瀛观';
+      const heading = reg === 'jz1' ? (p < 0.5 ? '正大光明遗址' : '正大光明') : reg === 'jz2' ? (p < 0.5 ? '九州清晏遗址' : '九州清晏 · 前湖 · 后湖') : api.high() ? (p < 0.5 ? '西洋楼遗址' : '西洋楼 · 盛时全景') : reg === 'xf' ? (p < 0.5 ? '线法山遗址' : '线法山 · 方河 · 线法画') : reg === 'far' ? (p < 0.5 ? '谐奇趣遗址' : '谐奇趣 · 黄花阵') : reg === 'mid' ? (p < 0.5 ? '方外观遗址' : '方外观 · 五竹亭 · 养雀笼') : reg === 'west' ? (p < 0.5 ? '海晏堂遗址' : '海晏堂 · 十二生肖') : p < 0.5 ? '大水法遗址' : '大水法 · 远瀛观';
       if (heading !== lastHeading) {
         lastHeading = heading;
         elHeading.textContent = heading;

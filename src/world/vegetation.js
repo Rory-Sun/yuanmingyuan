@@ -1381,23 +1381,20 @@ export function createVegetation(scene, ground, groundUniforms) {
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
-  for (const kind of Object.keys(species)) {
-    counts[kind] = 0;
-    species[kind].variants.forEach((seed, v) => {
-      const all = list[kind][v];
-      if (!all.length) return;
-      const base = species[kind].make(seed, v === 2);
-      base.computeBoundingSphere();
-      // 按所在的一片地分开成几个网格，各自带包围球：镜头（和阴影相机）看不到的那几片整个不画。
-      // 场地东西长四百米，站在大水法前时，养雀笼那头的几百棵树不该再过一遍顶点着色
-      const zones = new Map();
-      for (const it of all) {
-        // 最西头那一大片（林带一直撒到五百多米外）再按九十米见方的格子分
-        const key = it.x > S.x1 ? 200 + Math.floor(it.x / 90) * 10 + Math.floor((it.z + 330) / 90) : it.x > CT.x0 ? (it.x > CT.x1 ? 0 : it.x > L.hytWest ? 1 : 2) * 4 + (it.z < -50 ? 0 : it.z < 10 ? 1 : it.z < 66 ? 2 : 3) : 100 + Math.floor((it.x + 600) / 90) * 10 + Math.floor((it.z + 330) / 90);
-        if (!zones.has(key)) zones.set(key, []);
-        zones.get(key).push(it);
-      }
-      for (const items of zones.values()) {
+  // 把一批树（同一种、同一个样子）做成若干个实例网格：按 keyOf 分片，各自带包围球
+  const emit = (kind, v, all, keyOf, parent, tag) => {
+    if (!all.length) return;
+    const base = (species[kind].geo ||= {})[v] || (species[kind].geo[v] = species[kind].make(species[kind].variants[v], v === 2));
+    if (!base.boundingSphere) base.computeBoundingSphere();
+    // 镜头（和阴影相机）看不到的那几片整个不画。
+    // 场地东西长四百米，站在大水法前时，养雀笼那头的几百棵树不该再过一遍顶点着色
+    const zones = new Map();
+    for (const it of all) {
+      const key = keyOf(it);
+      if (!zones.has(key)) zones.set(key, []);
+      zones.get(key).push(it);
+    }
+    for (const items of zones.values()) {
       const geo = new THREE.BufferGeometry();
       geo.setIndex(base.index);
       for (const name of Object.keys(base.attributes)) geo.setAttribute(name, base.attributes[name]);
@@ -1421,13 +1418,16 @@ export function createVegetation(scene, ground, groundUniforms) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.customDepthMaterial = depthMat;
-      scene.add(mesh);
+      if (tag) mesh.userData.zone = tag;
+      parent.add(mesh);
       meshes.push(mesh);
-      counts[kind] += items.length;
+      counts[kind] = (counts[kind] || 0) + items.length;
       tris += (geo.index.count / 3) * items.length;
-      }
-    });
-  }
+    }
+  };
+  // 最西头那一大片（林带一直撒到五百多米外）再按九十米见方的格子分
+  const mainKey = (it) => (it.x > S.x1 ? 200 + Math.floor(it.x / 90) * 10 + Math.floor((it.z + 330) / 90) : it.x > CT.x0 ? (it.x > CT.x1 ? 0 : it.x > L.hytWest ? 1 : 2) * 4 + (it.z < -50 ? 0 : it.z < 10 ? 1 : it.z < 66 ? 2 : 3) : 100 + Math.floor((it.x + 600) / 90) * 10 + Math.floor((it.z + 330) / 90));
+  for (const kind of Object.keys(species)) for (let v = 0; v < 3; v++) emit(kind, v, list[kind][v], mainKey, scene, null);
 
   // 枯草丛
   const grassTex = makeGrassTexture();
@@ -1504,6 +1504,20 @@ export function createVegetation(scene, ground, groundUniforms) {
   return {
     counts: { ...counts, treeTris: Math.round(tris), atlasMs, grass: tufts.length },
     meshes,
+    /**
+     * 另一片景区的树：plant(add) 里逐棵登记 —— add(kind, x, y, z, h, life, rng, autumn, far)；按 cell 米见方的格子分片，挂到 parent 底下
+     */
+    plantZone(plant, parent, tag, cell = 80) {
+      const lz = { broadleaf: [[], [], []], pine: [[], [], []], cypress: [[], [], []] };
+      plant((kind, x, y, z, h, life, rng, autumn, far = false) => {
+        const v = far ? 2 : rng.int(0, 1);
+        lz[kind][v].push({ x, y, z, s: h / (kind === 'cypress' ? 9 : 10), rot: rng.range(0, Math.PI * 2), life, tint: [rng.range(0.78, 1.18), autumn, rng.range(-1, 1)] });
+      });
+      const n0 = meshes.length;
+      const keyOf = (it) => Math.floor(it.x / cell) * 1000 + Math.floor(it.z / cell);
+      for (const kind of Object.keys(lz)) for (let v = 0; v < 3; v++) emit(kind, v, lz[kind][v], keyOf, parent, tag);
+      return meshes.slice(n0);
+    },
     atlas,
     blades: blades.mesh,
     /** 画质低时少长一些草叶 */

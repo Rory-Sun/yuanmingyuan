@@ -57,7 +57,9 @@ export class Fountain {
       uReflMatrix: reflection ? reflection.uniforms.uReflMatrix : { value: new THREE.Matrix4() },
       uReflOn: reflection ? reflection.uniforms.uReflOn : { value: 0 },
     };
-    const mat = new THREE.MeshPhysicalMaterial({ color: 0x173f47, roughness: 0.06, metalness: 0, ior: 1.33, transparent: true, opacity: 0.84, envMapIntensity: 1.25 });
+    // 水面材质可以再要一份（湖面用：颜色、透明度另给，着色器是同一个）
+    this.makeWater = (color = 0x173f47, opacity = 0.84, lake = false) => {
+    const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.06, metalness: 0, ior: 1.33, transparent: true, opacity, envMapIntensity: 1.25 });
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.waterUniforms);
       shader.vertexShader = shader.vertexShader
@@ -92,11 +94,19 @@ export class Fountain {
           `#include <normal_fragment_maps>
           {
             vec2 wp = vWW.xz;
-            vec2 w1 = texture2D( uWaterTex, wp * 0.19 + uTime * vec2( 0.021, 0.013 ) ).rg * 2.0 - 1.0;
+            ${lake ? `// 湖面：几百米见方的一片水，波纹要大得多、缓得多；远处的细纹收掉（不然缩成一片看得出贴图在重复的麻点）
+            float wD = length( vViewPosition );
+            float wNear = 1.0 / ( 1.0 + wD * 0.02 );
+            vec2 w1 = texture2D( uWaterTex, wp * 0.031 + uTime * vec2( 0.006, 0.004 ) ).rg * 2.0 - 1.0;
+            vec2 w2 = texture2D( uWaterTex, wp.yx * 0.083 - uTime * vec2( 0.007, 0.011 ) ).rg * 2.0 - 1.0;
+            vec2 w3 = ( texture2D( uWaterTex, wp * 0.37 + uTime * vec2( 0.03, -0.022 ) ).rg * 2.0 - 1.0 ) * wNear;
+            float wAmp = 0.055 * ( 0.45 + 0.55 * wNear );
+            wGrad = vec3( w1.x + w2.x * 0.7 + w3.x * 0.4, 0.0, w1.y + w2.y * 0.7 + w3.y * 0.4 ) * wAmp;
+            wSlope = ( w1 + w2 * 0.25 ) * wAmp;` : `vec2 w1 = texture2D( uWaterTex, wp * 0.19 + uTime * vec2( 0.021, 0.013 ) ).rg * 2.0 - 1.0;
             vec2 w2 = texture2D( uWaterTex, wp * 0.47 - uTime * vec2( 0.017, 0.031 ) ).rg * 2.0 - 1.0;
             vec2 w3 = texture2D( uWaterTex, wp * 1.31 + uTime * vec2( 0.052, -0.041 ) ).rg * 2.0 - 1.0;
             wGrad = vec3( w1.x + w2.x * 0.7 + w3.x * 0.45, 0.0, w1.y + w2.y * 0.7 + w3.y * 0.45 ) * uRipple;
-            wSlope = ( w1 + w2 * 0.25 ) * uRipple; // 推动倒影主要靠最大的一层波纹，细碎的留给高光
+            wSlope = ( w1 + w2 * 0.25 ) * uRipple; // 推动倒影主要靠最大的一层波纹，细碎的留给高光`}
             wFlat = normal;
             vec2 wDH = vec2( dot( wGrad, dFdx( vWW ) ), dot( wGrad, dFdy( vWW ) ) );
             normal = wPerturb( - vViewPosition, normal, wDH, faceDirection );
@@ -118,8 +128,10 @@ export class Fountain {
           #include <opaque_fragment>`,
         );
     };
-    mat.customProgramCacheKey = () => 'ymy-water-4';
-    this.waterMat = mat;
+    mat.customProgramCacheKey = () => (lake ? 'ymy-water-lake-3' : 'ymy-water-4');
+    return mat;
+    };
+    this.waterMat = this.makeWater();
 
     // ---------- 水珠、水带、涟漪共用的参数 ----------
     this.dropUniforms = {
