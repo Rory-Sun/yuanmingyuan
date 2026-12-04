@@ -415,11 +415,19 @@ export function createUI(api) {
       elScrub.style.setProperty('--fill', `${(p * 100).toFixed(1)}%`);
 
       // 景点标签跟随三维位置
-      for (const s of spots) {
+      // 近的先摆；和已经摆上的标签叠在一起的就先不显示（顺着中轴望过去，三座殿的标签会落在同一处）
+      const placed = [];
+      const order = spots.map((s) => [camera.position.distanceTo(s.v), s]).sort((a, b) => a[0] - b[0]);
+      for (const [dist, s] of order) {
         tmp.copy(s.v).project(camera);
         const x = (tmp.x * 0.5 + 0.5) * width;
         const yy = (-tmp.y * 0.5 + 0.5) * height;
-        const visible = tmp.z < 1 && tmp.z > -1 && x > 20 && x < width - 90 && yy > 70 && yy < height - 150 && playing === 0 && camera.position.distanceTo(s.v) < 190;
+        let visible = tmp.z < 1 && tmp.z > -1 && x > 20 && x < width - 90 && yy > 70 && yy < height - 150 && playing === 0 && dist < 190;
+        if (visible) {
+          const w = 34 + s.name.length * 17;
+          if (placed.some((r) => x < r[0] + r[2] && x + w > r[0] && Math.abs(yy - r[1]) < 26)) visible = false;
+          else placed.push([x, yy, w]);
+        }
         s.el.classList.toggle('hidden', !visible);
         if (visible) s.el.style.transform = `translate(${x.toFixed(1)}px, ${yy.toFixed(1)}px) translate(-5px, -50%)`;
       }

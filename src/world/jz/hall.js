@@ -22,7 +22,7 @@ import { lathe, merge } from '../../geo/kit.js';
  */
 export function hall(b, pieces, o) {
   const G = (key, f) => pieces.geo(key, f);
-  const { bays, deep, colH = 4, plinth = 0.6, out = 1.1, roof = 'yingshan', ring = false, porch = '', doors = [], backDoors = [], open = false, stairs = [], dougong = false, tile = 0.4, rows = 8, over = 1.25, name = 'hall' } = o;
+  const { bays, deep, colH = 4, plinth = 0.6, out = 1.1, roof = 'yingshan', ring = false, porch = '', doors = [], backDoors = [], open = false, stairs = [], dougong = false, tile = 0.4, rows = 8, over = 1.25, lattice = 0, paint = 'xuan' } = o;
   const sum = (a) => a.reduce((p, c) => p + c, 0);
   const W = sum(bays);
   const D = sum(deep);
@@ -63,7 +63,7 @@ export function hall(b, pieces, o) {
   const jS = ring || porch.includes('s') ? nz - 2 : nz - 1; // 南（正面）
   const top = colH - 0.55; // 上槛之下
   const sill = 0.95;
-  const panel = (w, h, kind) => G(`jz-lat-${w.toFixed(2)}-${h.toFixed(2)}-${kind}`, () => latticePanel(w, h, Math.max(2, Math.round(w / 1.15)), kind));
+  const panel = (w, h, kind) => G(`jz-lat-${w.toFixed(2)}-${h.toFixed(2)}-${kind}-${lattice}`, () => latticePanel(w, h, Math.max(2, Math.round(w / 1.15)), kind, lattice));
   const face = (zLine, dir, doorSet) => {
     // dir = 1：朝南的一面；-1：朝北
     for (let i = i0; i < i1; i++) {
@@ -106,7 +106,7 @@ export function hall(b, pieces, o) {
   // ---- 额枋、檐檩、天花 ----
   const beamH = 0.5;
   const yBeam = y0 + colH + 0.12 - beamH;
-  b.add(G(`jz-band-${W.toFixed(2)}-${D.toFixed(2)}`, () => paintedBand(W + colR * 1.2, D + colR * 1.2, beamH, 4.4)), { y: yBeam, mat: 'caihua', ...opt, order: 0.6 });
+  b.add(G(`jz-band-${bays.join('_')}-${deep.join('_')}-${colR.toFixed(2)}`, () => bayBand(xs, zs, beamH, colR * 0.62)), { y: yBeam, mat: paint === 'su' ? 'caihuaSu' : 'caihua', ...opt, order: 0.6 });
   b.box(W + colR * 0.8, beamH, D + colR * 0.8, { y: yBeam, mat: 'wood', plain: true, ...opt, order: 0.6, noShadow: true }); // 额枋里面是实的：挡住天光
   let yTop = y0 + colH + 0.12;
   if (dougong) {
@@ -139,7 +139,9 @@ export function hall(b, pieces, o) {
   let R = null;
   const RR = () => (R ||= chineseRoof({ w: rw, d: rd, rise, type: hipRoof ? 'xieshan' : roof === 'xuanshan' ? 'xuanshan' : 'gable', shou, tile, rows, seed: Math.round(rw * 7 + rd * 13) }));
   // 檐口比檐檩低：出檐一米多，按屋面的坡度落下去
-  const eaveY = yTop + 0.28 - over * 0.46;
+  // 柱头以上：垫板和檐檩（红），檐椽从檐檩往外挑、往下斜，檐口差不多和柱头一样高 —— 额枋彩画露在檐下
+  b.box(W + colR * 0.8, 0.44, D + colR * 0.8, { y: yTop, mat: 'wood', plain: true, ...opt, order: 0.65, noShadow: true });
+  const eaveY = yTop + 0.55 + (dougong ? 0.3 : 0) - over * 0.33; // 有斗栱的殿出檐更深、檐口抬高一些，斗栱露在檐下
   const ropt = { ...opt, group: (o.group || 'jz') + '-roof' };
   b.add(G(rkey + '-t', () => RR().tiles), { y: eaveY, mat: 'tileGreyRoof', ...ropt });
   b.add(G(rkey + '-r', () => RR().ridges), { y: eaveY, mat: 'tileGrey', ...ropt });
@@ -171,6 +173,40 @@ export function hall(b, pieces, o) {
     }
   }
   return { W, D, eaveY, ridgeY: eaveY + rise, y0 };
+}
+
+/**
+ * 额枋彩画：一个开间一幅，正对着柱子分间（相邻两间一青一绿交替：贴图横向两半各一幅）。
+ * xs、zs 是柱网；off 是彩画面离柱中线往外的距离
+ */
+function bayBand(xs, zs, h, off) {
+  const pos = [];
+  const uv = [];
+  const x0 = xs[0] - off;
+  const x1 = xs[xs.length - 1] + off;
+  const z0 = zs[0] - off;
+  const z1 = zs[zs.length - 1] + off;
+  // 四面各沿柱网分段：[起点, 终点, 每一段的分界]
+  const runs = [
+    [(t) => [t, z1], [x0, ...xs.slice(1, -1), x1]], // 南面，由西往东
+    [(t) => [x1, t], [z1, ...zs.slice(1, -1).reverse(), z0]], // 东面，由南往北
+    [(t) => [t, z0], [x1, ...xs.slice(1, -1).reverse(), x0]], // 北面，由东往西
+    [(t) => [x0, t], [z0, ...zs.slice(1, -1), z1]], // 西面，由北往南
+  ];
+  for (const [at, cuts] of runs) {
+    for (let k = 0; k < cuts.length - 1; k++) {
+      const [ax, az] = at(cuts[k]);
+      const [bx, bz] = at(cuts[k + 1]);
+      const u0 = (k % 2) * 0.5;
+      pos.push(ax, 0, az, bx, 0, bz, bx, h, bz, ax, 0, az, bx, h, bz, ax, h, az);
+      uv.push(u0, 0, u0 + 0.5, 0, u0 + 0.5, 1, u0, 0, u0 + 0.5, 1, u0, 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
 }
 
 /**
@@ -265,4 +301,22 @@ export function corridor(b, pieces, x0, z0, x1, z1, { group = 'jz', colH = 2.8, 
       c.add(gS, { x, y: ey, sx: L / 3, mat: 'soffit', ...ropt, noShadow: true });
     }
   });
+}
+
+/** 一圈木栏杆（楼上的平坐）：沿 w × d 的矩形四边，局部原点在矩形中心、栏杆脚下 */
+export function balustrade(b, w, d, { group = 'jz', h = 1.0 } = {}) {
+  const opt = { group, fate: 'rise', mat: 'wood', plain: true, noShadow: true };
+  const side = (len, x, z, ry) => {
+    b.at({ x, z, ry }, (c) => {
+      const n = Math.max(1, Math.round(len / 1.6));
+      for (let i = 0; i <= n; i++) c.box(0.12, h + 0.1, 0.12, { x: -len / 2 + (i / n) * len, ...opt });
+      c.box(len, 0.08, 0.1, { y: h - 0.08, ...opt }); // 寻杖
+      c.box(len, 0.06, 0.06, { y: h * 0.45, ...opt }); // 腰枋
+      for (let i = 0; i < n * 4; i++) c.box(0.035, h * 0.45, 0.035, { x: -len / 2 + ((i + 0.5) / (n * 4)) * len, y: h * 0.45, ...opt });
+    });
+  };
+  side(w, 0, d / 2, 0);
+  side(w, 0, -d / 2, 0);
+  side(d, w / 2, 0, Math.PI / 2);
+  side(d, -w / 2, 0, Math.PI / 2);
 }

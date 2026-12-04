@@ -1,6 +1,7 @@
 import { RNG } from '../../lib/rng.js';
 import { createNoise2D } from '../../lib/noise.js';
 import { J } from './layout.js';
+import { JZ } from './jiuzhou.js';
 
 /**
  * 中轴景区的树。life = [今天在不在, 盛时在不在]。
@@ -106,10 +107,9 @@ export function plantJz(add, ground) {
     if (Math.abs(x - X) < 20) continue; // 中路南北两头：码头和殿门
     put('broadleaf', x, z, r4.range(6.5, 10), [0, 1], r4, r4.range(0.2, 0.7));
   }
-  const yards = [[-66, 1003], [-66, 968], [-98, 1004], [-30, 1016], [-30, 969], [-98, 975], [66, 1004], [66, 980], [98, 1004], [30, 1016], [30, 992], [98, 968], [30, 946], [-30, 946]];
-  for (const [dx, z] of yards) {
-    if (r4.chance(0.5)) put('pine', X + dx + r4.range(-1, 1), z + r4.range(-1, 1), r4.range(7, 10), [0, 1], r4);
-    else put('broadleaf', X + dx + r4.range(-1, 1), z + r4.range(-1, 1), r4.range(7, 10), [0, 1], r4, r4.range(0.2, 0.7));
+  for (const [dx, z, kind] of JZ.yardTrees) {
+    if (kind === 'pine') put('pine', X + dx, z, r4.range(7, 10), [0, 1], r4);
+    else put('broadleaf', X + dx, z, r4.range(7, 10), [0, 1], r4, r4.range(0.2, 0.7));
   }
 
   // ---- 正大光明的院子 ----

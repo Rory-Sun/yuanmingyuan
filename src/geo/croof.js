@@ -214,11 +214,11 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
           pts.push(new THREE.Vector3(p.x, p.y + 0.1, p.z));
         }
         ridgeParts.push(tube(pts, 0.13));
-        ridgeParts.push(ball(pts[0].clone().add(new THREE.Vector3(0, 0.1, 0)), 0.12));
+        ridgeParts.push(ball(pts[0].clone().add(new THREE.Vector3(0, 0.1, 0)), hd < 3.5 ? 0.09 : 0.12));
         // 几只小兽
         const curve = new THREE.CatmullRomCurve3(pts);
         const len = curve.getLength();
-        for (let k = 0; k < 3; k++) {
+        for (let k = 0; k < (hd < 3.5 ? 0 : 3); k++) {
           const u = (0.5 + k * 0.45) / len;
           if (u > 0.5) break;
           const q = curve.getPointAt(u);
@@ -281,6 +281,8 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
   const sUv = [];
   const edge = (axis, sgn) => {
     const half = axis === 0 ? hw : hd;
+    // 歇山两山的檐底只能伸到山花跟前：小屋顶（亭子）的收山和出檐差不多大，伸过头就会从山花外面露出来
+    const ov = axis === 1 && hip ? Math.min(over, g * 0.75) : over;
     const Pt = (c, inset) => {
       if (inset === 2) {
         // 连檐：檐口那一条竖着的边，屋面才不像一张纸
@@ -292,8 +294,8 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
         return [p.x, p.y - lip - 0.17, p.z];
       }
       // 里口：贴在那个位置的屋面底下（翼角起翘的地方跟着屋面走，不会从瓦面上戳出来）
-      const ci = hip ? Math.max(-(half - over), Math.min(half - over, c)) : c;
-      const p = axis === 0 ? surf(ci, sgn * (hd - over)) : surf(sgn * (hw - over), ci);
+      const ci = hip ? Math.max(-(half - ov), Math.min(half - ov, c)) : c;
+      const p = axis === 0 ? surf(ci, sgn * (hd - ov)) : surf(sgn * (hw - ov), ci);
       return [p.x, p.y - 0.2, p.z];
     };
     for (let i = 0; i < seg; i++) {
@@ -344,11 +346,12 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
  * 一面墙上的门窗：每个开间一块面片，着色器按 uv 画出隔扇（u：一格 = 一扇；v：米，自下而上）。
  * kind 0 = 隔扇门（下面是裙板），1 = 槛窗（v 加 10：整扇都是棂格）
  */
-export function latticePanel(w, h, leaves, kind = 0) {
+export function latticePanel(w, h, leaves, kind = 0, pattern = 0) {
   const g = new THREE.BufferGeometry();
   const v0 = kind ? 10 : 0;
+  const u0 = pattern * 100; // 棂心式样记在 u 的百位上（见 patch.js 的 Y_LATTICE）
   g.setAttribute('position', new THREE.Float32BufferAttribute([-w / 2, 0, 0, w / 2, 0, 0, w / 2, h, 0, -w / 2, h, 0], 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, v0, leaves, v0, leaves, v0 + h, 0, v0 + h], 2));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v0, u0 + leaves, v0, u0 + leaves, v0 + h, u0, v0 + h], 2));
   g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   return g;

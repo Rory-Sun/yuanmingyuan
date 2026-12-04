@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { patchSurface } from './patch.js';
+import { shared } from '../core/shared.js';
 import { L } from '../world/layout.js';
 
 /**
@@ -56,6 +57,11 @@ export function createMaterials() {
     detailScale: 0.6, bump: 0.6, mottle: 0.4, weather: 0,
   });
 
+  // 遗址展示区里清理过的台基面：夯土上铺一层浅色的碎石（九州清晏岛上三座殿址）
+  M.siteFill = patchSurface(new THREE.MeshStandardMaterial({ color: 0x8e846c, roughness: 1 }), {
+    detailScale: 1.6, bump: 0.5, mottle: 0.35, weather: 0,
+  });
+
   M.plaster = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe3c5b4, roughness: 0.86 }), {
     detailScale: 0.5, bump: 0.12, mottle: 0.08, weather: 0.5, topDirt: 0.2, lived: { tone: 0.97, tint: [1, 1, 1], cloud: 0.035, grime: 1.3, block: 0, floors },
   });
@@ -91,6 +97,10 @@ export function createMaterials() {
   // 灰筒瓦：不上釉的布瓦，和西洋楼的琉璃瓦是两种东西
   M.tileGreyRoof = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5d6163, roughness: 0.86, vertexColors: true }), {
     detailScale: 0.8, bump: 0.3, mottle: 0.26, weather: 0.3, streak: 0.5, topDirt: 0.2, uvMode: 'tile',
+  });
+  // 苏式彩画：中间一个"包袱"，两头箍头。贴图要到切去中轴时才画（见 world/jz/suhua.js）
+  M.caihuaSu = patchSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.66 }), {
+    detailScale: 1.4, bump: 0.08, mottle: 0.1, weather: 0.3, topDirt: 0, streak: 0, uvMode: 'paint', paintTex: shared.uPaintSu,
   });
   // 隔扇门窗
   M.lattice = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7a2318, roughness: 0.6 }), {

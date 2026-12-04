@@ -102,6 +102,11 @@ uniform vec2 uYFloor;     // 两层地面的标高：广场、高台 —— 墙�
 #ifdef Y_ASHLAR
 uniform vec2 uYAshlar;    // x: 一皮石的高度  y: 一块石的长度（米）
 #endif
+// 一组平行的细线：t 每过一个整数一道，线宽 hw（以一格为 1）；远了线细过一个像素时由调用处换成平均色
+float yLine( float t, float hw ) {
+  float w = fwidth( t );
+  return smoothstep( 0.5 - hw - w, 0.5 - hw, abs( fract( t ) - 0.5 ) );
+}
 float yHash( vec2 p ) {
   vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
   q += dot( q, q.yzx + 33.33 );
@@ -301,6 +306,8 @@ yGloss = 0.0;
 {
   // 隔扇门窗：u 一格是一扇，v 是离地的米数（槛窗的 v 加了 10：整扇都是棂格，没有裙板）。
   // 边梃、抹头是木头本色；棂心是横竖的细棂，后面糊纸；门的下段是裙板和绦环板
+  // u 的百位数是棂心的式样：0 方格、1 步步锦、2 菱花（斜方格，交点一朵小花）、3 码三箭
+  float lK = floor( vYUv2.x / 100.0 + 0.001 );
   float lWin = step( 5.0, vYUv2.y );
   float lV = vYUv2.y - 10.0 * lWin;
   float lA = fract( vYUv2.x );
@@ -314,11 +321,39 @@ yGloss = 0.0;
   float lRail = 1.0 - smoothstep( 0.07, 0.07 + lWv, lV );
   lRail = max( lRail, ( 1.0 - lWin ) * ( smoothstep( lSkirtTop - lWv, lSkirtTop, lV ) * ( 1.0 - smoothstep( 1.06, 1.06 + lWv, lV ) ) + smoothstep( 1.26 - lWv, 1.26, lV ) * ( 1.0 - smoothstep( lLatBot, lLatBot + lWv, lV ) ) ) );
   float lInLat = step( lLatBot, lV );
-  vec2 lC = vec2( ( lA - 0.06 ) / 0.88 * 4.0, lV / 0.2 );
-  vec2 lCf = abs( fract( lC ) - 0.5 );
+  float lU = ( lA - 0.06 ) / 0.88; // 棂心里横向 0..1
+  float lBar;
+  float lAvg;
+  vec2 lC;
+  if ( lK < 0.5 ) {
+    lC = vec2( lU * 4.0, lV / 0.2 );
+    lBar = max( yLine( lC.x, 0.1 ), yLine( lC.y, 0.1 ) );
+    lAvg = 0.36;
+  } else if ( lK < 1.5 ) {
+    // 步步锦：一格横、一格竖，交错着咬在一起
+    lC = vec2( lU * 3.0, lV / 0.3 );
+    float lPar = mod( floor( lC.x ) + floor( lC.y ), 2.0 );
+    float lH = max( yLine( lC.x, 0.08 ), yLine( lC.y + 0.5, 0.08 ) );
+    float lVv = max( yLine( lC.y, 0.08 ), yLine( lC.x + 0.5, 0.08 ) );
+    lBar = mix( lH, lVv, lPar );
+    lAvg = 0.3;
+  } else if ( lK < 2.5 ) {
+    // 菱花：斜着的方格，每个交点一朵小花
+    lC = vec2( lU * 3.0, lV / 0.26 );
+    vec2 lD = vec2( lC.x + lC.y, lC.x - lC.y );
+    vec2 lQ = abs( fract( lD ) - 0.5 );
+    vec2 lDw = fwidth( lD );
+    lBar = max( yLine( lD.x, 0.09 ), yLine( lD.y, 0.09 ) );
+    lBar = max( lBar, smoothstep( 0.27 - lDw.x, 0.27, min( lQ.x, lQ.y ) ) );
+    lAvg = 0.45;
+  } else {
+    // 码三箭：密排的竖棂，隔一段一道横棂
+    lC = vec2( lU * 7.0, lV / 0.55 );
+    lBar = max( yLine( lC.x, 0.12 ), yLine( lC.y, 0.05 ) );
+    lAvg = 0.32;
+  }
   vec2 lCw = fwidth( lC );
-  float lBar = max( smoothstep( 0.4 - lCw.x, 0.4, lCf.x ), smoothstep( 0.4 - lCw.y, 0.4, lCf.y ) );
-  lBar = mix( lBar, 0.36, smoothstep( 0.35, 1.2, max( lCw.x, lCw.y ) ) ); // 远了棂条细过一个像素：换成平均
+  lBar = mix( lBar, lAvg, smoothstep( 0.35, 1.2, max( lCw.x, lCw.y ) * ( lK > 1.5 && lK < 2.5 ? 2.0 : 1.0 ) ) ); // 远了棂条细过一个像素：换成平均
   vec3 lWood = diffuseColor.rgb;
   vec3 lPaper = vec3( 0.2, 0.185, 0.15 ) * ( 0.8 + 0.4 * yDet.b );
   // 裙板：四边起一道线
@@ -482,7 +517,7 @@ export function patchSurface(mat, opts = {}) {
     shader.uniforms.uGlowColor = shared.uGlowColor;
     if (o.relief > 0) shader.uniforms.uRelief = shared.uRelief;
     if (o.leafy > 0) shader.uniforms.uHedgeTex = shared.uHedgeTex;
-    if (o.uvMode === 'paint') shader.uniforms.uPaintTex = shared.uPaintTex;
+    if (o.uvMode === 'paint') shader.uniforms.uPaintTex = o.paintTex || shared.uPaintTex;
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)

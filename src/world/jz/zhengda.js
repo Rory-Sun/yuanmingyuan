@@ -56,6 +56,41 @@ function railing(b, pieces, x0, z0, x1, z1, opt) {
 }
 
 export const zhengda = {
+  // 今天月牙河早已填平：一条和四周同样的地面盖在河道上，复原开始后沉到水下
+  attach(group, ground) {
+    const pos = [];
+    const hw = ZD.moatW / 2 + 1.2;
+    const M = ZD.moat;
+    for (let i = 0; i < M.length - 1; i++) {
+      const [x0, z0] = M[i];
+      const [x1, z1] = M[i + 1];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const ux = (x1 - x0) / len;
+      const uz = (z1 - z0) / len;
+      const ax = x0 - ux * hw;
+      const az = z0 - uz * hw;
+      const bx = x1 + ux * hw;
+      const bz = z1 + uz * hw;
+      const nx = -uz * hw;
+      const nz = ux * hw;
+      const q = [[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]];
+      for (const k of [0, 1, 2, 0, 2, 3]) pos.push(q[k][0], 0, q[k][1]); // 从上往下看逆时针：法线朝上
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    this.fill = new THREE.Mesh(geo, ground.fillMaterial());
+    this.fill.receiveShadow = true;
+    this.fill.position.y = 0.04;
+    group.add(this.fill);
+  },
+  setProgress(p) {
+    if (!this.fill) return;
+    const k = Math.min(1, Math.max(0, (p - 0.12) / 0.16));
+    this.fill.position.y = 0.04 - k * k * (3 - 2 * k) * 2.6;
+    this.fill.visible = k < 1;
+  },
+
   pave({ R, G, B }) {
     const { hall: H, gate: Gt } = ZD;
     // ---- 盛时：院子里的砖墁地 ----
@@ -78,6 +113,8 @@ export const zhengda = {
     B.line(X - 190, 1186, X + 190, 1186, 5); // 遗址南面东西向的园路
     B.line(X, 1186, X, 1132, 3); // 从园路走到寿山脚下
     B.line(X - 60, 1132, X + 60, 1132, 2.4);
+    B.rect(X - 37, Gt.z - 10, X + 37, Gt.z + 10); // 保护棚底下：发掘过的土面
+    B.line(X, Gt.z + 10, X, 1290, 4); // 棚子往南出去的路
     B.blur(0);
   },
 
@@ -105,6 +142,7 @@ export const zhengda = {
         doors: [1, 2, 3, 4, 5],
         backDoors: [3],
         dougong: true,
+        lattice: 2, // 正殿用菱花（等级最高的一种；推定）
         over: 1.5,
         tile: 0.42,
         rows: 10,
@@ -133,6 +171,7 @@ export const zhengda = {
           roof: 'yingshan',
           porch: 's',
           doors: [2],
+          lattice: 1,
           stairs: [{ side: 's', at: 0, w: 4 }],
         });
       });
@@ -151,6 +190,7 @@ export const zhengda = {
         doors: [1, 2, 3],
         backDoors: [1, 2, 3],
         open: true,
+        lattice: 3,
         dougong: true,
         over: 1.35,
         stairs: [{ side: 's', at: 0, w: 12.6 }, { side: 'n', at: 0, w: 12.6 }],
@@ -237,26 +277,55 @@ export const zhengda = {
       });
     });
 
-    // ---- 今天：河早就填平了 —— 一条发掘后回填的土带，复原时沉下去露出河来 ----
-    for (let i = 0; i < M.length - 1; i++) {
-      const [x0, z0] = M[i];
-      const [x1, z1] = M[i + 1];
-      const len = Math.hypot(x1 - x0, z1 - z0) + ZD.moatW * 0.8;
-      b.at({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, ry: -Math.atan2(z1 - z0, x1 - x0) }, (c) => {
-        c.box(len, 0.5, ZD.moatW + 3.4, { y: -0.46, mat: 'earth', plain: true, fate: 'rubble', group: 'zdfill', noShadow: true });
-      });
-    }
-
-    // ---- 今天：门址上盖着考古发掘的保护棚（卫星图上看得到；大小和位置只是示意）----
-    for (const [dx, z, w, d] of [[0, 1231, 46, 22]]) {
-      b.at({ x: X + dx, z, fate: 'rubble', group: 'zdfill' }, (c) => {
-        c.box(w, 0.25, d, { y: 4.2, mat: 'plaster', plain: true });
-        c.box(w - 0.4, 0.04, d - 0.4, { y: 4.16, mat: 'whitewash', plain: true, noShadow: true }); // 棚顶的底面是浅色的板
-        c.box(w + 0.6, 0.5, 0.3, { y: 3.8, z: d / 2, mat: 'tileGrey', plain: true });
-        c.box(w + 0.6, 0.5, 0.3, { y: 3.8, z: -d / 2, mat: 'tileGrey', plain: true });
-        for (let i = 0; i <= 6; i++) for (const s of [-1, 1]) c.box(0.22, 4.2, 0.22, { x: -w / 2 + 0.4 + (i / 6) * (w - 0.8), z: s * (d / 2 - 0.3), mat: 'tileGrey', plain: true });
-      });
-    }
+    // ---- 今天：门址经过考古发掘，上面盖着一座钢架保护棚（卫星图上看得到一座浅色的大棚；棚的样子、大小只是示意）----
+    // 棚下是揭露出来的门殿和两座朝房的基址：一圈条石、几排柱础，四周一道铁栏杆
+    const sh = { fate: 'rubble', group: 'zdfill' };
+    b.at({ x: X, z: Gt.z }, (c) => {
+      const w = 74;
+      const d = 22;
+      const eave = 4.6;
+      const slope = 0.2;
+      const n = 10;
+      const half = d / 2 + 0.7;
+      const rise = Math.tan(slope) * half;
+      for (let i = 0; i <= n; i++) {
+        const x = -w / 2 + (i / n) * w;
+        for (const s of [-1, 1]) c.box(0.3, eave, 0.3, { x, z: s * d / 2, mat: 'tileGrey', plain: true, ...sh });
+        // 桁架：下弦一道横梁，上弦两道斜梁，当中一根竖杆
+        c.box(0.22, 0.24, d, { x, y: eave - 0.24, mat: 'tileGrey', plain: true, ...sh, noShadow: true });
+        for (const s of [-1, 1]) c.box(0.2, 0.22, half / Math.cos(slope), { x, y: eave + rise / 2 - 0.05, z: (s * half) / 2, rx: s * slope, mat: 'tileGrey', plain: true, ...sh, noShadow: true });
+        c.box(0.16, rise, 0.16, { x, y: eave, mat: 'tileGrey', plain: true, ...sh, noShadow: true });
+      }
+      // 屋面：两坡浅灰色的彩钢板
+      for (const s of [-1, 1]) c.box(w + 1.2, 0.14, half / Math.cos(slope) + 0.3, { y: eave + rise / 2 + 0.12, z: (s * half) / 2, rx: s * slope, mat: 'plaster', plain: true, ...sh });
+      // 檐口一道封檐板
+      for (const s of [-1, 1]) c.box(w + 1.2, 0.45, 0.12, { y: eave - 0.2, z: s * (half + 0.15), mat: 'whitewash', plain: true, ...sh, noShadow: true });
+      // 揭露出来的基址
+      const kerb = (cx, cw, cd) => {
+        c.box(cw, 0.3, 0.45, { x: cx, z: cd / 2, mat: 'stone', ...sh });
+        c.box(cw, 0.3, 0.45, { x: cx, z: -cd / 2, mat: 'stone', ...sh });
+        c.box(0.45, 0.3, cd, { x: cx - cw / 2, mat: 'stone', ...sh });
+        c.box(0.45, 0.3, cd, { x: cx + cw / 2, mat: 'stone', ...sh });
+        c.box(cw - 0.4, 0.12, cd - 0.4, { x: cx, mat: 'earth', plain: true, ...sh, noShadow: true });
+      };
+      kerb(0, 21, 9);
+      for (const s of [-1, 1]) kerb(s * 24.2, 18.2, 7.6);
+      for (const x of [-9.3, -5.6, -1.95, 1.95, 5.6, 9.3]) for (const z of [-3.7, 0, 3.7]) c.box(0.8, 0.22, 0.8, { x, z, mat: 'stone', ...sh });
+      // 铁栏杆
+      const rail = (x0, z0, x1, z1) => {
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        c.at({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, ry: -Math.atan2(z1 - z0, x1 - x0) }, (r) => {
+          const m = Math.round(len / 2.5);
+          for (let i = 0; i <= m; i++) r.box(0.06, 1.05, 0.06, { x: -len / 2 + (i / m) * len, mat: 'tileGrey', plain: true, ...sh, noShadow: true });
+          r.box(len, 0.05, 0.05, { y: 1.0, mat: 'tileGrey', plain: true, ...sh, noShadow: true });
+          r.box(len, 0.04, 0.04, { y: 0.5, mat: 'tileGrey', plain: true, ...sh, noShadow: true });
+        });
+      };
+      rail(-35, -9.5, 35, -9.5);
+      rail(-35, 9.5, 35, 9.5);
+      rail(-35, -9.5, -35, 9.5);
+      rail(35, -9.5, 35, 9.5);
+    });
 
     // ---- 寿山上的笋石（《四十景图》上殿后山头立着几根）----
     const S = J.shou;

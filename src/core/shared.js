@@ -5,6 +5,7 @@ export const shared = {
   uDetail: { value: null },
   uRelief: { value: null }, // 浮雕图集
   uPaintTex: { value: null }, // 额枋彩画
+  uPaintSu: { value: null }, // 苏式彩画（中轴景区的院落用，切过去时才画）
   uHedgeTex: { value: null }, // 绿篱表面的满铺小叶贴图（植被模块画的）
   uWeather: { value: 1 }, // 1 = 百年风化的遗址，0 = 刚落成
   uRestore: { value: 0 }, // 0 = 今日遗址，1 = 乾隆盛世

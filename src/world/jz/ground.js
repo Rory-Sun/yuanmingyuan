@@ -4,6 +4,55 @@ import { groundMaterial } from '../ground.js';
 import { J } from './layout.js';
 
 const K = 4; // 遮罩每米几个像素
+/**
+ * 单通道快速模糊：三遍盒式模糊近似高斯（σ 以像素计）。每遍的开销和半径无关。
+ * 画布自带的 blur 滤镜是每画一个形状模糊一次、还在 CPU 上算，几十个形状下来要好几秒
+ */
+function blurChannel(src, w, h, sigma) {
+  if (sigma < 0.5) return src;
+  const r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2));
+  const a = new Float32Array(src);
+  const b = new Float32Array(w * h);
+  const inv = 1 / (2 * r + 1);
+  const col = new Float32Array(w);
+  for (let pass = 0; pass < 3; pass++) {
+    // 横向：a → b
+    for (let y = 0; y < h; y++) {
+      const o = y * w;
+      let acc = a[o] * (r + 1);
+      for (let x = 1; x <= r; x++) acc += a[o + Math.min(x, w - 1)];
+      for (let x = 0; x < w; x++) {
+        b[o + x] = acc * inv;
+        acc += a[o + Math.min(x + r + 1, w - 1)] - a[o + Math.max(x - r, 0)];
+      }
+    }
+    // 纵向：b → a。一整行一起往下推（每列一个累加器），内存是顺着读的
+    for (let x = 0; x < w; x++) col[x] = b[x] * (r + 1);
+    for (let y = 1; y <= r; y++) {
+      const o = Math.min(y, h - 1) * w;
+      for (let x = 0; x < w; x++) col[x] += b[o + x];
+    }
+    for (let y = 0; y < h; y++) {
+      const o = y * w;
+      const add = Math.min(y + r + 1, h - 1) * w;
+      const sub = Math.max(y - r, 0) * w;
+      for (let x = 0; x < w; x++) {
+        a[o + x] = col[x] * inv;
+        col[x] += b[add + x] - b[sub + x];
+      }
+    }
+  }
+  const out = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) out[i] = a[i] + 0.5;
+  return out;
+}
+/** 取 RGBA 里的一个通道 */
+const channel = (rgba, n) => {
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) out[i] = rgba[i * 4];
+  return out;
+};
+
 const smooth = (a, b, t) => {
   const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
   return k * k * (3 - 2 * k);
@@ -36,6 +85,8 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   };
   const PX = (x) => (x - P.x0) * K;
   const PZ = (z) => (z - P.z0) * K;
+  // 每张图要的模糊半径（取最大的那个，画完统一模糊一次）
+  const sig = new Map();
   const tools = (g) => ({
     rect: (x0, z0, x1, z1) => g.fillRect(PX(x0), PZ(z0), (x1 - x0) * K, (z1 - z0) * K),
     disc: (x, z, r) => {
@@ -57,13 +108,12 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
       g.fill();
     },
     blur: (px) => {
-      g.filter = px ? `blur(${px}px)` : 'none';
+      sig.set(g, Math.max(sig.get(g) || 0, px));
     },
   });
 
   // ---- 陆地（白）/ 水（黑） ----
   const [cA, gA] = mk('#fff');
-  gA.filter = `blur(${1.6 * K}px)`;
   gA.fillStyle = '#000';
   gA.strokeStyle = '#000';
   for (const wt of J.waters) {
@@ -79,9 +129,7 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
       gA.stroke();
     }
   }
-  const dA = gA.getImageData(0, 0, rw, rh).data;
-  const land = new Uint8Array(rw * rh);
-  for (let i = 0; i < rw * rh; i++) land[i] = dA[i * 4];
+  const land = blurChannel(channel(gA.getImageData(0, 0, rw, rh).data, rw * rh), rw, rh, 1.6 * K);
   /** 0 = 水里，1 = 岸上；岸线附近三四米内平滑过渡 */
   const landAt = (x, z) => {
     const fx = (x - P.x0) * K - 0.5;
@@ -99,14 +147,15 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   const [cG, gG] = mk();
   const [cB, gB] = mk();
   if (pave) pave({ R: tools(gR), G: tools(gG), B: tools(gB) });
-  const dR = gR.getImageData(0, 0, rw, rh).data;
-  const dG = gG.getImageData(0, 0, rw, rh).data;
-  const dB = gB.getImageData(0, 0, rw, rh).data;
+  const read = (g) => blurChannel(channel(g.getImageData(0, 0, rw, rh).data, rw * rh), rw, rh, sig.get(g) || 0);
+  const dR = read(gR);
+  const dG = read(gG);
+  const dB = read(gB);
   const out = new Uint8Array(rw * rh * 4);
   for (let i = 0; i < rw * rh; i++) {
-    out[i * 4] = dR[i * 4];
-    out[i * 4 + 1] = dG[i * 4];
-    out[i * 4 + 2] = dB[i * 4];
+    out[i * 4] = dR[i];
+    out[i * 4 + 1] = dG[i];
+    out[i * 4 + 2] = dB[i];
     out[i * 4 + 3] = land[i] > 150 ? 255 : land[i] < 90 ? 0 : Math.round(((land[i] - 90) / 60) * 255);
   }
   const mask = new THREE.DataTexture(out, rw, rh, THREE.RGBAFormat);
@@ -185,7 +234,14 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   patch.matrixAutoUpdate = false;
   parent.add(patch);
 
-  return { ground, patch, material, uniforms, groundY, baseY: groundY, landAt };
+  // 同一种地面、但不画湖床：盖在今天已经填平的河道上（月牙河），颜色和四周的地连成一片
+  const fillMaterial = () =>
+    groundMaterial({ ...uniforms, uGWater: { value: 0 } }, {
+      wood: `float gAx = length( gp - ${ax} ) - 60.0;`,
+      dist: `float gDist = max( 0.0, length( ( gp - ${ax} ) * vec2( 0.55, 1.0 ) ) - 20.0 );`,
+      key: 'ymy-ground-jz',
+    });
+  return { ground, patch, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial };
 }
 
 /** 水面：一整片平面，湖床以外的部分压在地面底下看不见 */

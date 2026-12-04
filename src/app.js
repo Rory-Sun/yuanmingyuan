@@ -274,6 +274,7 @@ async function ensureJz() {
   jz.setProgress(progress);
   // 新出现的几种材质先交给显卡编译好，免得转场一结束卡一下
   zoneA.visible = false;
+  const tc = performance.now();
   try {
     renderer.setRenderTarget(pipeline.sceneRT);
     const job = renderer.compileAsync(scene, camera);
@@ -282,7 +283,7 @@ async function ensureJz() {
   } catch (e) {
     renderer.setRenderTarget(null);
   }
-  console.info('[圆明园] 中轴景区', JSON.stringify(jz.stats), Math.round(performance.now() - t0), 'ms');
+  console.info('[圆明园] 中轴景区', JSON.stringify(jz.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
 }
 let cutting = false;
 async function goView(id) {

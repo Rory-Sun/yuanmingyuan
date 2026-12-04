@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { J } from './layout.js';
-import { hall, platform, yardWall, corridor } from './hall.js';
+import { hall, platform, yardWall, corridor, balustrade } from './hall.js';
 
 /**
  * 九州清晏岛：前湖与后湖之间的一座方岛，中轴上自南向北三座殿 —— 圆明园殿、奉三无私殿、九洲清晏殿，两侧是东西两片院落。
@@ -19,30 +19,72 @@ export const JZ = {
   feng: { z: 984.5 }, // 奉三无私殿
   qing: { z: 952.5 }, // 九洲清晏殿
   courtW: 26,
-  pond: [X - 110, 957, X - 94, 968, 3], // 西路的鱼池
+  pond: [X - 108, 965, X - 86, 985, 4], // 西路花园里的鱼池
   stoneBridges: [-86, 86], // 南面水道上的两座石桥（今天还在：重修过的）
   woodBridges: [[-1, 978], [1, 978], [1, 946]], // 东西水道上的木桥：[哪一边, z]
 };
 J.waters.push(JZ.pond);
 
-// 东西两路的房子：[x（相对中轴）, z, 朝向, 类型]。朝向 0 = 坐北朝南
-const E = -Math.PI / 2; // 脸朝西
-const W = Math.PI / 2; // 脸朝东
-const SIDE = [
-  // 西路
-  [-45, 1026, 0, 'A'], [-45, 1004, 0, 'A'], [-45, 981, 0, 'C'], [-45, 957, 0, 'A'],
-  [-86, 1026, 0, 'A'], [-86, 1003, 0, 'A'], [-86, 980, 0, 'A'],
-  [-65, 1015, W, 'B'], [-65, 992, E, 'B'], [-106, 1015, W, 'B'], [-106, 991, W, 'B'],
-  // 东路：天地一家春，三进
-  [45, 1026, 0, 'A'], [45, 1003, 0, 'C'], [45, 980, 0, 'A'], [45, 957, 0, 'C'],
-  [86, 1026, 0, 'A'], [86, 1003, 0, 'A'], [86, 980, 0, 'A'], [86, 956, 0, 'A'],
-  [65, 1015, E, 'B'], [65, 992, W, 'B'], [65, 968, E, 'B'], [106, 1015, E, 'B'], [106, 991, E, 'B'],
-];
+// 东西两路的房子。只知道有哪几组院落、没有平面图：位置、朝向、大小都是按《四十景图》的疏密推定的。
+// 房型：A 五间硬山前廊  B 三间硬山前廊（厢房）  C 七间硬山前廊  K 七间卷棚歇山前后廊  D 三间卷棚歇山前后廊（书房、水榭）
+//       F 五间卷棚歇山前后廊  G 三间门殿（当中一间穿堂）  P 方亭
 const TYPES = {
-  A: { bays: [3.2, 3.4, 3.6, 3.4, 3.2], deep: [5.2, 1.4], colH: 3.5 },
-  B: { bays: [3.3, 3.6, 3.3], deep: [4.6, 1.3], colH: 3.2 },
-  C: { bays: [3.2, 3.3, 3.4, 3.6, 3.4, 3.3, 3.2], deep: [5.6, 1.5], colH: 3.7 },
+  A: { bays: [3.2, 3.4, 3.6, 3.4, 3.2], deep: [5.2, 1.4], colH: 3.5, roof: 'yingshan', porch: 's', doors: [2] },
+  B: { bays: [3.3, 3.6, 3.3], deep: [4.6, 1.3], colH: 3.2, roof: 'yingshan', porch: 's', doors: [1] },
+  C: { bays: [3.2, 3.3, 3.4, 3.6, 3.4, 3.3, 3.2], deep: [5.6, 1.5], colH: 3.7, roof: 'yingshan', porch: 's', doors: [3] },
+  K: { bays: [3.2, 3.3, 3.4, 3.7, 3.4, 3.3, 3.2], deep: [1.3, 5.6, 1.3], colH: 3.8, roof: 'xieshan', porch: 'sn', doors: [2, 3, 4], backDoors: [3], over: 1.25 },
+  D: { bays: [3.0, 3.4, 3.0], deep: [1.2, 4.4, 1.2], colH: 3.2, roof: 'xieshan', porch: 'sn', doors: [1], backDoors: [1], over: 1.1 },
+  F: { bays: [3.2, 3.4, 3.6, 3.4, 3.2], deep: [1.3, 5.4, 1.3], colH: 3.6, roof: 'xieshan', porch: 'sn', doors: [1, 2, 3], backDoors: [2], over: 1.2 },
+  G: { bays: [3.0, 3.6, 3.0], deep: [2.2, 2.2], colH: 3.4, roof: 'xuanshan', doors: [1], backDoors: [1], open: true },
+  P: { bays: [3.6], deep: [3.6], colH: 3.0, roof: 'xieshan', doors: [0], backDoors: [0], open: true, sideWalls: false, over: 1.1, plinth: 0.5 },
 };
+// [类型, x（相对中轴）, z, 朝向（s 南 n 北 e 东 w 西）, 棂心（0 方格 1 步步锦 2 菱花 3 码三箭）, 另给的屋顶]
+const FACE = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
+const SIDE = [
+  // ---- 西路 ----
+  // 乐安和：西南一个院子，正殿七间，东西厢房，南面一座门
+  ['K', -87, 1011, 's', 1], ['B', -70, 1024, 'w', 0], ['B', -104, 1024, 'e', 0], ['G', -87, 1036, 's', 3],
+  // 怡情书史：东南一组，前殿后书房，一道廊连着
+  ['A', -42, 1019, 's', 3, 'xuanshan'], ['D', -42, 1001, 's', 1],
+  // 当中的花园：鱼池、池边方亭、池北水榭、一座小殿
+  ['P', -82, 975, 's', 0], ['D', -97, 990, 'n', 2], ['A', -40, 968, 's', 0],
+  // 北面临后湖：清晖阁（另搭，两层）、一座五间
+  ['F', -40, 950, 'n', 1],
+  // ---- 东路：天地一家春，三进院，一条南北轴线 ----
+  ['G', 68, 1036, 's', 3], ['B', 50, 1023, 'e', 0], ['B', 86, 1023, 'w', 0], ['F', 68, 1009, 's', 1],
+  ['B', 50, 995.5, 'e', 3], ['B', 86, 995.5, 'w', 3], ['K', 68, 982, 's', 2],
+  ['C', 68, 950, 's', 1], ['B', 40, 965, 'e', 0], ['P', 100, 965, 's', 0],
+];
+// 每座房子台基加上前面一片铺地的范围（铺地、种树都要躲开它）
+const footprint = ([t, x, z, f]) => {
+  const T = TYPES[t];
+  const W = T.bays.reduce((a, c) => a + c, 0) + 1.6;
+  const D = T.deep.reduce((a, c) => a + c, 0) + 1.6;
+  return f === 's' || f === 'n' ? [X + x - W / 2, z - D / 2, X + x + W / 2, z + D / 2] : [X + x - D / 2, z - W / 2, X + x + D / 2, z + W / 2];
+};
+// 院子里的树：盛时（今天整个岛是一片林子，另布）
+JZ.yardTrees = [[-80, 1029, 'pine'], [-94, 1029, 'pine'], [-70, 993, 'broadleaf'], [-74, 962, 'broadleaf'], [-110, 948, 'pine'], [-52, 1010, 'broadleaf'], [-30, 976, 'pine'],
+  [60, 1029, 'pine'], [76, 1029, 'pine'], [59, 1001, 'broadleaf'], [77, 1001, 'broadleaf'], [88, 961, 'pine'], [52, 972, 'broadleaf'], [104, 944, 'broadleaf'], [32, 1000, 'pine']];
+// 假山石：[x, z, 堆的半径, 块数]
+const ROCKS = [[-104, 962, 4.5, 9], [-66, 984, 3, 6], [-108, 990, 2.5, 4], [96, 958, 3.5, 7], [36, 944, 3, 5], [-30, 1030, 2.2, 4]];
+
+/** 一块太湖石：多面体揉皱、拉高，孔洞用凹陷代替 */
+function taihuStone(seed) {
+  const g = new THREE.IcosahedronGeometry(0.5, 2);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = Math.sin(v.x * 11 + seed) * Math.sin(v.y * 9 + seed * 1.7) * Math.sin(v.z * 10 + seed * 0.4);
+    const n2 = Math.sin(v.x * 23 + seed * 2.1) * Math.sin(v.z * 19 + seed);
+    v.multiplyScalar(1 + n * 0.42 + n2 * 0.12);
+    v.y = v.y * 1.6 + 0.8;
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.deleteAttribute('uv');
+  g.computeVertexNormals();
+  return g;
+}
 
 export const jiuzhou = {
   pave({ R, G, B }) {
@@ -53,8 +95,24 @@ export const jiuzhou = {
     G.blur(0);
     R.blur(1.5);
     R.rect(X - 18, 936, X + 18, 1040); // 中路
-    for (const s of [-1, 1]) R.rect(X + s * 24, 942, X + s * 113, 1036); // 东西两路
-    R.rect(X - 8, 930, X + 8, 940); // 码头
+    // 东西两路：每座房子前面一片铺地，院子里走一条条甬路，其余是草地
+    for (const h of SIDE) {
+      const [x0, z0, x1, z1] = footprint(h);
+      const f = h[3];
+      const ext = 3.2;
+      R.rect(x0 - 0.6 + (f === 'w' ? -ext : 0), z0 - 0.6 + (f === 'n' ? -ext : 0), x1 + 0.6 + (f === 'e' ? ext : 0), z1 + 0.6 + (f === 's' ? ext : 0));
+    }
+    R.rect(X + 66, 942, X + 70, 1040); // 天地一家春的中轴甬路
+    R.rect(X + 44, 1021, X + 92, 1025);
+    R.rect(X + 44, 993.5, X + 92, 997.5);
+    R.rect(X + 30, 963, X + 108, 967);
+    R.rect(X - 89, 1000, X - 85, 1040); // 乐安和
+    R.rect(X - 108, 1022, X - 66, 1026);
+    R.rect(X - 44, 994, X - 40, 1030); // 怡情书史
+    R.rect(X - 62, 950, X - 58, 998); // 花园里的廊下
+    R.rect(X - 60, 973, X - 79, 977);
+    R.rect(X - 112, 987, X - 84, 989.5); // 池北水榭前
+    R.rect(X - 112, 958, X - 30, 961); // 清晖阁前    R.rect(X - 8, 930, X + 8, 940); // 码头
     for (const bx of JZ.stoneBridges) R.rect(X + bx - 3, 1036, X + bx + 3, 1062);
     R.blur(0);
     // 今天：岛上一圈环路，穿过三座殿址的一条南北小路
@@ -86,7 +144,7 @@ export const jiuzhou = {
     b.at({ x: X, z: JZ.yuan.z }, (c) => {
       yuan = hall(c, pieces, {
         group: 'jzc', bays: [3.8, 4.2, 4.6, 4.2, 3.8], deep: [1.5, 6, 1.5], colH: 4.1, plinth: 0.75, roof: 'xieshan', porch: 'sn',
-        doors: [1, 2, 3], backDoors: [1, 2, 3], over: 1.3, rows: 8,
+        doors: [1, 2, 3], backDoors: [1, 2, 3], over: 1.3, rows: 8, lattice: 3,
         stairs: [{ side: 's', at: 0, w: 8 }, { side: 'n', at: 0, w: 8 }],
       });
     });
@@ -95,7 +153,7 @@ export const jiuzhou = {
     b.at({ x: X, z: JZ.feng.z }, (c) => {
       feng = hall(c, pieces, {
         group: 'jzc', bays: [3.6, 4.0, 4.2, 4.5, 4.2, 4.0, 3.6], deep: [1.5, 10, 1.5], colH: 4.5, plinth: 0.9, roof: 'xieshan', porch: 'sn',
-        doors: [2, 3, 4], backDoors: [3], over: 1.4, rows: 9, shou: 3.2,
+        doors: [2, 3, 4], backDoors: [3], over: 1.4, rows: 9, shou: 3.2, lattice: 2,
         stairs: [{ side: 's', at: 0, w: 8 }, { side: 'n', at: 0, w: 5 }],
       });
     });
@@ -104,7 +162,7 @@ export const jiuzhou = {
     b.at({ x: X, z: JZ.qing.z }, (c) => {
       qing = hall(c, pieces, {
         group: 'jzc', bays: [1.5, 3.9, 4.1, 4.3, 4.6, 4.3, 4.1, 3.9, 1.5], deep: [1.5, 4, 4, 4, 1.5], colH: 4.6, plinth: 1.0, roof: 'xieshan', ring: true,
-        doors: [2, 3, 4], backDoors: [2, 3, 4], over: 1.4, rows: 9,
+        doors: [2, 3, 4], backDoors: [2, 3, 4], over: 1.4, rows: 9, lattice: 1,
         stairs: [{ side: 's', at: 0, w: 8 }, { side: 'e', at: 0, w: 3 }, { side: 'w', at: 0, w: 3 }],
       });
       // 抱厦：三间，敞着，屋顶和大殿的后坡勾连搭
@@ -136,43 +194,84 @@ export const jiuzhou = {
 
     // ---- 东西两路 ----
     const bs = new Builder(pieces, { mat: 'stone', group: 'jzs', fate: 'rise', region: 'jzc', seed: 917 });
-    for (const [dx, z, ry, t] of SIDE) {
+    for (const [t, x, z, f, lat, roof] of SIDE) {
       const T = TYPES[t];
-      bs.at({ x: X + dx, z, ry }, (c) => {
-        hall(c, pieces, { group: 'jzs', ...T, plinth: 0.45, out: 0.8, roof: 'yingshan', porch: 's', doors: [(T.bays.length - 1) / 2], rows: 5, tile: 0.46, stairs: [{ side: 's', at: 0, w: 3.2 }] });
+      bs.at({ x: X + x, z, ry: FACE[f] }, (c) => {
+        hall(c, pieces, {
+          group: 'jzs', plinth: 0.45, out: 0.8, rows: 5, tile: 0.46, paint: 'su', lattice: lat,
+          ...T, ...(roof ? { roof } : {}),
+          stairs: [{ side: 's', at: 0, w: 3.2 }, ...(T.porch === 'sn' || T.open ? [{ side: 'n', at: 0, w: 3.2 }] : [])],
+        });
       });
     }
-    // 清晖阁：西北角的两层楼，七间，对着后湖。下层的檐子做成一圈腰檐，上层收进去一步
+    // 清晖阁：西北角的两层楼，七间，对着后湖。下层一圈腰檐，上层收进去一步
     bs.at({ x: X - 82, z: 953 }, (c) => {
       const lower = hall(c, pieces, {
         group: 'jzs', bays: [3.1, 3.3, 3.4, 3.6, 3.4, 3.3, 3.1], deep: [1.4, 6.2, 1.4], colH: 3.4, plinth: 0.6, roof: 'xieshan', porch: 'sn',
-        doors: [2, 3, 4], backDoors: [2, 3, 4], over: 1.2, rise: 1.5, shou: 2.4, rows: 5, tile: 0.46,
+        doors: [2, 3, 4], backDoors: [2, 3, 4], over: 1.2, rise: 1.5, shou: 2.4, rows: 5, tile: 0.46, paint: 'su', lattice: 2,
         stairs: [{ side: 's', at: 0, w: 4 }],
       });
-      c.at({ y: lower.y0 + 3.4 + 0.25 }, (u) => {
-        hall(u, pieces, {
+      // 上层坐在下层的屋面上：平坐的台子压住腰檐的上半截，四周一圈栏杆
+      c.at({ y: lower.eaveY - 0.05 }, (u) => {
+        const up = hall(u, pieces, {
           group: 'jzs', bays: [2.9, 3.3, 3.4, 3.6, 3.4, 3.3, 2.9], deep: [1.1, 5.2, 1.1], colH: 3.1, plinth: 0.75, out: 0.35, roof: 'xieshan', porch: 'sn',
-          doors: [1, 2, 3, 4, 5], backDoors: [1, 2, 3, 4, 5], over: 1.2, rows: 6, tile: 0.46,
+          doors: [1, 2, 3, 4, 5], backDoors: [1, 2, 3, 4, 5], over: 1.2, rows: 6, tile: 0.46, paint: 'su', lattice: 2,
         });
+        u.at({ y: up.y0 }, (r) => balustrade(r, up.W + 0.5, up.D + 0.5, { group: 'jzs', h: 0.95 }));
       });
     });
-    // 院墙：两路各围一圈，白粉墙
+    // 院墙：白粉墙，灰瓦墙帽。两路各自围起来，院与院之间的墙接在殿的两山上
     const wo = { group: 'jzs', h: 2.5 };
+    const wall = (ax, az, bx, bz) => yardWall(bs, pieces, X + ax, az, X + bx, bz, wo);
+    // 西路
+    wall(-23, 1037, -81.5, 1037);
+    wall(-92.5, 1037, -114, 1037); // 当中让出乐安和的门
+    wall(-114, 1037, -114, 940);
+    wall(-114, 940, -23, 940);
+    wall(-62, 1037, -62, 997);
+    wall(-62, 997, -84, 997);
+    wall(-90, 997, -114, 997);
+    wall(-23, 993, -55, 993);
+    // 东路
+    wall(23, 1037, 62.5, 1037);
+    wall(73.5, 1037, 114, 1037); // 当中让出天地一家春的门
+    wall(114, 1037, 114, 940);
+    wall(114, 940, 23, 940);
+    wall(27, 1037, 27, 940);
+    wall(27, 1005.5, 59, 1005.5); // 接在正殿后檐的两角上：廊子走在墙前
+    wall(77, 1005.5, 114, 1005.5);
+    wall(27, 978.5, 55.6, 978.5);
+    wall(80.4, 978.5, 114, 978.5);
+    // 游廊
+    const cor = (ax, az, bx, bz) => corridor(bs, pieces, X + ax, az, X + bx, bz, lo);
+    // 天地一家春：正殿两头接出廊子，拐到厢房山墙
     for (const s of [-1, 1]) {
-      const xa = X + s * 23;
-      const xb = X + s * 114;
-      yardWall(bs, pieces, xa, 1037, xb, 1037, wo);
-      yardWall(bs, pieces, xb, 1037, xb, 940, wo);
-      yardWall(bs, pieces, xa, 940, xb, 940, wo);
-      // 两路中间的隔墙（把每一路分成前后几进）
-      yardWall(bs, pieces, xa + s * 8, 1015, xa + s * 30, 1015, wo);
-      yardWall(bs, pieces, xa + s * 8, 992, xa + s * 30, 992, wo);
-      yardWall(bs, pieces, xa + s * 8, 969, xa + s * 30, 969, wo);
-      // 各进之间的游廊
-      corridor(bs, pieces, X + s * 34.5, 1022, X + s * 34.5, 1008, lo);
-      corridor(bs, pieces, X + s * 55.5, 999, X + s * 55.5, 985, lo);
-      corridor(bs, pieces, X + s * 75, 1022, X + s * 75, 1007, lo);
-      corridor(bs, pieces, X + s * 97, 999, X + s * 97, 984, lo);
+      cor(68 + s * 9.6, 1009, 68 + s * 18, 1009);
+      cor(68 + s * 18, 1009.8, 68 + s * 18, 1017);
+      cor(68 + s * 12.9, 982, 68 + s * 18, 982);
+      cor(68 + s * 18, 982.8, 68 + s * 18, 990);
+    }
+    // 怡情书史：前殿、后书房之间
+    cor(-32.4, 1019, -29, 1019);
+    cor(-29, 1018.2, -29, 1001);
+    cor(-29, 1001, -36.4, 1001);
+    // 花园：一条南北长廊，半路分出一枝到方亭
+    cor(-60, 993, -60, 958);
+    cor(-60.8, 975, -78.5, 975);
+
+    // 假山石
+    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
+    const rr = new Builder(pieces, { mat: 'stone', group: 'jzl', fate: 'rise', region: 'jzc', seed: 919 }).rng;
+    for (const [x, z, r, n] of ROCKS) {
+      for (let i = 0; i < n; i++) {
+        const a = rr.range(0, Math.PI * 2);
+        const d = Math.sqrt(rr.next()) * r;
+        const px = X + x + Math.cos(a) * d;
+        const pz = z + Math.sin(a) * d;
+        const k = 1 - d / r;
+        const sc = 0.7 + k * 1.3 + rr.range(0, 0.4);
+        bs.add(stones[i % 3], { x: px, y: pieces.groundY(px, pz) - 0.15, z: pz, sx: sc * rr.range(0.8, 1.3), sy: sc * rr.range(0.8, 1.5), sz: sc * rr.range(0.7, 1.1), ry: rr.range(0, 6.28), mat: 'stone', group: 'jzl', tint: new THREE.Color(0.86, 0.87, 0.88) });
+      }
     }
 
     // ---- 码头：九洲清晏殿抱厦北面，伸进后湖 ----
@@ -223,7 +322,7 @@ export const jiuzhou = {
       const w = h.W + 2.4;
       const d = h.D + 2.4;
       b.at({ x: X, z: zc }, (c) => {
-        c.box(w - 0.5, 0.3, d - 0.5, { mat: 'earth', plain: true, ...ruin });
+        c.box(w - 0.5, 0.3, d - 0.5, { mat: 'siteFill', plain: true, ...ruin }); // 清理后的台基面：铺着浅色碎石
         c.box(w, 0.36, 0.4, { z: d / 2, ...ruin });
         c.box(w, 0.36, 0.4, { z: -d / 2, ...ruin });
         c.box(0.4, 0.36, d, { x: w / 2, ...ruin });
