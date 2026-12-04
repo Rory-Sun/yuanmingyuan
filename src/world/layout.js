@@ -55,7 +55,54 @@ export const L = {
   zhu: { x: -220.7, z: 41 },
   // 养雀笼：东西向甬路尽头的一座门楼。遗址今天压在石构件堆场底下，认不出来；位置是推定的（堆场正中、海晏堂的中轴线上）
   yql: { x: -302, z: 8 },
+  // 东段：线法山门、线法山、线法山东门、方河、线法画，从大水法这一院的东墙一直排到最东头。
+  // 【遗址】沿轴线的位置是在卫星图上相对"真实的大水法"量的（±2 米）：往东的游人道在大水法以东约 96 米处到头（取作线法山门），
+  //         约 192 米处林间有一小块浅色（取作东门），方河今天还在：西头在 226 米、东头在 367 米，水面宽约 39 米。
+  //         线法山整个在树冠底下，量不到：山心取两座门的正中，底径、山高（通常说约 8 米）、盘道几圈都是推定。
+  // 【推定】这一条东西轴线取大水法广场上那条横路（z）；南北两道墙各离轴线 35 米
+  east: { x0: 64, x1: 452, z0: 0.4, z1: 70.4 },
+  xf: {
+    z: 35.4, gateX: 96, hillX: 144, hillR: 30, hillTop: 7, hillH: 8, turns: 2.5, pathW: 2.6, egateX: 192,
+    lakeX0: 226, lakeX1: 367, lakeHW: 19.5, flatX0: 388, backX: 444,
+  },
 };
+
+/** 线法山：圆形土山，一条盘道从西麓起、逆时针绕两圈半上到山顶的平台（俗称"转马台"）。返回山面高度 */
+export function hillHeight(x, z) {
+  const X = L.xf;
+  const dx = x - X.hillX;
+  const dz = z - X.z;
+  const r = Math.hypot(dx, dz);
+  if (r >= X.hillR) return 0;
+  if (r <= X.hillTop) return X.hillH;
+  const pitch = (X.hillR - X.hillTop) / X.turns;
+  const u = (X.hillR - r) / pitch;
+  let th = (Math.atan2(dz, dx) - Math.PI) / (Math.PI * 2);
+  th -= Math.floor(th);
+  const k = Math.floor(u - th);
+  const f = u - th - k;
+  const fw = X.pathW / pitch;
+  const lvl = (kk) => Math.min(X.hillH, Math.max(0, (X.hillH * (kk + th)) / X.turns));
+  if (f < fw) return lvl(k);
+  const s = (f - fw) / (1 - fw);
+  return lvl(k) + (lvl(k + 1) - lvl(k)) * s * s * (3 - 2 * s);
+}
+
+/** 点是否落在线法山的盘道上（m：两边各放宽多少米） */
+export function hillOnPath(x, z, m = 0) {
+  const X = L.xf;
+  const dx = x - X.hillX;
+  const dz = z - X.z;
+  const r = Math.hypot(dx, dz);
+  if (r >= X.hillR + m) return false;
+  if (r <= X.hillTop + m) return true;
+  const pitch = (X.hillR - X.hillTop) / X.turns;
+  const u = (X.hillR - r) / pitch;
+  let th = (Math.atan2(dz, dx) - Math.PI) / (Math.PI * 2);
+  th -= Math.floor(th);
+  const f = u - th - Math.floor(u - th);
+  return f < (X.pathW + m) / pitch || f > 1 - m / pitch;
+}
 
 /** 场地的中轴线段：从大水法到海晏堂。很多"离场地多远"的判断要按到这条线段的距离算，而不是到一个点 */
 export function distToAxis(x, z) {
@@ -63,7 +110,9 @@ export function distToAxis(x, z) {
   const t = Math.min(0, Math.max(ax, x));
   // 最西头一院是南北向的：谐奇趣到黄花阵北头另算一段
   const t2 = Math.min(84, Math.max(-104, z));
-  return Math.min(Math.hypot(x - t, z - 8), Math.hypot(x - L.xqq.x, z - t2));
+  // 东段另算一段：从大水法往东到线法画
+  const t3 = Math.min(440, Math.max(0, x));
+  return Math.min(Math.hypot(x - t, z - 8), Math.hypot(x - L.xqq.x, z - t2), Math.hypot(x - t3, z - L.xf.z));
 }
 
 const smooth = (a, b, t) => {

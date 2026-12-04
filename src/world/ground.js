@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { createNoise2D } from '../lib/noise.js';
-import { L, distToAxis, poolOutline, moundRuinHeight } from './layout.js';
+import { L, distToAxis, poolOutline, moundRuinHeight, hillHeight } from './layout.js';
 
 // 地面遮罩覆盖的世界范围（正方形）
 // 每米 5 个像素
-const MASK = { x0: -400, z0: -140, w: 500, h: 260, k: 4 };
+const MASK = { x0: -400, z0: -140, w: 860, h: 260, k: 4 };
 
 const smooth = (a, b, t) => {
   const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -113,6 +113,36 @@ function drawMask() {
   rect(gR, Q.x - 30, Q.z + 5, Q.x + 30, Q.z + 30); // 楼前月台
   disc(gR, Q.x, Q.z + 30, 7.5);
   rect(gR, MZ.x - 4, MZ.z - MZ.north - 5, MZ.x + 4, MZ.z - MZ.north); // 迷宫北口外
+  // 东段：横路出东墙，穿过线法山门，绕山一圈，出东门到方河；方河四岸一圈墁地，东岸是线法画的"戏台"
+  const XF = L.xf;
+  const E = L.east;
+  rect(gR, P.x1 - 2, XF.z - 2, XF.hillX - XF.hillR - 3, XF.z + 2);
+  rect(gR, XF.gateX - 4, XF.z - 9, XF.gateX + 4, XF.z + 9);
+  gR.lineWidth = 3.2 * k;
+  gR.beginPath();
+  gR.arc(X(XF.hillX), Z(XF.z), (XF.hillR + 3.4) * k, 0, Math.PI * 2);
+  gR.stroke();
+  const spiral = (g, w) => {
+    const pitch = (XF.hillR - XF.hillTop) / XF.turns;
+    g.lineWidth = w * k;
+    g.beginPath();
+    for (let i = 0; i <= 240; i++) {
+      const t = (i / 240) * XF.turns;
+      const r = XF.hillR - pitch * t - XF.pathW / 2;
+      const a = Math.PI + t * Math.PI * 2;
+      const px = X(XF.hillX + Math.cos(a) * r);
+      const pz = Z(XF.z + Math.sin(a) * r);
+      if (i) g.lineTo(px, pz);
+      else g.moveTo(px, pz);
+    }
+    g.stroke();
+  };
+  spiral(gR, XF.pathW - 0.5);
+  disc(gR, XF.hillX, XF.z, XF.hillTop - 0.3);
+  rect(gR, XF.hillX + XF.hillR + 3, XF.z - 2, XF.lakeX0 - 2, XF.z + 2);
+  rect(gR, XF.egateX - 4, XF.z - 9, XF.egateX + 4, XF.z + 9);
+  rect(gR, XF.lakeX0 - 7, XF.z - XF.lakeHW - 5, XF.lakeX1 + 5, XF.z + XF.lakeHW + 5);
+  rect(gR, XF.lakeX1, XF.z - 33, XF.backX, XF.z + 33);
 
   // ---- G：草坪（广场内除铺地以外的部分；着色器里铺地优先） ----
   rect(gG, P.x0, P.z0, P.x1, P.z1);
@@ -120,6 +150,7 @@ function drawMask() {
   rect(gG, C.x0, C.z0, C.x1, C.z1);
   rect(gG, L.apronX, Y.z - 30, C.x0, Y.z + 30);
   rect(gG, L.west2.x0, L.west2.z0, L.west2.x1, L.west2.z1);
+  rect(gG, E.x0, E.z0, E.x1, E.z1);
 
   // ---- B：遗址上的裸土 ----
   gB.filter = 'blur(10px)';
@@ -148,6 +179,15 @@ function drawMask() {
   disc(gB, Q.x, Q.fountainZ, 7.5);
   line(gB, Q.x + 4, Q.fountainZ - 6, MZ.x + 2, gateZ - 6, 5);
   rect(gB, MZ.x - MZ.hw - 4, MZ.z + MZ.south, MZ.x + MZ.hw + 4, MZ.z + MZ.south + 5);
+  // 东段今天：林间一条往东的土路到线法山门遗址为止；山上的盘道还走得出来；方河四岸是踩实的土岸，西岸一小块空场
+  line(gB, 60, XF.z - 3, XF.gateX + 6, XF.z, 6);
+  spiral(gB, XF.pathW);
+  disc(gB, XF.hillX, XF.z, XF.hillTop);
+  line(gB, XF.hillX + XF.hillR, XF.z, XF.lakeX0 - 6, XF.z, 5);
+  disc(gB, XF.egateX, XF.z, 7);
+  rect(gB, XF.lakeX0 - 13, XF.z - 9, XF.lakeX0, XF.z + 9);
+  for (const s of [-1, 1]) rect(gB, XF.lakeX0 - 3, XF.z + s * (XF.lakeHW + 3) - 2, XF.lakeX1 + 4, XF.z + s * (XF.lakeHW + 3) + 2);
+  rect(gB, XF.lakeX1, XF.z - XF.lakeHW - 4, XF.lakeX1 + 5, XF.z + XF.lakeHW + 4);
 
   const dR = gR.getImageData(0, 0, rw, rh).data;
   const dG = gG.getImageData(0, 0, rw, rh).data;
@@ -252,13 +292,13 @@ gRest *= 1.0 - 0.4 * smoothstep( 0.04, 0.3, gm.r ) * ( 1.0 - smoothstep( 0.3, 0.
 float gLawnK = gm.g * ( 1.0 - gm.r );
 
 // 栽了树的范围以外：不是一马平川的草地，而是成片的林子 —— 用几十米见方的深色块来暗示树冠连成的一片
-float gAx = min( length( gp - vec2( clamp( gp.x, -330.0, 0.0 ), 8.0 ) ), length( gp - vec2( -338.0, clamp( gp.y, -104.0, 84.0 ) ) ) );
+float gAx = min( min( length( gp - vec2( clamp( gp.x, -330.0, 0.0 ), 8.0 ) ), length( gp - vec2( -338.0, clamp( gp.y, -104.0, 84.0 ) ) ) ), length( gp - vec2( clamp( gp.x, 0.0, 440.0 ), 35.4 ) ) );
 float gWood = smoothstep( 0.4, 0.58, g3.b * 0.55 + g2.b * 0.45 ) * smoothstep( 84.0, 170.0, gAx ) * 0.85;
 gRuin = mix( gRuin, vec3( 0.075, 0.062, 0.03 ) * ( 0.6 + 0.8 * g1.b ), gWood );
 gRest = mix( gRest, vec3( 0.036, 0.062, 0.024 ) * ( 0.6 + 0.8 * g1.b ), gWood );
 
 // 复原像潮水一样从中轴向四周漫开
-float gDist = min( length( gp - vec2( clamp( gp.x, -300.0, 0.0 ), 14.0 ) ), length( gp - vec2( -340.0, clamp( gp.y, -70.0, 50.0 ) ) ) ); // 从大水法到养雀笼的整条中轴，加上谐奇趣到黄花阵的那一段
+float gDist = min( min( length( gp - vec2( clamp( gp.x, -300.0, 0.0 ), 14.0 ) ), length( gp - vec2( -340.0, clamp( gp.y, -70.0, 50.0 ) ) ) ), length( gp - vec2( clamp( gp.x, 0.0, 420.0 ), 35.4 ) ) ); // 从大水法到养雀笼的整条中轴，加上谐奇趣到黄花阵的那一段
 // 到最后一口气漫到天边：否则三百米以外永远是深秋的枯草，升到高处一眼就看到园子外面一圈黄地
 float gRad = uGroundP * 330.0 + pow( uGroundP, 7.0 ) * 1900.0;
 float gL = clamp( ( gRad - gDist ) / ( 46.0 + gDist * 0.12 ), 0.0, 1.0 );
@@ -297,7 +337,9 @@ export function createGround(scene, textures) {
     const north = 0.35 + 0.65 * smooth(-30, -240, z);
     return far * hills * 17 * north;
   };
-  const groundY = (x, z) => Math.max(terrainHeight(x, z), moundRuinHeight(x, z, moundNoise));
+  // 线法山今天、盛时都在：两态的树都要落在山面上
+  const baseY = (x, z) => Math.max(terrainHeight(x, z), hillHeight(x, z));
+  const groundY = (x, z) => Math.max(baseY(x, z), moundRuinHeight(x, z, moundNoise));
 
   const uniforms = {
     uGDetail: { value: textures.ground },
@@ -358,6 +400,41 @@ export function createGround(scene, textures) {
   mound.matrixAutoUpdate = false;
   scene.add(mound);
 
+  // 线法山：一圈圈的极坐标网格，盘道是从山坡上切出来的一条平台
+  {
+    const XF = L.xf;
+    const NR = 84;
+    const NA = 144;
+    const posH = [];
+    const idx = [];
+    for (let i = 0; i <= NR; i++) {
+      const r = ((XF.hillR + 1.5) * i) / NR;
+      for (let j = 0; j <= NA; j++) {
+        const a = (j / NA) * Math.PI * 2;
+        const x = XF.hillX + Math.cos(a) * r;
+        const z = XF.z + Math.sin(a) * r;
+        posH.push(x, hillHeight(x, z) + (i === NR ? -0.3 : 0.015), z);
+      }
+    }
+    for (let i = 0; i < NR; i++) {
+      for (let j = 0; j < NA; j++) {
+        const a = i * (NA + 1) + j;
+        const b2 = a + NA + 1;
+        idx.push(a, a + 1, b2, a + 1, b2 + 1, b2);
+      }
+    }
+    const hgeo = new THREE.BufferGeometry();
+    hgeo.setAttribute('position', new THREE.Float32BufferAttribute(posH, 3));
+    hgeo.setIndex(idx);
+    hgeo.computeVertexNormals();
+    hgeo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((posH.length / 3) * 2), 2));
+    const hill = new THREE.Mesh(hgeo, material);
+    hill.receiveShadow = true;
+    hill.castShadow = true;
+    hill.matrixAutoUpdate = false;
+    scene.add(hill);
+  }
+
   let lastMound = -1;
   const setProgress = (p) => {
     uniforms.uGroundP.value = smooth(0.04, 0.8, p);
@@ -370,5 +447,5 @@ export function createGround(scene, textures) {
   };
   setProgress(0);
 
-  return { ground, mound, material, uniforms, groundY, terrainHeight, setProgress };
+  return { ground, mound, material, uniforms, groundY, baseY, terrainHeight, setProgress };
 }

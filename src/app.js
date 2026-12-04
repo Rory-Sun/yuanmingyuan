@@ -23,6 +23,7 @@ import { buildEnclosure } from './world/enclosure.js';
 import { buildHaiyantang } from './world/haiyantang.js';
 import { buildWestGardens } from './world/fangwaiguan.js';
 import { buildXieqiqu } from './world/xieqiqu.js';
+import { buildXianfa } from './world/xianfa.js';
 import { Fountain, setupFountain } from './world/fountain.js';
 import { createVegetation } from './world/vegetation.js';
 import { createUI } from './ui.js';
@@ -114,7 +115,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI * 0.497;
 controls.minDistance = 2;
-controls.maxDistance = 440;
+controls.maxDistance = 760;
 controls.zoomSpeed = 0.7;
 const director = new Director(camera, controls);
 const ambience = new Ambience();
@@ -138,6 +139,9 @@ const gardens = buildWestGardens(pieces);
   const far = buildXieqiqu(pieces);
   gardens.waters.push(...far.waters);
   gardens.pool.push(...far.pool);
+  const xf = buildXianfa(pieces);
+  gardens.waters.push(...xf.waters);
+  gardens.pool.push(...xf.pool);
 }
 stage('搭建几何');
 const stats = pieces.build(scene, materials);
@@ -159,7 +163,9 @@ function renderFrame(t, force = false) {
   // 雾是给平视时衔接地平线用的：贴着地面的那层霾最浓，视线又是横着穿过它。
   // 升到高空往下看，穿过的霾少得多 —— 还按地面的浓度算，整个园子就像蒙了一层灰，看着发糊
   const hy = Math.min(1, Math.max(0, (camera.position.y - 22) / 70));
-  scene.fog.density = env.state.fogDensity * (1 - 0.6 * hy * hy * (3 - 2 * hy));
+  // 鸟瞰全景要退到六七百米外才收得下八百多米长的整段：再淡一档，否则全蒙在雾里
+  const hy2 = Math.min(1, Math.max(0, (camera.position.y - 200) / 220));
+  scene.fog.density = env.state.fogDensity * (1 - 0.6 * hy * hy * (3 - 2 * hy)) * (1 - 0.6 * hy2);
   if (fountain.fill > 0.001) reflection.render(camera, fountain.waterY, force);
   else reflection.off();
   pipeline.render(t);
@@ -233,7 +239,7 @@ function setQuality(name, remember = false) {
 // 镜头正看着哪一带：东院（大水法）、西院（海晏堂）、再往西（方外观、五竹亭、养雀笼）
 function regionOf() {
   const x = controls.target.x;
-  return x < L.court.x0 - 5 ? 'far' : x < L.hytWest ? 'mid' : x < -42 ? 'west' : 'east';
+  return x > 70 ? 'xf' : x < L.court.x0 - 5 ? 'far' : x < L.hytWest ? 'mid' : x < -42 ? 'west' : 'east';
 }
 
 const ui = createUI({
@@ -416,8 +422,8 @@ function frame() {
     const mode = camera.position.y > 120
       ? 'all'
       : high
-      ? tx < -150 ? 'wideW' : tx > -120 ? 'wide' : shadowMode.startsWith('wide') ? shadowMode : tx < -135 ? 'wideW' : 'wide'
-      : tx < -311 ? (controls.target.z < -14 ? 'mz' : 'xq') : tx < -212 && tx > -303 ? 'mid' : tx > -200 && tx < -72 ? 'west' : tx > -56 ? 'east' : shadowMode.startsWith('wide') || shadowMode === 'all' ? (tx < -206 ? 'mid' : tx < -64 ? 'west' : 'east') : shadowMode === 'xq' || shadowMode === 'mz' ? (tx < -303 ? shadowMode : 'mid') : shadowMode;
+      ? tx > 90 ? 'wideE' : tx < -150 ? 'wideW' : tx > -120 ? 'wide' : shadowMode.startsWith('wide') ? shadowMode : tx < -135 ? 'wideW' : 'wide'
+      : tx > 205 ? 'fh' : tx > 80 ? 'xfs' : tx < -311 ? (controls.target.z < -14 ? 'mz' : 'xq') : tx < -212 && tx > -303 ? 'mid' : tx > -200 && tx < -72 ? 'west' : tx > -56 && tx < 70 ? 'east' : shadowMode === 'fh' || shadowMode === 'xfs' ? (tx > 75 ? shadowMode : 'east') : shadowMode.startsWith('wide') || shadowMode === 'all' ? (tx < -206 ? 'mid' : tx < -64 ? 'west' : 'east') : shadowMode === 'xq' || shadowMode === 'mz' ? (tx < -303 ? shadowMode : 'mid') : shadowMode;
     if (mode !== shadowMode) {
       shadowMode = mode;
       if (env.focusShadow(mode)) shadowDirty = true;

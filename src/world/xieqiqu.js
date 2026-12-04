@@ -21,7 +21,7 @@ import { RIM, arcWall, polyRoof, ringOf } from './fangwaiguan.js';
  */
 
 /** 券洞上方的一块墙：下边挖去半圆。单位宽 1（−0.5…0.5），高 0.72，用时横向缩放 */
-function archHead() {
+export function archHead() {
   const pts = [[-0.5, 0], [-0.5, 0.72], [0.5, 0.72], [0.5, 0]];
   const a = 0.4;
   pts.push([a, 0]);

@@ -34,14 +34,21 @@ const KEYS_FAR = [
   { p: 0.7, pos: [-324, 9, 96], tgt: [-338, 7, 50] },
   { p: 1.0, pos: [-325, 12.5, 106], tgt: [-338, 7, 52] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR };
+// 线法山：从山门里、山脚矮墙前的低机位后退升起 —— 终点接近铜版画《线法山正面》的取景
+const KEYS_XF = [
+  { p: 0.0, pos: [99, 2.2, 37.5], tgt: [144, 5.5, 35.4] },
+  { p: 0.35, pos: [100, 4, 40], tgt: [144, 6.5, 35] },
+  { p: 0.7, pos: [101.5, 6.2, 44], tgt: [144, 7.5, 34.5] },
+  { p: 1.0, pos: [99.5, 7.6, 47], tgt: [144, 7.5, 34] },
+];
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
 const HY = L.hyt;
 const OBSTACLES = [
-  [HY.x - 10, HY.x + 7.5, HY.z - 24, HY.z + 24, 22], // 海晏堂正楼（屋脊约 18 米）
+  [HY.x - 10, HY.x + 7.5, HY.z - 27, HY.z + 27, 22], // 海晏堂正楼（屋脊约 18 米）
   [HY.x + 24, L.plaza.x0 + 3, HY.z - 13, HY.z + 13, 17], // 蓄水楼（两头水车房的屋脊约 14.5 米）
   [L.court.x1 - 9, L.court.x1 + 19, -50, 66, 18], // 两院之间的墙和树（最高的 13 米多）
   [-30, 30, -46, -8, 30], // 远瀛观
@@ -61,6 +68,14 @@ const OBSTACLES = [
   [L.west2.x0, L.west2.x1, -22, 2, 18], // 花园门以南、甬路以北的树
   [L.west2.x0, -352, 2, L.west2.z1, 18], // 谐奇趣以西的树
   [-323, L.west2.x1, 14, L.west2.z1, 18], // 谐奇趣以东的树
+  // 东段
+  [28, L.site.x1, L.site.z0, L.site.z1, 18], // 大水法这一院东边的树（盛时沿墙两行，今天是自生的）
+  [L.site.x1, L.xf.gateX + 1.5, L.east.z0, L.east.z1, 18], // 东墙外、线法山门前：盛时是修剪树阵和山门，今天是十几米高的林子
+  [L.xf.hillX - 36, L.xf.hillX + 36, L.east.z0, L.east.z1, 30], // 线法山（山高 8 米，亭顶约 22 米；今天山上的树梢约 22 米）
+  [L.xf.egateX - 5, L.xf.egateX + 26, L.east.z0, L.east.z1, 18], // 东门和门外的叠石、树
+  [L.xf.lakeX0 - 12, L.east.x1, L.east.z0 - 4, L.xf.z - L.xf.lakeHW - 2, 18], // 方河北岸的树
+  [L.xf.lakeX0 - 12, L.east.x1, L.xf.z + L.xf.lakeHW + 2, L.east.z1 + 4, 18], // 方河南岸的树
+  [L.xf.lakeX1 + 6, L.east.x1, L.east.z0, L.east.z1, 14], // 线法画的布景墙和两座小楼
 ];
 
 // 固定机位。hero 和 hyt 是两个院子各自的"随复原进度走"的机位，取各自那条运镜上当前进度的位置
@@ -76,7 +91,9 @@ export const VIEWS = [
   { id: 'yql', name: '养雀笼', pos: [-271, 4.4, 10.5], tgt: [-301, 4.8, 8] },
   { id: 'xqq', name: '谐奇趣' },
   { id: 'maze', name: '黄花阵', pos: [-343.5, 27, -1], tgt: [-343.5, 1, -62] }, // 铜版画《花园正面》也是从南面高处往北看的
-  { id: 'aerial', name: '鸟瞰全景', pos: [-172, 262, 268], tgt: [-172, 0, 0] },
+  { id: 'xfs', name: '线法山' },
+  { id: 'xfh', name: '线法画', pos: [262, 7.5, 35.4], tgt: [400, 3.5, 35.4] }, // 铜版画《湖东线法画》也是从河面上往东看的
+  { id: 'aerial', name: '鸟瞰全景', pos: [32, 470, 520], tgt: [32, 0, 14] },
 ];
 
 /**

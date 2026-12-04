@@ -27,7 +27,9 @@ export function buildEnclosure(pieces) {
     });
   };
   run(S.x0, S.z0, S.x1, S.z0);
-  run(S.x1, S.z0, S.x1, S.z1);
+  // 东墙：大水法广场上那条横路从这里出去，通线法山门（这个豁口开在哪里是我定的）
+  run(S.x1, S.z0, S.x1, L.xf.z - 4.5);
+  run(S.x1, L.xf.z + 4.5, S.x1, S.z1);
   run(S.x1, S.z1, S.x0, S.z1);
   // 两院之间不设墙（蓄水楼横跨在这条线上，见 layout.js 的说明）；东院比西院南北各宽出一截，只在这两处补上转折的短墙
   const C = L.court;
@@ -71,4 +73,15 @@ export function buildEnclosure(pieces) {
   seg('w2-7', W2.x1, W2.z1, W2.x1, C.z1);
   seg('w2-8', W2.x1, C.z0, W2.x1, M.z - 12);
   seg('w2-9', W2.x1, M.z - 12, W2.x1, W2.z0);
+  // 东段（线法山、方河、线法画）：南北两道长墙和最东头一道。位置是我定的；每五十米上下一段，各归各的一片
+  const E = L.east;
+  const NE = 8;
+  for (let k = 0; k < NE; k++) {
+    const xa = E.x0 + ((E.x1 - E.x0) * k) / NE;
+    const xb = E.x0 + ((E.x1 - E.x0) * (k + 1)) / NE;
+    seg('e-n' + k, xa, E.z0, xb, E.z0);
+    seg('e-s' + k, xb, E.z1, xa, E.z1);
+  }
+  seg('e-e0', E.x1, E.z0, E.x1, L.xf.z);
+  seg('e-e1', E.x1, L.xf.z, E.x1, E.z1);
 }
