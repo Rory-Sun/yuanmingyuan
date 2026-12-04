@@ -239,7 +239,7 @@ function setQuality(name, remember = false) {
 // 镜头正看着哪一带：东院（大水法）、西院（海晏堂）、再往西（方外观、五竹亭、养雀笼）
 function regionOf() {
   const x = controls.target.x;
-  return x > 70 ? 'xf' : x < L.court.x0 - 5 ? 'far' : x < L.hytWest ? 'mid' : x < -42 ? 'west' : 'east';
+  return x > 70 ? 'xf' : x < L.court.x0 - 5 ? 'far' : x < L.hytWest ? 'mid' : x < -58 ? 'west' : 'east';
 }
 
 const ui = createUI({
@@ -422,8 +422,8 @@ function frame() {
     const mode = camera.position.y > 120
       ? 'all'
       : high
-      ? tx > 90 ? 'wideE' : tx < -150 ? 'wideW' : tx > -120 ? 'wide' : shadowMode.startsWith('wide') ? shadowMode : tx < -135 ? 'wideW' : 'wide'
-      : tx > 205 ? 'fh' : tx > 80 ? 'xfs' : tx < -311 ? (controls.target.z < -14 ? 'mz' : 'xq') : tx < -212 && tx > -303 ? 'mid' : tx > -200 && tx < -72 ? 'west' : tx > -56 && tx < 70 ? 'east' : shadowMode === 'fh' || shadowMode === 'xfs' ? (tx > 75 ? shadowMode : 'east') : shadowMode.startsWith('wide') || shadowMode === 'all' ? (tx < -206 ? 'mid' : tx < -64 ? 'west' : 'east') : shadowMode === 'xq' || shadowMode === 'mz' ? (tx < -303 ? shadowMode : 'mid') : shadowMode;
+      ? tx > 90 ? 'wideE' : tx < -176 ? 'wideW' : tx > -146 ? 'wide' : shadowMode.startsWith('wide') ? shadowMode : tx < -161 ? 'wideW' : 'wide'
+      : tx > 205 ? 'fh' : tx > 80 ? 'xfs' : tx < -337 ? (controls.target.z < 2.5 ? 'mz' : 'xq') : tx < -238 && tx > -329 ? 'mid' : tx > -226 && tx < -72 ? 'west' : tx > -56 && tx < 70 ? 'east' : shadowMode === 'fh' || shadowMode === 'xfs' ? (tx > 75 ? shadowMode : 'east') : shadowMode.startsWith('wide') || shadowMode === 'all' ? (tx < -232 ? 'mid' : tx < -64 ? 'west' : 'east') : shadowMode === 'xq' || shadowMode === 'mz' ? (tx < -329 ? shadowMode : 'mid') : shadowMode;
     if (mode !== shadowMode) {
       shadowMode = mode;
       if (env.focusShadow(mode)) shadowDirty = true;

@@ -22,7 +22,7 @@ const FATE = { survive: 0, debris: 1, rise: 2, pop: 3, rubble: 4 };
 // 几个区各自的包围球（含散落的碎石和飞行途中的石块）
 const REGIONS = {
   east: new THREE.Sphere(new THREE.Vector3(0, 8, 8), 112),
-  west: new THREE.Sphere(new THREE.Vector3(-134, 8, 8), 98),
+  west: new THREE.Sphere(new THREE.Vector3(-160, 8, 24.5), 98),
 };
 
 const _m = new THREE.Matrix4();

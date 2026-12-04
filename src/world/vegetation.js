@@ -941,14 +941,14 @@ function createBlades(scene, groundUniforms) {
         vec4 bM = vec4( 0.0 );
         if ( bUv.x > 0.0 && bUv.x < 1.0 && bUv.y > 0.0 && bUv.y < 1.0 ) bM = textureLod( uGMask, bUv, 0.0 );
         // 与地面同一道"潮水"：复原漫过之处，荒草换成草坪
-        float bL = clamp( ( uGroundP * 330.0 - length( bC - vec2( clamp( bC.x, -300.0, 0.0 ), 14.0 ) ) ) / 46.0, 0.0, 1.0 );
+        float bL = clamp( ( uGroundP * 330.0 - length( bC - vec2( clamp( bC.x, ${L.yql.x.toFixed(1)}, 0.0 ), ${(L.hyt.z - 4).toFixed(1)} ) ) ) / 46.0, 0.0, 1.0 );
         bL = bL * bL * ( 3.0 - 2.0 * bL );
         float bTall = mix( 0.14, 0.4, aSeed.z ) * step( aSeed.w, 0.42 ); // 荒草：稀，高矮不齐
         float bRuin = bTall * ( 1.0 - 0.92 * bM.b );
         float bRest = mix( bTall * 0.7, mix( 0.055, 0.105, aSeed.z ), bM.g ) * ( 1.0 - bM.r );
         float bH = mix( bRuin, bRest, bL );
         bH *= 1.0 - smoothstep( bT * 0.34, bT * 0.48, bD ); // 方砖的边上渐渐矮下去，看不出边界
-        bH *= 1.0 - smoothstep( 96.0, 104.0, length( bC - vec2( clamp( bC.x, -330.0, 0.0 ), 8.0 ) ) ); // 场地之外是起伏的土山
+        bH *= 1.0 - smoothstep( 96.0, 104.0, length( bC - vec2( clamp( bC.x, ${(L.apronX + 10).toFixed(1)}, 0.0 ), ${L.hyt.z.toFixed(1)} ) ) ); // 场地之外是起伏的土山
         bH *= 1.0 - step( uTer.x - uTerM, bC.x ) * step( bC.x, uTer.z + uTerM ) * step( uTer.y - uTerM, bC.y ) * step( bC.y, uTer.w + uTerM );
         float bA = aSeed.w * 6.2832;
         float bCa = cos( bA );
@@ -1015,24 +1015,24 @@ export function createVegetation(scene, ground, groundUniforms) {
     (x > T.x0 - 1 && x < T.x1 + 1 && z > T.z0 - 1 && z < T.z1 + 1) ||
     (Math.abs(x) < 17 && z > -32 && z < 22) ||
     (Math.abs(x) < 15 && z > 48 && z < 60) ||
-    (z > 22 && z < 35 && Math.abs(x) < 60) ||
+    (z > L.towers[0].z + 2 && z < L.towers[0].z + 13 && Math.abs(x) < 60) || // 池南那条东西向的游人道
     (Math.abs(x) < 12 && z > 20 && z < 50) || // 中轴：游人从大水法走到观水法的路（镜头在这两处之间飞也走这里）
-    L.towers.some((t) => Math.hypot(x - t.x, z - t.z) < 6);
+    L.towers.some((t) => Math.hypot(x - t.x, z - t.z) < L.towerPoolR + 1.5);
 
   // 蓄水楼和楼北的花园占的地方（盛时、今天都不长大树：今天这里是土台和游人道）
-  const resClear = (x, z) => x > -101 && x < -35 && z > -33 && z < 40; // 南边一直清到楼南通往东院的那条路
+  const resClear = (x, z) => x > HY.x + 21 && x < HY.x + 87 && z > HY.z - 41 && z < HY.z + 32; // 南边一直清到楼南通往东院的那条路
 
   // 机位之间直线飞行要经过的几条走廊（遗址态）：石龛前往西、方外观那一院的东西向游人道、海晏堂池前斜着飞去养雀笼的一线、养雀笼机位四周
   const flightClear = (x, z) =>
     (x > -40 && x < -17 && Math.abs(z - 13) < 5) ||
-    (x > -30 && x < -10 && Math.abs(z - 46) < 7) ||
-    (x < -170 && x > -300 && Math.abs(z - 8) < 11) ||
-    (x < -169 && x > -271 && Math.abs(z - (22 - (x + 169) * -0.1127)) < 6) ||
-    Math.hypot(x + 271, z - 10.5) < 12 ||
-    (x < -280 && x > -331 && Math.abs(z - 73.5) < 8) || // 谐奇趣月台往东院起飞的一线
-    (x > 5 && x < 64 && Math.abs(z - (50.6 - 0.132 * x)) < 5) || // 御座往东飞去线法山的一线
-    (x >= 64 && x < 100 && z > 32.5 - (99 - x) * 0.42 && z < 44.5) || // 线法山门遗址往西起飞的一扇（正好是今天那条土路两边）
-    (x > 95 && x < 114 && z > 29 && z < 53); // 线法山门里、山脚前："线法山"机位站的地方
+    (x > -30 && x < -10 && Math.abs(z - 49) < 10) ||
+    (x < -196 && x > -326 && Math.abs(z - 24.5) < 11) ||
+    (x < -195 && x > -297 && Math.abs(z - (38.5 - (x + 195) * -0.1127)) < 6) ||
+    Math.hypot(x + 297, z - 27) < 12 ||
+    (x < -306 && x > -357 && Math.abs(z - 90) < 8) || // 谐奇趣月台往东院起飞的一线
+    (x > 5 && x < 64 && Math.abs(z - (50.6 - 0.343 * x)) < 5) || // 御座往东飞去线法山的一线
+    (x >= 64 && x < 100 && z > 11.6 - (99 - x) * 0.42 && z < 23.6) || // 线法山门遗址往西起飞的一扇（正好是今天那条土路两边）
+    (x > 95 && x < 114 && z > 8.1 && z < 32.1); // 线法山门里、山脚前："线法山"机位站的地方
   const density = createNoise2D(4711);
   const W2 = L.west2;
   let w2Own = false;
@@ -1052,7 +1052,7 @@ export function createVegetation(scene, ground, groundUniforms) {
     if (!w2Own && x > W2.x0 - 3 && x < W2.x1 && z > W2.z0 - 3 && z < W2.z1 + 3) return;
     // 东段（线法山、方河、线法画）同样另行布置
     if (x > 38 && x < 102 && Math.abs(z - L.xf.z) < 4.2) return; // 出东墙通线法山门的那条路
-    if (life[1] === 1 && x > -302 && x < -278 && z > 92 && z < 112) return; // 谐奇趣机位往东起飞的一线（盛时）
+    if (life[1] === 1 && x > -328 && x < -304 && z > 108.5 && z < 128.5) return; // 谐奇趣机位往东起飞的一线（盛时）
     if (!eOwn && x > EA.x0 && x < EA.x1 + 3 && z > EA.z0 - 3 && z < EA.z1 + 3) return;
     list[kind][v].push(item);
   };
@@ -1167,8 +1167,8 @@ export function createVegetation(scene, ground, groundUniforms) {
     // 院子外面、西头的林带：原来的林带是绕着大水法撒的，到这边已经稀了，补一圈把地平线遮住
     placed = 0;
     for (let i = 0; i < 4000 && placed < 300; i++) {
-      const x = rng.range(-520, -180);
-      const z = rng.range(-190, 206);
+      const x = rng.range(-546, -206);
+      const z = rng.range(-173.5, 222.5);
       if (x > CT.x0 - 3 && z > CT.z0 - 3 && z < CT.z1 + 3) continue;
       if (x > L.apronX - 4 && z > Y.z - 32 && z < Y.z + 56) continue;
       const dx = Math.max(CT.x0 - x, 0);
@@ -1238,8 +1238,8 @@ export function createVegetation(scene, ground, groundUniforms) {
     // 院子外面的林带：北面的土山上、西面和南面都要有树把地平线遮住
     placed = 0;
     for (let i = 0; i < 6000 && placed < 420; i++) {
-      const x = rng.range(-560, -296);
-      const z = rng.range(-300, 270);
+      const x = rng.range(-586, -322);
+      const z = rng.range(-283.5, 286.5);
       if (x > CT.x0 - 3 && z > CT.z0 - 3 && z < CT.z1 + 3) continue;
       const dx = Math.max(W2.x0 - x, 0, x - W2.x1);
       const dz = Math.max(W2.z0 - z, 0, z - W2.z1);
@@ -1280,7 +1280,7 @@ export function createVegetation(scene, ground, groundUniforms) {
       (onHill(x, z, 6) && !onHill(x, z, -1.5)) || // 山脚的矮墙和绕山的路
       (onHill(x, z) && hillOnPath(x, z, 1.1)) ||
       (x > XF.egateX && x < XF.egateX + 24 && Math.abs(z - XF.z) < 27) || // 东门外的修剪树和叠石
-      (x > XF.lakeX1 && Math.abs(z - XF.z) < 36 - Math.max(0, x - XF.flatX0) * 0.1); // 线法画的戏台
+      (x > XF.lakeX1 && Math.abs(z - XF.z) < XF.lakeHW + 16.5 - Math.max(0, x - XF.flatX0) * 0.1); // 线法画的戏台
     let placed = 0;
     for (let i = 0; i < 9000 && placed < 460; i++) {
       const x = rng.range(EA.x0 + 3, EA.x1 - 3);
@@ -1307,16 +1307,24 @@ export function createVegetation(scene, ground, groundUniforms) {
     }
     // 盛时：山上的松柏
     placed = 0;
+    const rngH = new RNG(1016); // 山上的树自己一套随机数：别处的树增减，山上的排布不跟着变
     for (let i = 0; i < 3000 && placed < 125; i++) {
-      const a = rng.range(0, Math.PI * 2);
-      const r = Math.sqrt(rng.range(0.08, 1)) * (XF.hillR - 1.5);
+      const a = rngH.range(0, Math.PI * 2);
+      const r = Math.sqrt(rngH.range(0.08, 1)) * (XF.hillR - 1.5);
       const x = XF.hillX + Math.cos(a) * r;
       const z = XF.z + Math.sin(a) * r;
       if (hillOnPath(x, z, 1.1)) continue;
       // 正东留一道口子：山顶的亭子就是为了往东看线法画的
       if (x > XF.hillX && Math.abs(z - XF.z) < 4 + (x - XF.hillX) * 0.22) continue;
-      if (rng.chance(0.6)) add('pine', x, z, rng.range(5, 8), [0, 1], rng, 0);
-      else add('cypress', x, z, rng.range(5, 8), [0, 1], rng, 0);
+      // 西南也留一道：从山门里（"线法山"机位、铜版画《线法山正面》的取景）望得见山顶的亭子
+      {
+        const cx = XF.gateX + 3.5 - XF.hillX;
+        const cz = 11.6;
+        const t = Math.max(0, Math.min(1, ((x - XF.hillX) * cx + (z - XF.z) * cz) / (cx * cx + cz * cz)));
+        if (Math.hypot(x - XF.hillX - cx * t, z - XF.z - cz * t) < 5) continue;
+      }
+      if (rngH.chance(0.6)) add('pine', x, z, rngH.range(5, 8), [0, 1], rngH, 0);
+      else add('cypress', x, z, rngH.range(5, 8), [0, 1], rngH, 0);
       placed++;
     }
     // 盛时：其余各处
@@ -1356,8 +1364,9 @@ export function createVegetation(scene, ground, groundUniforms) {
     for (const sx of [-1, 1]) {
       for (let z = S.z0 + 6; z < S.z1 - 4; z += 7.5) {
         const x = sx * (S.x1 - 5 + rng.range(-0.6, 0.6));
-        if (!resClear(x, z)) add('cypress', x, z + rng.range(-0.8, 0.8), rng.range(8, 10), [0, 1], rng, 0);
-        if (!builtUp(sx * 49, z) && !resClear(sx * 49, z + 3.5)) add('broadleaf', sx * (49 + rng.range(-1.5, 1.5)), z + 3.5, rng.range(10, 14), [0, 1], rng, 0.5);
+        const link = sx < 0 && Math.abs(z + 1.5 - HY.z) < 13; // 蓄水楼大台阶正对着的这一段不栽：从台阶脚下往东的甬路从这里过
+        if (!resClear(x, z) && !link) add('cypress', x, z + rng.range(-0.8, 0.8), rng.range(8, 10), [0, 1], rng, 0);
+        if (!builtUp(sx * 55, z) && !resClear(sx * 55, z + 3.5) && !link) add('broadleaf', sx * (55 + rng.range(-1.5, 1.5)), z + 3.5, rng.range(10, 14), [0, 1], rng, 0.5);
       }
     }
     for (let x = S.x0 + 8; x < S.x1 - 6; x += 8) {
@@ -1437,7 +1446,7 @@ export function createVegetation(scene, ground, groundUniforms) {
     const z = 12 + Math.sin(a) * r;
     // 有密有疏：一片长得旺，一片几乎是光地；游人踩实的土路上草稀，石缝、土台、池底草密
     let d = 0.1 + 0.95 * sstep(-0.3, 0.3, gn.fbm(x * 0.05 + 2, z * 0.05 + 7, 256, 3, 0.55));
-    if (z > 24 && z < 33) d *= 0.22;
+    if (z > L.towers[0].z + 3 && z < L.towers[0].z + 12) d *= 0.22;
     if (Math.abs(x) < 4 && z > 30 && z < 52) d *= 0.3;
     if (grng.next() > d) continue;
     const big = grng.next();
@@ -1457,9 +1466,9 @@ export function createVegetation(scene, ground, groundUniforms) {
     const a = grng.range(0, Math.PI * 2);
     const r = Math.pow(grng.next(), 0.7) * 46;
     const x = L.fwg.x + Math.cos(a) * r;
-    const z = 4 + Math.sin(a) * r;
+    const z = L.fwg.z + 10 + Math.sin(a) * r;
     let d = 0.1 + 0.95 * sstep(-0.3, 0.3, gn.fbm(x * 0.05 + 2, z * 0.05 + 7, 256, 3, 0.55));
-    if (Math.abs(z - 8) < 3) d *= 0.15;
+    if (Math.abs(z - L.hyt.z) < 3) d *= 0.15;
     if (grng.next() > d) continue;
     const big = grng.next();
     const kind = grng.next();

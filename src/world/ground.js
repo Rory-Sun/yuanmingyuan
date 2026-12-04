@@ -4,7 +4,7 @@ import { L, distToAxis, poolOutline, moundRuinHeight, hillHeight } from './layou
 
 // 地面遮罩覆盖的世界范围（正方形）
 // 每米 5 个像素
-const MASK = { x0: -400, z0: -140, w: 860, h: 260, k: 4 };
+const MASK = { x0: -430, z0: -140, w: 890, h: 300, k: 4 };
 
 const smooth = (a, b, t) => {
   const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -63,7 +63,8 @@ function drawMask() {
   poly(gR, poolOutline(120, 3.4, 0)); // 池畔（外缘取平滑的椭圆，不跟着菊花瓣起伏）
   rect(gR, -14.5, L.niche.baseZ0, 14.5, 4.2); // 石龛前
   rect(gR, -2.7, 17, 2.7, 50); // 中轴御路
-  rect(gR, P.x0 + 2, 33.4, P.x1 - 2, 37.4); // 东西横路
+  const TZ = L.towers[0].z; // 两座喷水塔和水池在一条东西线上（遗址），广场的东西横路就走这条线，往东一直通到线法山
+  rect(gR, P.x0 + 2, TZ - 2, P.x1 - 2, TZ + 2); // 东西横路
   for (const t of L.towers) {
     disc(gR, t.x, t.z, L.towerPoolR + 3.4); // 喷水塔环路
   }
@@ -77,11 +78,12 @@ function drawMask() {
   const H = L.hyt;
   const C = L.court;
   rect(gR, H.x + 6.5, H.z - 5.3, H.x + 25.6, H.z + 5.3); // 正楼与蓄水楼之间的小院
-  rect(gR, -44.5, H.z - 12.5, P.x0 + 5, H.z + 12.5); // 蓄水楼东头大台阶落脚处，接上东院的边路
+  rect(gR, H.x + 77.5, H.z - 12.5, H.x + 86, H.z + 12.5); // 蓄水楼东头大台阶落脚处
+  rect(gR, H.x + 84, H.z - 2, P.x0 + 5, H.z + 2); // 从台阶脚下往东一条甬路，接上大水法这一院的边路（两院之间隔着二十多米，遗址上这一段今天是树和现代的路，原来怎么接的不清楚）
   rect(gR, H.x - 10, H.z - H.w / 2 - 6, H.x + 12, H.z - H.w / 2 - 2); // 楼北的路
   rect(gR, H.x + 8, H.z - H.w / 2 - 6, H.x + 12, H.z - 12); // 拐向蓄水楼北的花园
   rect(gR, H.x + 8, H.z - 15.2, P.x0 + 5, H.z - 12); // 花园里贴着蓄水楼北面的一条路，往东通到东院
-  for (const [gx, gz, gr] of [[-91.55, -16.5, 6.2], [-71.45, -22, 8.4], [-51.75, -17.7, 6.2]]) disc(gR, gx, gz, gr); // 花园三个喷泉池的池畔（位置同 haiyantang.js）
+  for (const [gx, gz, gr] of [[30.45, -24.5, 6.2], [50.55, -30, 8.4], [70.25, -25.7, 6.2]]) disc(gR, H.x + gx, H.z + gz, gr); // 花园三个喷泉池的池畔（位置同 haiyantang.js）
   rect(gR, H.x - 10, H.z + H.w / 2 + 2, P.x0 + 5, H.z + H.w / 2 + 6); // 楼南的路，一直通到东院的横路
   rect(gR, H.x - 46, H.z - 30, H.x - 6, H.z + 30); // 楼前月台
   disc(gR, H.x - 46, H.z, 30);
@@ -142,7 +144,7 @@ function drawMask() {
   rect(gR, XF.hillX + XF.hillR + 3, XF.z - 2, XF.lakeX0 - 2, XF.z + 2);
   rect(gR, XF.egateX - 4, XF.z - 9, XF.egateX + 4, XF.z + 9);
   rect(gR, XF.lakeX0 - 7, XF.z - XF.lakeHW - 5, XF.lakeX1 + 5, XF.z + XF.lakeHW + 5);
-  rect(gR, XF.lakeX1, XF.z - 33, XF.backX, XF.z + 33);
+  rect(gR, XF.lakeX1, XF.z - XF.lakeHW - 16, XF.backX, XF.z + XF.lakeHW + 16);
 
   // ---- G：草坪（广场内除铺地以外的部分；着色器里铺地优先） ----
   rect(gG, P.x0, P.z0, P.x1, P.z1);
@@ -154,7 +156,7 @@ function drawMask() {
 
   // ---- B：遗址上的裸土 ----
   gB.filter = 'blur(10px)';
-  rect(gB, -70, 24, 70, 33); // 游人走出来的东西向土路
+  rect(gB, -70, TZ + 3, 70, TZ + 12); // 游人走出来的东西向土路（池南到树荫之间）
   poly(gB, poolOutline(60, 1.5)); // 干涸的水池
   rect(gB, -16, -3, 16, 5);
   line(gB, 0, 30, 0, 56, 9);
@@ -163,8 +165,8 @@ function drawMask() {
   // 海晏堂遗址：楼前的大蚌壳一带被游人踩实，蓄水楼的土台四周也是裸土
   rect(gB, H.x - 40, H.z - 18, H.x - 4, H.z + 18);
   rect(gB, H.x + 20, H.z - 14, P.x0 + 2, H.z + 14);
-  for (const [gx, gz] of [[-91.55, -16.5], [-51.75, -17.7]]) disc(gB, gx, gz, 5.5); // 花园里两个还认得出的池子
-  line(gB, C.x1 + 6, 28, H.x - 30, H.z + 22, 7); // 从东院过来的游人道
+  for (const [gx, gz] of [[30.45, -24.5], [70.25, -25.7]]) disc(gB, H.x + gx, H.z + gz, 5.5); // 花园里两个还认得出的池子
+  line(gB, C.x1 + 6, TZ + 8, H.x - 30, H.z + 22, 7); // 从东院过来的游人道
   // 方外观遗址：石柱四周和门前的桥一带是清理出来的裸土；水沟是考古清出来的一道浅槽；养雀笼原址今天是露天堆放石构件的场地
   rect(gB, F.x - 16, F.z - 13, F.x + 16, F.z + 9);
   rect(gB, F.x - 6, F.z + 9, F.x + 24, F.z + 22);
@@ -292,13 +294,13 @@ gRest *= 1.0 - 0.4 * smoothstep( 0.04, 0.3, gm.r ) * ( 1.0 - smoothstep( 0.3, 0.
 float gLawnK = gm.g * ( 1.0 - gm.r );
 
 // 栽了树的范围以外：不是一马平川的草地，而是成片的林子 —— 用几十米见方的深色块来暗示树冠连成的一片
-float gAx = min( min( length( gp - vec2( clamp( gp.x, -330.0, 0.0 ), 8.0 ) ), length( gp - vec2( -338.0, clamp( gp.y, -104.0, 84.0 ) ) ) ), length( gp - vec2( clamp( gp.x, 0.0, 440.0 ), 35.4 ) ) );
+float gAx = min( min( length( gp - vec2( clamp( gp.x, ${(L.apronX + 10).toFixed(1)}, 0.0 ), ${L.hyt.z.toFixed(1)} ) ), length( gp - vec2( ${L.xqq.x.toFixed(1)}, clamp( gp.y, ${(L.maze.z - 35).toFixed(1)}, ${(L.xqq.z + 38).toFixed(1)} ) ) ) ), length( gp - vec2( clamp( gp.x, 0.0, 440.0 ), ${L.xf.z.toFixed(1)} ) ) );
 float gWood = smoothstep( 0.4, 0.58, g3.b * 0.55 + g2.b * 0.45 ) * smoothstep( 84.0, 170.0, gAx ) * 0.85;
 gRuin = mix( gRuin, vec3( 0.075, 0.062, 0.03 ) * ( 0.6 + 0.8 * g1.b ), gWood );
 gRest = mix( gRest, vec3( 0.036, 0.062, 0.024 ) * ( 0.6 + 0.8 * g1.b ), gWood );
 
 // 复原像潮水一样从中轴向四周漫开
-float gDist = min( min( length( gp - vec2( clamp( gp.x, -300.0, 0.0 ), 14.0 ) ), length( gp - vec2( -340.0, clamp( gp.y, -70.0, 50.0 ) ) ) ), length( gp - vec2( clamp( gp.x, 0.0, 420.0 ), 35.4 ) ) ); // 从大水法到养雀笼的整条中轴，加上谐奇趣到黄花阵的那一段
+float gDist = min( min( length( gp - vec2( clamp( gp.x, ${L.yql.x.toFixed(1)}, 0.0 ), ${(L.hyt.z - 4).toFixed(1)} ) ), length( gp - vec2( ${(L.xqq.x - 2).toFixed(1)}, clamp( gp.y, ${L.maze.z.toFixed(1)}, ${(L.xqq.z + 4).toFixed(1)} ) ) ) ), length( gp - vec2( clamp( gp.x, 0.0, 420.0 ), ${L.xf.z.toFixed(1)} ) ) ); // 从大水法到养雀笼的整条中轴，加上谐奇趣到黄花阵的那一段
 // 到最后一口气漫到天边：否则三百米以外永远是深秋的枯草，升到高处一眼就看到园子外面一圈黄地
 float gRad = uGroundP * 330.0 + pow( uGroundP, 7.0 ) * 1900.0;
 float gL = clamp( ( gRad - gDist ) / ( 46.0 + gDist * 0.12 ), 0.0, 1.0 );

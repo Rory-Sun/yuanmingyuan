@@ -27,7 +27,7 @@ export function buildEnclosure(pieces) {
     });
   };
   run(S.x0, S.z0, S.x1, S.z0);
-  // 东墙：大水法广场上那条横路从这里出去，通线法山门（这个豁口开在哪里是我定的）
+  // 东墙：两座喷水塔那条线上的横路从这里出去，通线法山门（遗址上往东的土路就在这条线上；豁口多宽是我定的）
   run(S.x1, S.z0, S.x1, L.xf.z - 4.5);
   run(S.x1, L.xf.z + 4.5, S.x1, S.z1);
   run(S.x1, S.z1, S.x0, S.z1);

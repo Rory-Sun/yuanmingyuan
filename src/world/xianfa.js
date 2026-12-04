@@ -381,7 +381,7 @@ export function buildXianfa(pieces) {
     for (let k = 0; k < 7; k++) {
       const len = 13 - k * 0.5;
       const h0 = 7.4 - k * 0.52;
-      const inner = 23.5 - k * 2.85;
+      const inner = X.lakeHW + 2 - k * 3.5; // 头一道的开口比河面略宽，一道比一道窄
       const ang = (28 * Math.PI) / 180;
       const fade = k / 6;
       for (const s of [-1, 1]) {
@@ -430,7 +430,7 @@ export function buildXianfa(pieces) {
 
     // 【铜版画·湖东线法画】布景两侧、临河各一座券门小楼：一格格的石墙，大券洞，四坡尖顶上立宝珠
     for (const s of [-1, 1]) {
-      root.at({ x: X.lakeX1 + 13, z: EZ + s * 26.5, ry: -Math.PI / 2, region: s < 0 ? 'xfhN' : 'xfhS', mat: 'stone', group: 'xf-wall' }, (b) => {
+      root.at({ x: X.lakeX1 + 13, z: EZ + s * (X.lakeHW + 5), ry: -Math.PI / 2, region: s < 0 ? 'xfhN' : 'xfhS', mat: 'stone', group: 'xf-wall' }, (b) => {
         const W = 7.6;
         const D = 5.6;
         const PHt = 4.4;
