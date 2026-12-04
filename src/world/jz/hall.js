@@ -147,6 +147,7 @@ export function hall(b, pieces, o) {
   b.add(G(rkey + '-r', () => RR().ridges), { y: eaveY, mat: 'tileGrey', ...ropt });
   b.add(G(rkey + '-s', () => RR().soffit), { y: eaveY, mat: 'soffit', ...ropt, noShadow: true });
   if (roof !== 'yingshan') b.add(G(rkey + '-g', () => RR().gable), { y: eaveY, mat: 'wood', ...ropt });
+  if (roof !== 'yingshan') b.add(G(rkey + '-au', () => RR().gold), { y: eaveY, mat: 'gold', ...ropt, noShadow: true }); // 梅花钉、绶带
   if (gableWalls) {
     // 山墙：从地面一直到屋面底下的五边形
     const gw = G(rkey + '-wall', () => {

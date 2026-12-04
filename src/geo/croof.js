@@ -238,6 +238,7 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
 
   // ---- 山花板与博风板（歇山、悬山）----
   const gableParts = [];
+  const goldParts = [];
   if (hip || type === 'xuanshan') {
     const z0 = hip ? hd - g : hd - 0.05;
     const y0 = hip ? H(g / hd) : H(0.05 / hd) - 0.3;
@@ -270,9 +271,52 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
       gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       gg.computeVertexNormals();
       gableParts.push(gg);
+      // 博缝板上的梅花钉：每隔一米多一簇五枚，贴金
+      const xs2 = sx * (gx + (hip ? -0.1 : 0.04) + sx * 0.015);
+      const len = z0 * 2;
+      const nc = Math.max(2, Math.round(len / 1.15));
+      for (let k = 0; k <= nc; k++) {
+        const zc = -z0 + 0.35 + (k / nc) * (len - 0.7);
+        const yc = H((hd - Math.abs(zc)) / hd) - 0.02 - 0.21;
+        for (const [dz, dy] of [[0, 0], [0.075, 0.075], [-0.075, 0.075], [0.075, -0.075], [-0.075, -0.075]]) {
+          const st = new THREE.SphereGeometry(0.032, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2);
+          st.rotateZ(-sx * Math.PI / 2); // 半球朝外
+          st.translate(xs2, yc + dy, zc + dz);
+          goldParts.push(st);
+        }
+      }
+      // 山花当中一个金色的绶带：一枚圆盘、两条垂带（只有歇山、山花够大才做）
+      if (hip && rise - y0 > 1.2) {
+        const xh = sx * (gx - 0.22 + 0.025);
+        const yc = y0 + (rise - y0) * 0.5;
+        const R = Math.min(0.4, (rise - y0) * 0.16);
+        const disc = new THREE.CylinderGeometry(R, R, 0.03, 18);
+        disc.rotateZ(Math.PI / 2);
+        disc.translate(xh, yc, 0);
+        goldParts.push(disc);
+        // 山花结带：圆盘两边各一个扁圆的结，下面两条飘带，先陡后缓地往两边飘下去
+        const seg = (z0b, y0b, ang, len, wd, s2) => {
+          const bx = new THREE.BoxGeometry(0.03, wd, len);
+          bx.rotateX(s2 * ang); // +z 的一头往下
+          bx.translate(xh, yc + y0b - Math.sin(ang) * len * 0.5, s2 * (z0b + Math.cos(ang) * len * 0.5));
+          goldParts.push(bx);
+          return [z0b + Math.cos(ang) * len, y0b - Math.sin(ang) * len];
+        };
+        for (const s2 of [-1, 1]) {
+          const lp = new THREE.CylinderGeometry(R * 0.62, R * 0.62, 0.03, 16);
+          lp.rotateZ(Math.PI / 2);
+          lp.scale(1, 0.55, 1);
+          lp.rotateX(-s2 * 0.3);
+          lp.translate(xh, yc + R * 0.12, s2 * R * 1.3);
+          goldParts.push(lp);
+          const [z1, y1] = seg(R * 0.3, -R * 0.75, 1.1, R * 1.6, R * 0.26, s2);
+          seg(z1 - 0.02, y1 + 0.02, 0.55, R * 1.4, R * 0.34, s2);
+        }
+      }
     }
   }
   const gable = gableParts.length ? merge(gableParts) : null;
+  const gold = goldParts.length ? merge(goldParts.map((g) => (g.deleteAttribute('uv'), g.index ? g.toNonIndexed() : g))) : null;
 
   // ---- 檐底 ----
   const over = Math.min(hd * 0.5, 1.5);
@@ -339,7 +383,7 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
   soffit.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
   soffit.computeVertexNormals();
 
-  return { tiles, ridges, gable, soffit, surf: (x, z) => surf(x, z).clone(), H, gx };
+  return { tiles, ridges, gable, gold, soffit, surf: (x, z) => surf(x, z).clone(), H, gx };
 }
 
 /**
