@@ -20,7 +20,15 @@ const KEYS_WEST = [
   { p: 0.7, pos: [-184, 9.2, 17], tgt: [-133.5, 5.0, 8] },
   { p: 1.0, pos: [-188, 11, 14], tgt: [-132, 5.0, 8] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST };
+// 方外观：从门前桥南的低机位后退升起。镜头一直在水沟以南、通往五竹亭的那条直路东侧
+const KEYS_MID = [
+  { p: 0.0, pos: [-212.5, 2.4, 13], tgt: [-220.7, 3.4, -8] },
+  { p: 0.35, pos: [-211.5, 3.6, 17], tgt: [-220.7, 4.2, -8] },
+  { p: 0.7, pos: [-210, 5.6, 23], tgt: [-220.7, 5.2, -9] },
+  { p: 1.0, pos: [-209, 6.6, 27], tgt: [-220.7, 5.6, -9] },
+];
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -31,6 +39,14 @@ const OBSTACLES = [
   [L.court.x1 - 9, L.court.x1 + 19, -50, 66, 18], // 两院之间的墙和树（最高的 13 米多）
   [-30, 30, -46, -8, 30], // 远瀛观
   [-17, 17, -8, 3.5, 15], // 大水法石龛
+  [L.fwg.x - 10, L.fwg.x + 10, L.fwg.z - 12, L.fwg.z + 2, 17], // 方外观（屋脊约 13 米）
+  [L.zhu.x - 31, L.zhu.x + 31, L.zhu.z - 9, L.zhu.z + 7, 13], // 五竹亭
+  [L.yql.x - 9, L.yql.x + 9, L.yql.z - 24, L.yql.z + 24, 15], // 养雀笼和两翼的鸟笼
+  // 方外观这一院里成片的树（盛时、今天都有，十三四米高）：空着的只有东西向的甬路和三处建筑跟前
+  [-298, -264, -46, 2.5, 18],
+  [-298, -256, 13.5, 62, 18],
+  [-262, -180, -46, -19, 18],
+  [-300, -206, 50, 62, 18],
 ];
 
 // 固定机位。hero 和 hyt 是两个院子各自的"随复原进度走"的机位，取各自那条运镜上当前进度的位置
@@ -41,7 +57,10 @@ export const VIEWS = [
   { id: 'hall', name: '远瀛观', pos: [-10, 7.4, -4.2], tgt: [0, 10.6, -19] },
   { id: 'hyt', name: '海晏堂' },
   { id: 'zodiac', name: '十二生肖', pos: [-173, 14, 8], tgt: [-146, 1.2, 8] }, // 站在池尖外、高一些：看得出两排石台呈"八"字张开，十二道水都落向池心的喷水塔
-  { id: 'aerial', name: '鸟瞰全景', pos: [-78, 96, 140], tgt: [-72, 0, 8] },
+  { id: 'fwg', name: '方外观' },
+  { id: 'zhu', name: '五竹亭', pos: [-213, 8.5, 12.5], tgt: [-220.7, 3.2, 40] }, // 铜版画《竹亭北面》就是从北往南看的
+  { id: 'yql', name: '养雀笼', pos: [-271, 4.4, 10.5], tgt: [-301, 4.8, 8] },
+  { id: 'aerial', name: '鸟瞰全景', pos: [-140, 236, 226], tgt: [-139, 0, -2] },
 ];
 
 /**
@@ -126,8 +145,8 @@ export class Director {
   goView(id, progress) {
     const v = VIEWS.find((x) => x.id === id);
     if (!v) return;
-    if (id === 'hero' || id === 'hyt') {
-      this.keys = id === 'hyt' ? KEYS_WEST : KEYS;
+    if (AUTO_VIEWS[id]) {
+      this.keys = AUTO_VIEWS[id];
       this.poseAt(progress, this.pos, this.tgt);
       this.flyTo(this.pos.toArray(), this.tgt.toArray());
       this.tween.thenAuto = true;

@@ -11,6 +11,7 @@ import { createTextures } from './materials/textures.js';
 import { createMaterials } from './materials/library.js';
 import { getRelief } from './materials/relief.js';
 import { createGround } from './world/ground.js';
+import { L } from './world/layout.js';
 import { Pieces } from './world/pieces.js';
 import { buildDashuifa } from './world/dashuifa.js';
 import { buildTerrace } from './world/terrace.js';
@@ -20,6 +21,7 @@ import { buildGuanshuifa } from './world/guanshuifa.js';
 import { buildGarden } from './world/garden.js';
 import { buildEnclosure } from './world/enclosure.js';
 import { buildHaiyantang } from './world/haiyantang.js';
+import { buildWestGardens } from './world/fangwaiguan.js';
 import { Fountain, setupFountain } from './world/fountain.js';
 import { createVegetation } from './world/vegetation.js';
 import { createUI } from './ui.js';
@@ -111,7 +113,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI * 0.497;
 controls.minDistance = 2;
-controls.maxDistance = 320;
+controls.maxDistance = 380;
 controls.zoomSpeed = 0.7;
 const director = new Director(camera, controls);
 const ambience = new Ambience();
@@ -130,13 +132,14 @@ buildGuanshuifa(pieces);
 buildGarden(pieces);
 buildEnclosure(pieces);
 const hyt = buildHaiyantang(pieces, scene, materials);
+const gardens = buildWestGardens(pieces);
 stage('搭建几何');
 const stats = pieces.build(scene, materials);
 relief.release();
 stage('合批');
 await say('栽树引水');
 const fountain = new Fountain(scene, textures, camera, reflection);
-const drops = setupFountain(fountain, water, niche, hyt);
+const drops = setupFountain(fountain, water, niche, hyt, gardens);
 const vegetation = createVegetation(scene, ground, ground.uniforms);
 stage('喷泉与植被');
 // 倒影里不画：天空（水面那里用环境贴图）、水面自己、贴在水面上的涟漪，
@@ -221,12 +224,18 @@ function setQuality(name, remember = false) {
   }
 }
 
+// 镜头正看着哪一带：东院（大水法）、西院（海晏堂）、再往西（方外观、五竹亭、养雀笼）
+function regionOf() {
+  const x = controls.target.x;
+  return x < L.hytWest ? 'mid' : x < -42 ? 'west' : 'east';
+}
+
 const ui = createUI({
   progress: () => progress,
   playing: () => (anim ? Math.sign(anim.to - anim.from) : 0),
   toggle() {
     // 人在哪个院子，镜头就走哪个院子的复原运镜
-    director.takeOver(controls.target.x < -42 ? 'west' : 'east');
+    director.takeOver(regionOf());
     if (anim ? anim.to > anim.from : progress >= 0.5) play(0, 14);
     else play(1, 22);
   },
@@ -236,7 +245,8 @@ const ui = createUI({
     setProgress(p);
   },
   goView: (id) => director.goView(id, progress),
-  region: () => (controls.target.x < -42 ? 'west' : 'east'),
+  region: regionOf,
+  high: () => camera.position.y > 120,
   flyTo: (pos, tgt) => director.flyTo(pos, tgt),
   setQuality,
   toggleSound: () => ambience.toggle(),
@@ -396,7 +406,12 @@ function frame() {
   // 阴影对准镜头正在看的院子；升到高处俯瞰时放宽到两院
   {
     const tx = controls.target.x;
-    const mode = camera.position.y > 34 ? 'wide' : tx < -72 ? 'west' : tx > -56 ? 'east' : shadowMode;
+    const high = camera.position.y > 34;
+    const mode = camera.position.y > 120
+      ? 'all'
+      : high
+      ? tx < -150 ? 'wideW' : tx > -120 ? 'wide' : shadowMode.startsWith('wide') ? shadowMode : tx < -135 ? 'wideW' : 'wide'
+      : tx < -212 ? 'mid' : tx > -200 && tx < -72 ? 'west' : tx > -56 ? 'east' : shadowMode.startsWith('wide') || shadowMode === 'all' ? (tx < -206 ? 'mid' : tx < -64 ? 'west' : 'east') : shadowMode;
     if (mode !== shadowMode) {
       shadowMode = mode;
       if (env.focusShadow(mode)) shadowDirty = true;

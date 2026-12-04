@@ -74,6 +74,7 @@ export function createMaterials() {
     );
   M.tileBlue = tiles(0x1f4f9a);
   M.tileYellow = tiles(0xd99a1a);
+  M.tileGreen = tiles(0x2f7a4c);
   M.glazeBlue = glaze(0x1f4f9a);
   M.glazeYellow = glaze(0xd99a1a);
   M.glazeGreen = glaze(0x2f7a4c);
@@ -107,6 +108,11 @@ export function createMaterials() {
   // 檐下木构：朱红油饰
   M.wood = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7a2318, roughness: 0.6 }), {
     detailScale: 1.4, bump: 0.15, mottle: 0.12, weather: 0.4, topDirt: 0,
+  });
+
+  // 竹构：五竹亭的柱子、花格（竹子上了清漆的黄褐色；颜色是我定的，没有彩色的图像依据）
+  M.bamboo = patchSurface(new THREE.MeshStandardMaterial({ color: 0xb08d4a, roughness: 0.5 }), {
+    detailScale: 1.6, bump: 0.12, mottle: 0.2, weather: 0.4, topDirt: 0,
   });
 
   // 宝座上的明黄缎垫

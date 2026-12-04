@@ -53,6 +53,8 @@ export function buildEnclosure(pieces) {
   };
   void keep;
   runW(C.x1, C.z0, C.x0, C.z0);
-  runW(C.x0, C.z0, C.x0, C.z1);
+  // 西墙正中是养雀笼和它两边的笼舍（南北共四十多米），墙在那里断开
+  runW(C.x0, C.z0, C.x0, L.yql.z - 22.5);
+  runW(C.x0, L.yql.z + 22.5, C.x0, C.z1);
   runW(C.x0, C.z1, C.x1, C.z1);
 }

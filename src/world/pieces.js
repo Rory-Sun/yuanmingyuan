@@ -19,7 +19,7 @@ import { getRevealDepthMaterial } from '../materials/patch.js';
 
 const FATE = { survive: 0, debris: 1, rise: 2, pop: 3, rubble: 4 };
 
-// 两个院子各自的包围球（含散落的碎石和飞行途中的石块）
+// 几个区各自的包围球（含散落的碎石和飞行途中的石块）
 const REGIONS = {
   east: new THREE.Sphere(new THREE.Vector3(0, 8, 8), 112),
   west: new THREE.Sphere(new THREE.Vector3(-134, 8, 8), 98),
@@ -267,6 +267,21 @@ export class Pieces {
       const r = (range[it.group] ||= { min: Infinity, max: -Infinity });
       r.min = Math.min(r.min, _p.y);
       r.max = Math.max(r.max, _p.y);
+    }
+    // 没有预先写死包围球的区（方外观、五竹亭、养雀笼各自一小片）：按里面的构件实际占的地方算一个贴身的球。
+    // 球越贴身越好 —— 站在海晏堂前朝东看时，身后几十米的方外观应当整批跳过；一个罩住半个院子的大球会把镜头也罩进去，一样也跳不过
+    const boxes = {};
+    for (const it of this.items) {
+      if (REGIONS[it.region]) continue;
+      const bx = (boxes[it.region] ||= new THREE.Box3());
+      const r = Math.max(it.ref.half.x * it.scl.x, it.ref.half.y * it.scl.y, it.ref.half.z * it.scl.z);
+      bx.expandByPoint(_v.set(it.pos.x - r, Math.max(0, it.pos.y - r), it.pos.z - r));
+      bx.expandByPoint(_v.set(it.pos.x + r, it.pos.y + r, it.pos.z + r));
+    }
+    for (const k of Object.keys(boxes)) {
+      const sp = boxes[k].getBoundingSphere(new THREE.Sphere());
+      sp.radius += 5; // 碎石散落、石块升起途中会略微出界
+      REGIONS[k] = sp;
     }
     const groups = new Map();
     for (const it of this.items) {

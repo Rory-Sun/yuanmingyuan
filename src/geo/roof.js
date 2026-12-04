@@ -16,7 +16,7 @@ import { mirrorX } from './classical.js';
  *   · 瓦垄是真实几何：每垄一道半圆筒瓦，垄与垄平行，在垂脊处被斜切；檐口垂下一道勾头滴水。
  * 返回 { tiles, hips, ridge, soffit }，分别挂不同材质。
  */
-export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare = null, sag = 0.13, tile = 0.34, rows = 9, lip = 0.11, seed = 1 }) {
+export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare = null, sag = 0.13, tile = 0.34, rows = 9, lip = 0.11, seed = 1, orn = 1 }) {
   const hw = w / 2;
   const hd = d / 2;
   const tw = topW / 2;
@@ -180,12 +180,12 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
         pts.push(new THREE.Vector3(p.x, p.y + 0.1, p.z));
       }
       const curve = new THREE.CatmullRomCurve3(pts);
-      const tube = new THREE.TubeGeometry(curve, 16, 0.14, 6, false);
+      const tube = new THREE.TubeGeometry(curve, 16, 0.14 * orn, 6, false);
       hipParts.push(tube);
       // 脊端的套兽 / 仙人
-      const tip = new THREE.SphereGeometry(0.19, 8, 6);
+      const tip = new THREE.SphereGeometry(0.19 * orn, 8, 6);
       tip.scale(1, 1.25, 1);
-      tip.translate(pts[0].x, pts[0].y + 0.16, pts[0].z);
+      tip.translate(pts[0].x, pts[0].y + 0.16 * orn, pts[0].z);
       hipParts.push(tip);
       const len = curve.getLength();
       const beasts = Math.min(5, Math.max(2, Math.floor(len / 1.3)));
@@ -193,8 +193,8 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
         const u = (0.55 + k * 0.5) / len;
         if (u > 0.5) break;
         const q = curve.getPointAt(u);
-        const beast = new THREE.ConeGeometry(0.1, 0.34, 5);
-        beast.translate(q.x, q.y + 0.27, q.z);
+        const beast = new THREE.ConeGeometry(0.1 * orn, 0.34 * orn, 5);
+        beast.translate(q.x, q.y + 0.27 * orn, q.z);
         hipParts.push(beast);
       }
     }
@@ -204,22 +204,24 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
   // 正脊与两端的正吻（庑殿顶）；攒尖顶则是宝顶
   let ridge = null;
   if (td < 1e-3 && tw > 1e-3) {
-    const beam = new THREE.BoxGeometry(tw * 2 + 0.5, 0.42, 0.34);
-    beam.translate(0, rise + 0.16, 0);
-    const cap = new THREE.CylinderGeometry(0.13, 0.13, tw * 2 + 0.5, 8);
+    const beam = new THREE.BoxGeometry(tw * 2 + 0.5 * orn, 0.42 * orn, 0.34 * orn);
+    beam.translate(0, rise + 0.16 * orn, 0);
+    const cap = new THREE.CylinderGeometry(0.13 * orn, 0.13 * orn, tw * 2 + 0.5 * orn, 8);
     cap.rotateZ(Math.PI / 2);
-    cap.translate(0, rise + 0.42, 0);
+    cap.translate(0, rise + 0.42 * orn, 0);
     const wen = extrudeOutline(
       [[-0.36, 0], [0.38, 0], [0.42, 0.5], [0.3, 0.95], [0.05, 1.2], [-0.28, 1.16], [-0.46, 0.9], [-0.22, 0.84], [-0.08, 0.62], [-0.32, 0.46]],
       0.3,
       { bevel: 0.03 },
     );
-    ridge = merge([beam, cap, xf(wen, { x: tw + 0.2, y: rise - 0.02 }), xf(mirrorX(wen), { x: -tw - 0.2, y: rise - 0.02 })]);
+    wen.scale(orn, orn, orn);
+    ridge = merge([beam, cap, xf(wen, { x: tw + 0.2 * orn, y: rise - 0.02 }), xf(mirrorX(wen), { x: -tw - 0.2 * orn, y: rise - 0.02 })]);
   } else if (td < 1e-3 && tw < 1e-3) {
     ridge = xf(
       lathe([[0, 0], [0.42, 0], [0.46, 0.12], [0.3, 0.2], [0.24, 0.34], [0.4, 0.52], [0.44, 0.72], [0.3, 0.94], [0.12, 1.06], [0.1, 1.3], [0.17, 1.42], [0.06, 1.62], [0, 1.7]], 12),
-      { y: rise - 0.08 },
+      { y: (rise - 0.08) / orn },
     );
+    ridge.scale(orn, orn, orn);
   }
 
   // 檐底：自檐口向内收到墙面的一圈底板。uv：u = 沿檐口的米数，v = 0（檐口）→ 1（墙根）——
