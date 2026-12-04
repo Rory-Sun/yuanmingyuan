@@ -4,7 +4,7 @@ import { L, distToAxis, poolOutline, moundRuinHeight } from './layout.js';
 
 // 地面遮罩覆盖的世界范围（正方形）
 // 每米 5 个像素
-const MASK = { x0: -350, z0: -80, w: 450, h: 200, k: 5 };
+const MASK = { x0: -400, z0: -140, w: 500, h: 260, k: 4 };
 
 const smooth = (a, b, t) => {
   const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -100,12 +100,26 @@ function drawMask() {
   rect(gR, Y.x, Y.z - 7, Y.x + 9.5, Y.z + 7); // 养雀笼东面门前
   rect(gR, L.apronX, Y.z - 3.2, Y.x - 5, Y.z + 3.2); // 西面门前的路
   disc(gR, Y.x - 13, Y.z, 8.5);
+  // 最西头一院：甬路往西接到谐奇趣楼北的圆池，再往北过花园门到黄花阵；谐奇趣楼前是一块月台，一直铺到湖边
+  const Q = L.xqq;
+  const MZ = L.maze;
+  const gateZ = MZ.z + MZ.south + 10;
+  rect(gR, MZ.x - 2, Y.z - 3.2, L.apronX + 1, Y.z + 3.2);
+  disc(gR, Q.x, Q.fountainZ, 9.2);
+  rect(gR, Q.x - 2.2, Q.fountainZ, Q.x + 2.2, Q.z - 5); // 圆池到楼北台阶
+  rect(gR, Q.x - 14, Q.z - 10.5, Q.x + 14, Q.z - 5); // 楼北台阶落脚处
+  rect(gR, MZ.x - 2, gateZ, MZ.x + 2, Y.z); // 往北到花园门
+  rect(gR, MZ.x - 9, gateZ, MZ.x + 9, gateZ + 5);
+  rect(gR, Q.x - 30, Q.z + 5, Q.x + 30, Q.z + 30); // 楼前月台
+  disc(gR, Q.x, Q.z + 30, 7.5);
+  rect(gR, MZ.x - 4, MZ.z - MZ.north - 5, MZ.x + 4, MZ.z - MZ.north); // 迷宫北口外
 
   // ---- G：草坪（广场内除铺地以外的部分；着色器里铺地优先） ----
   rect(gG, P.x0, P.z0, P.x1, P.z1);
   rect(gG, L.site.x0, L.site.z0, L.site.x1, L.site.z1);
   rect(gG, C.x0, C.z0, C.x1, C.z1);
   rect(gG, L.apronX, Y.z - 30, C.x0, Y.z + 30);
+  rect(gG, L.west2.x0, L.west2.z0, L.west2.x1, L.west2.z1);
 
   // ---- B：遗址上的裸土 ----
   gB.filter = 'blur(10px)';
@@ -127,6 +141,13 @@ function drawMask() {
   line(gB, H.x - 36, H.z + 6, F.x + 22, H.z + 2, 6); // 从海晏堂走过来的游人道
   rect(gB, Y.x - 15, Y.z - 19, Y.x + 15, Y.z + 19);
   line(gB, F.x - 16, H.z + 14, Y.x + 15, H.z + 16, 6);
+  // 谐奇趣遗址：一片清理出来的残石场，北边一条东西向的游人道，楼北的圆池四周，往北到迷宫南口的路
+  rect(gB, Q.x - 15, Q.z - 8, Q.x + 17, Q.z + 12);
+  rect(gB, Q.x - 9, Q.z + 12, Q.x + 8, Q.z + 27);
+  line(gB, Y.x - 15, Q.z - 20, Q.x - 34, Q.z - 18, 6);
+  disc(gB, Q.x, Q.fountainZ, 7.5);
+  line(gB, Q.x + 4, Q.fountainZ - 6, MZ.x + 2, gateZ - 6, 5);
+  rect(gB, MZ.x - MZ.hw - 4, MZ.z + MZ.south, MZ.x + MZ.hw + 4, MZ.z + MZ.south + 5);
 
   const dR = gR.getImageData(0, 0, rw, rh).data;
   const dG = gG.getImageData(0, 0, rw, rh).data;
@@ -231,13 +252,13 @@ gRest *= 1.0 - 0.4 * smoothstep( 0.04, 0.3, gm.r ) * ( 1.0 - smoothstep( 0.3, 0.
 float gLawnK = gm.g * ( 1.0 - gm.r );
 
 // 栽了树的范围以外：不是一马平川的草地，而是成片的林子 —— 用几十米见方的深色块来暗示树冠连成的一片
-float gAx = length( gp - vec2( clamp( gp.x, -330.0, 0.0 ), 8.0 ) );
+float gAx = min( length( gp - vec2( clamp( gp.x, -330.0, 0.0 ), 8.0 ) ), length( gp - vec2( -338.0, clamp( gp.y, -104.0, 84.0 ) ) ) );
 float gWood = smoothstep( 0.4, 0.58, g3.b * 0.55 + g2.b * 0.45 ) * smoothstep( 84.0, 170.0, gAx ) * 0.85;
 gRuin = mix( gRuin, vec3( 0.075, 0.062, 0.03 ) * ( 0.6 + 0.8 * g1.b ), gWood );
 gRest = mix( gRest, vec3( 0.036, 0.062, 0.024 ) * ( 0.6 + 0.8 * g1.b ), gWood );
 
 // 复原像潮水一样从中轴向四周漫开
-float gDist = length( gp - vec2( clamp( gp.x, -300.0, 0.0 ), 14.0 ) ); // 从大水法到养雀笼的整条中轴
+float gDist = min( length( gp - vec2( clamp( gp.x, -300.0, 0.0 ), 14.0 ) ), length( gp - vec2( -340.0, clamp( gp.y, -70.0, 50.0 ) ) ) ); // 从大水法到养雀笼的整条中轴，加上谐奇趣到黄花阵的那一段
 // 到最后一口气漫到天边：否则三百米以外永远是深秋的枯草，升到高处一眼就看到园子外面一圈黄地
 float gRad = uGroundP * 330.0 + pow( uGroundP, 7.0 ) * 1900.0;
 float gL = clamp( ( gRad - gDist ) / ( 46.0 + gDist * 0.12 ), 0.0, 1.0 );

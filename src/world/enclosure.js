@@ -36,11 +36,11 @@ export function buildEnclosure(pieces) {
   // 西院：海晏堂的院墙
   const bw = new Builder(pieces, { mat: 'redwall', group: 'wall', fate: 'rise', seed: 56, region: 'west' });
   const keep = b;
-  const runW = (ax, az, bx, bz) => {
+  const runW = (ax, az, bx, bz, region = 'west') => {
     const len = Math.hypot(bx - ax, bz - az);
     const n = Math.max(1, Math.round(len / 10));
     const sl = len / n;
-    bw.at({ x: ax, z: az, ry: yawOf(bx - ax, bz - az) }, (bb) => {
+    bw.at({ x: ax, z: az, ry: yawOf(bx - ax, bz - az), region }, (bb) => {
       for (let k = 0; k < n; k++) {
         const x = (k + 0.5) * sl;
         const order = k / n;
@@ -57,4 +57,18 @@ export function buildEnclosure(pieces) {
   runW(C.x0, C.z0, C.x0, L.yql.z - 22.5);
   runW(C.x0, L.yql.z + 22.5, C.x0, C.z1);
   runW(C.x0, C.z1, C.x1, C.z1);
+  // 最西头一院（谐奇趣、黄花阵）：三面墙，东面借养雀笼那道墙往南北各接一段。各段归各自的一小片，站在院里才画
+  const W2 = L.west2;
+  const M = L.maze;
+  const gz = M.z + M.south + 10; // 花园门所在的那道横墙
+  const seg = (region, ax, az, bx, bz) => runW(ax, az, bx, bz, region);
+  seg('w2-1', W2.x1, W2.z0, W2.x0, W2.z0);
+  seg('w2-2', W2.x0, W2.z0, W2.x0, M.z - 12);
+  seg('w2-3', W2.x0, M.z - 12, W2.x0, gz);
+  seg('w2-4', W2.x0, gz, W2.x0, L.xqq.z);
+  seg('w2-5', W2.x0, L.xqq.z, W2.x0, W2.z1);
+  seg('w2-6', W2.x0, W2.z1, W2.x1, W2.z1);
+  seg('w2-7', W2.x1, W2.z1, W2.x1, C.z1);
+  seg('w2-8', W2.x1, C.z0, W2.x1, M.z - 12);
+  seg('w2-9', W2.x1, M.z - 12, W2.x1, W2.z0);
 }

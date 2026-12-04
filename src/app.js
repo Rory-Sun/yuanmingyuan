@@ -22,6 +22,7 @@ import { buildGarden } from './world/garden.js';
 import { buildEnclosure } from './world/enclosure.js';
 import { buildHaiyantang } from './world/haiyantang.js';
 import { buildWestGardens } from './world/fangwaiguan.js';
+import { buildXieqiqu } from './world/xieqiqu.js';
 import { Fountain, setupFountain } from './world/fountain.js';
 import { createVegetation } from './world/vegetation.js';
 import { createUI } from './ui.js';
@@ -113,7 +114,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI * 0.497;
 controls.minDistance = 2;
-controls.maxDistance = 380;
+controls.maxDistance = 440;
 controls.zoomSpeed = 0.7;
 const director = new Director(camera, controls);
 const ambience = new Ambience();
@@ -133,6 +134,11 @@ buildGarden(pieces);
 buildEnclosure(pieces);
 const hyt = buildHaiyantang(pieces, scene, materials);
 const gardens = buildWestGardens(pieces);
+{
+  const far = buildXieqiqu(pieces);
+  gardens.waters.push(...far.waters);
+  gardens.pool.push(...far.pool);
+}
 stage('搭建几何');
 const stats = pieces.build(scene, materials);
 relief.release();
@@ -227,7 +233,7 @@ function setQuality(name, remember = false) {
 // 镜头正看着哪一带：东院（大水法）、西院（海晏堂）、再往西（方外观、五竹亭、养雀笼）
 function regionOf() {
   const x = controls.target.x;
-  return x < L.hytWest ? 'mid' : x < -42 ? 'west' : 'east';
+  return x < L.court.x0 - 5 ? 'far' : x < L.hytWest ? 'mid' : x < -42 ? 'west' : 'east';
 }
 
 const ui = createUI({
@@ -411,7 +417,7 @@ function frame() {
       ? 'all'
       : high
       ? tx < -150 ? 'wideW' : tx > -120 ? 'wide' : shadowMode.startsWith('wide') ? shadowMode : tx < -135 ? 'wideW' : 'wide'
-      : tx < -212 ? 'mid' : tx > -200 && tx < -72 ? 'west' : tx > -56 ? 'east' : shadowMode.startsWith('wide') || shadowMode === 'all' ? (tx < -206 ? 'mid' : tx < -64 ? 'west' : 'east') : shadowMode;
+      : tx < -311 ? (controls.target.z < -14 ? 'mz' : 'xq') : tx < -212 && tx > -303 ? 'mid' : tx > -200 && tx < -72 ? 'west' : tx > -56 ? 'east' : shadowMode.startsWith('wide') || shadowMode === 'all' ? (tx < -206 ? 'mid' : tx < -64 ? 'west' : 'east') : shadowMode === 'xq' || shadowMode === 'mz' ? (tx < -303 ? shadowMode : 'mid') : shadowMode;
     if (mode !== shadowMode) {
       shadowMode = mode;
       if (env.focusShadow(mode)) shadowDirty = true;

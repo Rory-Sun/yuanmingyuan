@@ -20,7 +20,7 @@ import { archGlassGeo, archSurroundGeo, balustrade, column, muntinGeo, pilasterG
 // ---------------------------------------------------------------- 几何小件
 
 /** 分节的方石柱：方外观遗址上至今立着的就是这种 —— 一节素面的石鼓夹一道腰线，四面各嵌一块小方心 */
-function bandedPier(w, h) {
+export function bandedPier(w, h) {
   const parts = [];
   const box = (bw, bh, y, bd = bw) => {
     const g = new THREE.BoxGeometry(bw, bh, bd);
@@ -68,7 +68,7 @@ function latticeGeo(nx = 5, ny = 8, t = 0.03) {
  * 沿四分之一圆弧升起的一道墙（弧形台阶的扶手墙、墙基）。圆心在原点：θ = 0 在 +x（mirror 时 −x）方向，θ = π/2 在 −z 方向。
  * yTop(θ)、y0(θ) 给出各处的顶、底标高。
  */
-function arcWall(R, t, n, yTop, { y0 = () => 0, mirror = false } = {}) {
+export function arcWall(R, t, n, yTop, { y0 = () => 0, mirror = false } = {}) {
   const pos = [];
   const mx = mirror ? -1 : 1;
   const P = (r, th, y) => [mx * r * Math.cos(th), y, -r * Math.sin(th)];
@@ -99,7 +99,7 @@ function arcWall(R, t, n, yTop, { y0 = () => 0, mirror = false } = {}) {
  * 多边形（八角、六角）攒尖屋面，瓦垄是真几何。topR > 0 是重檐的下檐（上沿留一个多边形的口）。
  * 返回 { tiles, hips, soffit }：tiles、hips 带顶点色（配琉璃釉材质），soffit 是朝下的檐底。
  */
-function polyRoof({ n = 8, r, topR = 0, rise, tile = 0.3, sag = 0.14, curl = 0.2, a0 = Math.PI / 8 }) {
+export function polyRoof({ n = 8, r, topR = 0, rise, tile = 0.3, sag = 0.14, curl = 0.2, a0 = Math.PI / 8 }) {
   const pos = [];
   const col = [];
   const hp = [];
@@ -207,10 +207,10 @@ function polyRoof({ n = 8, r, topR = 0, rise, tile = 0.3, sag = 0.14, curl = 0.2
 }
 
 /** 正 n 边形的一圈顶点 [x, z] */
-const ringOf = (R, n, a0 = 0) => Array.from({ length: n }, (_, i) => [Math.cos(a0 + (i / n) * Math.PI * 2) * R, Math.sin(a0 + (i / n) * Math.PI * 2) * R]);
+export const ringOf = (R, n, a0 = 0) => Array.from({ length: n }, (_, i) => [Math.cos(a0 + (i / n) * Math.PI * 2) * R, Math.sin(a0 + (i / n) * Math.PI * 2) * R]);
 
 /** 把一条中线加宽成一条带子（溪流）：返回一圈轮廓和两岸的点 */
-function ribbon(pts, w) {
+export function ribbon(pts, w) {
   const left = [];
   const right = [];
   for (let i = 0; i < pts.length; i++) {
@@ -228,7 +228,7 @@ function ribbon(pts, w) {
 }
 
 // 池沿的剖面（与海晏堂几个小喷泉池同一式）
-const RIM = [[0.5, 0], [0.5, 0.1], [0.43, 0.15], [0.43, 0.46], [0.5, 0.52], [0.5, 0.62], [-0.03, 0.62], [-0.03, 0.52], [0.03, 0.46], [0.03, 0]];
+export const RIM = [[0.5, 0], [0.5, 0.1], [0.43, 0.15], [0.43, 0.46], [0.5, 0.52], [0.5, 0.62], [-0.03, 0.62], [-0.03, 0.52], [0.03, 0.46], [0.03, 0]];
 
 export function buildWestGardens(pieces) {
   const G = (key, f) => pieces.geo(key, f);
@@ -869,7 +869,7 @@ export function buildWestGardens(pieces) {
       // 盆栽：东面门前两排，西面门前的大树塔（两幅画上都是一排排修剪成塔形的树）
       for (const s of [-1, 1]) {
         for (const x of [4.2, 7.2, 10.2, 13.2, 16.2]) potted(b, s * x, 7.2, 'cone', 1.25);
-        for (const z of [-12.5, -19, -25.5, -32]) for (const x of [7.5, 12.5]) b.add(gCone, { x: s * x, z, s: 1.7, ...green });
+        for (const z of [-12.5, -19, -25.5]) for (const x of [7.5, 12.5]) b.add(gCone, { x: s * x, z, s: 1.7, ...green });
       }
     });
 
