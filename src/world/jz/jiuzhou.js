@@ -28,7 +28,7 @@ J.waters.push(JZ.pond);
 // 东西两路的房子。只知道有哪几组院落、没有平面图：位置、朝向、大小都是按《四十景图》的疏密推定的。
 // 房型：A 五间硬山前廊  B 三间硬山前廊（厢房）  C 七间硬山前廊  K 七间卷棚歇山前后廊  D 三间卷棚歇山前后廊（书房、水榭）
 //       F 五间卷棚歇山前后廊  G 三间门殿（当中一间穿堂）  P 方亭
-const TYPES = {
+export const TYPES = {
   A: { bays: [3.2, 3.4, 3.6, 3.4, 3.2], deep: [5.2, 1.4], colH: 3.5, roof: 'yingshan', porch: 's', doors: [2] },
   B: { bays: [3.3, 3.6, 3.3], deep: [4.6, 1.3], colH: 3.2, roof: 'yingshan', porch: 's', doors: [1] },
   C: { bays: [3.2, 3.3, 3.4, 3.6, 3.4, 3.3, 3.2], deep: [5.6, 1.5], colH: 3.7, roof: 'yingshan', porch: 's', doors: [3] },
@@ -39,7 +39,7 @@ const TYPES = {
   P: { bays: [3.6], deep: [3.6], colH: 3.0, roof: 'xieshan', doors: [0], backDoors: [0], open: true, sideWalls: false, over: 1.1, plinth: 0.5 },
 };
 // [类型, x（相对中轴）, z, 朝向（s 南 n 北 e 东 w 西）, 棂心（0 方格 1 步步锦 2 菱花 3 码三箭）, 另给的屋顶]
-const FACE = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
+export const FACE = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
 const SIDE = [
   // ---- 西路 ----
   // 乐安和：西南一个院子，正殿七间，东西厢房，南面一座门
@@ -69,7 +69,7 @@ JZ.yardTrees = [[-80, 1029, 'pine'], [-94, 1029, 'pine'], [-70, 993, 'broadleaf'
 const ROCKS = [[-104, 962, 4.5, 9], [-66, 984, 3, 6], [-108, 990, 2.5, 4], [96, 958, 3.5, 7], [36, 944, 3, 5], [-30, 1030, 2.2, 4]];
 
 /** 一块太湖石：多面体揉皱、拉高，孔洞用凹陷代替 */
-function taihuStone(seed) {
+export function taihuStone(seed) {
   const g = new THREE.IcosahedronGeometry(0.5, 2);
   const p = g.attributes.position;
   const v = new THREE.Vector3();

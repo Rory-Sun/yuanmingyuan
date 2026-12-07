@@ -27,7 +27,7 @@ import { buildXianfa } from './world/xianfa.js';
 import { Fountain, setupFountain } from './world/fountain.js';
 import { createVegetation } from './world/vegetation.js';
 import { buildJz } from './world/jz/index.js';
-import { J } from './world/jz/layout.js';
+import { J, inBox } from './world/jz/layout.js';
 import { VIEWS } from './core/director.js';
 import { createUI } from './ui.js';
 import { installDebug, installShot } from './debug.js';
@@ -251,9 +251,16 @@ function setQuality(name, remember = false) {
 
 // 镜头正看着哪一带：东院（大水法）、西院（海晏堂）、再往西（方外观、五竹亭、养雀笼）
 function regionOf() {
-  if (zone === 'jz') return controls.target.z > 1085 ? 'jz1' : 'jz2';
+  if (zone === 'jz') return jzRegion(controls.target.x, controls.target.z);
   const x = controls.target.x;
   return x > 70 ? 'xf' : x < L.court.x0 - 5 ? 'far' : x < L.hytWest ? 'mid' : x < -58 ? 'west' : 'east';
+}
+
+/** 中轴景区里的四组：正大光明、九州清晏，两侧的勤政亲贤、长春仙馆 */
+function jzRegion(x, z) {
+  if (inBox(J.cc, x, z)) return 'jzcc';
+  if (inBox(J.qz, x, z)) return 'jzqz';
+  return z > 1085 ? 'jz1' : 'jz2';
 }
 
 // ---------- 两个景区之间：不飞，转场 ----------
@@ -270,7 +277,7 @@ async function ensureJz() {
   const t0 = performance.now();
   jz = buildJz({ textures, materials, mainGround: ground, vegetation, fountain });
   scene.add(jz.group);
-  reflection.hide(jz.water);
+  reflection.hide(jz.water, ...jz.small);
   jz.setProgress(progress);
   // 新出现的几种材质先交给显卡编译好，免得转场一结束卡一下
   zoneA.visible = false;
@@ -479,6 +486,7 @@ function frame() {
   env.update(dt);
   fountain.update(pipeline.height * pipeline.dpr);
   vegetation.update(camera);
+  if (zone === 'jz' && jz) jz.update(camera);
   ambience.update(progress, zone === 'jz' ? 0 : fountain.flow);
   // 1860 年前后：画面泛起火光
   const fire = Math.exp(-Math.pow((progress - 0.53) / 0.075, 2));
@@ -488,7 +496,7 @@ function frame() {
     const tx = controls.target.x;
     const high = camera.position.y > 34;
     const mode = zone === 'jz'
-      ? camera.position.y > 60 ? 'jzAll' : controls.target.z > 1085 ? 'jz1' : 'jz2'
+      ? camera.position.y > 60 ? 'jzAll' : jzRegion(controls.target.x, controls.target.z)
       : camera.position.y > 120
       ? 'all'
       : high

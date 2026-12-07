@@ -180,10 +180,20 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
     const k = 1 - d * d;
     return S.h * k * k * (0.78 + 0.22 * hillNoise.fbm(x * 0.06 + 9, z * 0.06 + 3, 256, 3, 0.5));
   };
+  const hills = (x, z) => {
+    let y = 0;
+    for (const H of J.hills) {
+      const d = Math.hypot((x - H.x) / H.rx, (z - H.z) / H.rz);
+      if (d >= 1) continue;
+      const k = 1 - d * d;
+      y = Math.max(y, H.h * k * k * (0.8 + 0.2 * hillNoise.fbm(x * 0.05 + 3, z * 0.05 + 11, 256, 3, 0.5)));
+    }
+    return y;
+  };
   const groundY = (x, z) => {
     const a = landAt(x, z);
     if (a < 0.999) return Math.min(0, J.bedY * (1 - smooth(0.12, 0.62, a)));
-    return Math.max(shou(x, z), far(x, z));
+    return Math.max(shou(x, z), hills(x, z), far(x, z));
   };
 
   const uniforms = {

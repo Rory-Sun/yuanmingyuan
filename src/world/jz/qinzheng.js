@@ -1,0 +1,164 @@
+import { Builder } from '../pieces.js';
+import { buildCompound, houseRect, twoStorey } from './compound.js';
+import { hall } from './hall.js';
+import { MODERN, modernShed } from './today.js';
+
+/**
+ * 勤政亲贤：正大光明东面的一组院落，皇帝驻园时日常办事、召见臣工的地方。
+ *
+ * 依据：
+ *   文献：《日下旧闻考》卷八十："勤政亲贤正殿五楹"；飞云轩"东有阁为静鉴"，静鉴阁东为芳碧丛；"保合太和正殿三楹，后为富春楼，楼东为竹林清响"。
+ *         《紫禁城》贺艳、吴祥艳文：整组近方形，分东、中、西三路，主要建筑朝南；西路自南而北司房、飞云轩、怀清芬、秀木佳荫、生秋庭；
+ *         勤政殿在飞云轩西南再往西伸出的小跨院里，殿前近方形的回廊院，南面正中垂花门，殿后靠墙叠太湖石；
+ *         中路倒座房、芳碧丛、保合太和殿、富春楼，竹林清响在富春楼东北的小跨院；东路吉祥所是几层小合院；东、北两面土山围合。
+ *         圆明园管理处：芳碧丛是南向四面围廊的五间敞厅，保合太和九间、前接三间抱厦（和《日下旧闻考》的"三楹"不合，这里取九间）
+ *   遗址量测：今天西南角（勤政殿、飞云轩一带）压着一组现代办公平房（-1309…-1226，1103…1176），其余是草地和树
+ *   图像（《圆明园四十景图》"勤政亲贤"）：南面一长排房子，当中门前一道红色影壁；后面几进院子，游廊相连，白墙灰瓦
+ *   推定：每座房子的位置、进深、开间宽窄（只有勤政殿、芳碧丛、保合太和的间数有记载）；整组的四至（取南北约 140 米、东西约 158 米，
+ *         一说南北 150、东西 170 米）；院墙和游廊的走法；土山的位置和高矮
+ */
+export const QZ = {
+  qin: { x: -1274, z: 1140 }, // 勤政殿
+  xw: -1245, // 西路
+  xc: -1195, // 中路
+  xe: -1151, // 东路
+  south: 1178, // 南墙
+  north: 1040, // 北墙
+  west: -1290,
+  east: -1132,
+};
+const { xw: XW, xc: XC, xe: XE } = QZ;
+// 三路各一个包围球
+const REG = (x) => (x < -1222 ? 'qzw' : x < -1170 ? 'qzc' : 'qze');
+
+// 勤政殿：五间，前出三间抱厦（一说前后各接抱厦三间，这里只做了前面的）
+const QIN = { bays: [3.4, 3.8, 4.2, 3.8, 3.4], deep: [1.4, 6.2, 1.4], colH: 4.1, plinth: 0.8, out: 1.0, roof: 'xieshan', porch: 'sn', doors: [1, 2, 3], backDoors: [2], over: 1.3, rows: 7, lattice: 2 };
+// 芳碧丛：南向五间敞厅，四面围廊
+const FANG = { bays: [1.4, 3.6, 3.9, 4.2, 3.9, 3.6, 1.4], deep: [1.4, 4.4, 4.4, 1.4], colH: 3.8, plinth: 0.7, out: 1.1, roof: 'xieshan', ring: true, doors: [0, 1, 2, 3, 4], backDoors: [0, 1, 2, 3, 4], open: true, over: 1.3, rows: 7, lattice: 1 };
+// 保合太和殿：九间，前接三间抱厦
+const BAO = { bays: [3.3, 3.5, 3.6, 3.7, 4.0, 3.7, 3.6, 3.5, 3.3], deep: [1.5, 6.4, 1.5], colH: 4.3, plinth: 0.9, out: 1.1, roof: 'xieshan', porch: 'sn', doors: [3, 4, 5], backDoors: [4], over: 1.35, rows: 8, lattice: 2 };
+// 垂花门：一间
+const CHUI = { bays: [3.4], deep: [1.7, 1.7], colH: 3.2, plinth: 0.45, roof: 'xuanshan', doors: [0], backDoors: [0], open: true, sideWalls: false, over: 1.0 };
+
+// 房子：[类型, x, z, 朝向, 棂心, 另给的参数, 名字]
+const HOUSES = [
+  // 西路
+  ['A', XW, 1171, 's', 0, {}, '司房'],
+  ['F', XW, 1151, 's', 1, {}, '飞云轩'],
+  ['F', XW, 1127, 's', 3, {}, '怀清芬'],
+  ['A', XW, 1104, 's', 1, { roof: 'xuanshan' }, '秀木佳荫'],
+  ['D', XW, 1082, 's', 0, {}, '生秋庭'],
+  // 中路
+  ['G', XC, 1173, 'n', 3, {}, '宫门'],
+  ['B', XC - 12, 1173, 'n', 0, {}, '倒座房'],
+  ['B', XC + 12, 1173, 'n', 0, {}, '倒座房'],
+  [FANG, XC, 1150, 's', 1, {}, '芳碧丛'],
+  [BAO, XC, 1112, 's', 2, {}, '保合太和殿'],
+  ['D', XC + 15, 1056, 's', 2, {}, '竹林清响'],
+  // 东路：吉祥所，几层小合院
+  ['G', XE, 1173, 's', 0, {}, '吉祥所'],
+  ['A', XE, 1153, 's', 0, {}, '吉祥所'],
+  ['B', XE - 12, 1136, 'e', 0, {}, '吉祥所'],
+  ['B', XE + 12, 1136, 'w', 0, {}, '吉祥所'],
+  ['A', XE, 1120, 's', 0, {}, '吉祥所'],
+  ['A', XE, 1094, 's', 0, { roof: 'xuanshan' }, '吉祥所'],
+  ['B', XE, 1068, 's', 0, {}, '吉祥所'],
+];
+const W0 = QZ.west;
+const W1 = QZ.east;
+const S = QZ.south;
+const N = QZ.north;
+const WALLS = [
+  // 外圈（西墙南段就是正大光明东墙，不另砌）
+  [W0, 1126, W0, N], [W0, N, W1, N], [W1, N, W1, S],
+  [W0, S, QZ.qin.x - 2.5, S], [QZ.qin.x + 2.5, S, XW - 9.2, S], [XW + 9.2, S, XC - 18, S], [XC + 18, S, XE - 5.6, S], [XE + 5.6, S, W1, S],
+  // 勤政殿小院：东墙、北墙（殿后靠墙叠石）
+  [W0 + 32, S, W0 + 32, 1124], [W0, 1124, W0 + 32, 1124],
+  // 三路之间
+  [-1222, 1135, -1222, N], [-1170, S, -1170, N],
+  // 东路的几层院子
+  [-1170, 1108, XE - 3, 1108], [XE + 3, 1108, W1, 1108], [-1170, 1081, XE - 3, 1081], [XE + 3, 1081, W1, 1081],
+  // 中路：保合太和殿后和富春楼的院子
+  [-1222, 1098, XC - 4, 1098], [XC + 4, 1098, -1170, 1098],
+];
+const LANG = [
+  // 勤政殿前的回廊院：东西两边、南面（当中垂花门）
+  [W0 + 3, 1149, W0 + 3, 1172], [W0 + 29, 1149, W0 + 29, 1172],
+  [W0 + 3, 1173.5, QZ.qin.x - 2.6, 1173.5], [QZ.qin.x + 2.6, 1173.5, W0 + 29, 1173.5],
+  // 飞云轩—静鉴阁—芳碧丛：一道东西向的廊
+  [XW + 9.2, 1149, -1229, 1149], [-1215, 1149, XC - 12.2, 1149],
+  // 中路：芳碧丛到保合太和殿的抱厦，东西两道
+  [XC - 9, 1143, XC - 9, 1119], [XC + 9, 1143, XC + 9, 1119],
+];
+const ROCKS = [[QZ.qin.x - 4, 1128.5, 3.6, 9], [QZ.qin.x + 7, 1129, 2.4, 5], [XC - 14, 1132, 2.6, 6, 'survive'], [XC + 14, 1134, 2.2, 4, 'survive'], [XW - 6, 1116, 2, 4]];
+const TREES = [[W0 + 9, 1158, 'pine'], [W0 + 23, 1158, 'pine'], [XC - 6, 1162, 'pine'], [XC + 6, 1162, 'pine'], [XW + 8, 1139, 'broadleaf'], [XW - 7, 1093, 'broadleaf'], [XC - 14, 1084, 'pine'], [XC + 14, 1084, 'broadleaf'], [XE + 9, 1145, 'broadleaf'], [XE - 9, 1101, 'broadleaf']];
+
+export const qinzheng = {
+  houses: HOUSES,
+  trees: TREES,
+  pave({ R, B }) {
+    R.blur(1.5);
+    for (const h of HOUSES) {
+      const [x0, z0, x1, z1] = houseRect(h, 1.2);
+      R.rect(x0, z0, x1, z1);
+    }
+    const q = houseRect([QIN, QZ.qin.x, QZ.qin.z, 's'], 1.2, 7);
+    R.rect(q[0], q[1], q[2], q[3]);
+    R.rect(W0 + 4.5, 1147, W0 + 27.5, 1172); // 勤政殿前的院子：满铺
+    R.rect(XC - 2, 1155, XC + 2, 1171); // 中路甬路
+    R.rect(XC - 2, 1121, XC + 2, 1145);
+    R.rect(W0 + 10, S, XE + 8, S + 5); // 南墙外一溜
+    R.blur(0);
+    // 今天：平房院子里的水泥地、门前的路
+    B.blur(1.5);
+    B.rect(-1298, 1121, -1274, 1156);
+    B.line(-1262, 1152, -1215, 1146, 4);
+    B.line(-1215, 1146, -1160, 1150, 3);
+    B.blur(0);
+  },
+  build(pieces) {
+    const { b, halls } = buildCompound(pieces, { name: 'qz', seed: 1303, houses: HOUSES, walls: WALLS, lang: LANG, rocks: ROCKS, regionOf: REG });
+    this.halls = halls;
+    // 勤政殿和它前面的三间抱厦
+    b.at({ x: QZ.qin.x, z: QZ.qin.z, region: 'qzw' }, (c) => {
+      const r = hall(c, pieces, { group: 'qz', paint: 'xuan', stairs: [{ side: 'n', at: 0, w: 3 }], ...QIN });
+      c.at({ z: r.D / 2 + 1.0 + 2.3 }, (p) => {
+        hall(p, pieces, {
+          group: 'qz', bays: [3.8, 4.2, 3.8], deep: [4.6], colH: 3.7, plinth: 0.8, out: 0.8, roof: 'xuanshan',
+          doors: [0, 1, 2], backDoors: [0, 1, 2], open: true, sideWalls: false, over: 1.0, rows: 6, paint: 'xuan',
+          stairs: [{ side: 's', at: 0, w: 5 }],
+        });
+      });
+    });
+    // 垂花门
+    b.at({ x: QZ.qin.x, z: 1173.5, region: 'qzw' }, (c) => hall(c, pieces, { group: 'qz', rows: 4, tile: 0.46, paint: 'su', stairs: [{ side: 's', at: 0, w: 3 }, { side: 'n', at: 0, w: 3 }], ...CHUI }));
+    // 保合太和殿前的三间抱厦
+    b.at({ x: XC, z: 1112 + 9.4 / 2 + 1.1 + 2.3, region: 'qzc' }, (c) => {
+      hall(c, pieces, {
+        group: 'qz', bays: [3.7, 4.0, 3.7], deep: [4.6], colH: 3.9, plinth: 0.9, out: 0.8, roof: 'xuanshan',
+        doors: [0, 1, 2], backDoors: [0, 1, 2], open: true, sideWalls: false, over: 1.0, rows: 6,
+        stairs: [{ side: 's', at: 0, w: 5 }],
+      });
+    });
+    // 静鉴阁：飞云轩东面的一座阁（两层）
+    twoStorey(b, pieces, -1222, 1149, { group: 'qz', bays: [3.0, 3.4, 3.0], deep: [1.2, 4.6, 1.2], lattice: 1, region: 'qzc' });
+    // 富春楼：保合太和殿后的一座楼（两层五间）
+    twoStorey(b, pieces, XC, 1078, { group: 'qz', bays: [3.2, 3.4, 3.7, 3.4, 3.2], deep: [1.3, 5.6, 1.3], lattice: 2, region: 'qzc' });
+    // 宫门前的红影壁（《四十景图》）
+    b.box(16, 3.2, 0.9, { x: XC, z: S + 7.5, mat: 'wood', plain: true, group: 'qzl' });
+    b.box(16.6, 0.4, 1.3, { x: XC, y: 3.2, z: S + 7.5, mat: 'tileGrey', plain: true, group: 'qzl' });
+    b.box(16.4, 0.5, 1.1, { x: XC, z: S + 7.5, mat: 'stone', plain: true, group: 'qzl' });
+
+    // ---- 今天：西南角的现代平房 ----
+    pieces.phase('qz-now', 0.02, 0.18);
+    const bn = new Builder(pieces, { mat: 'stone', group: 'qz-now', fate: 'rubble', region: 'qz', seed: 1301 });
+    for (const m of MODERN) modernShed(bn, m, 'qz-now');
+    // 芳碧丛、保合太和殿一带草地里散着的柱础（文献说今天能看到；块数和位置是示意）
+    const rr = bn.rng;
+    for (let i = 0; i < 14; i++) {
+      const x = XC + rr.range(-17, 17);
+      const z = rr.range(1104, 1156);
+      bn.box(0.85, 0.28, 0.85, { x, y: -0.06, z, ry: rr.range(-0.3, 0.3), mat: 'stone', group: 'qz-now', fate: 'rubble' });
+    }
+  },
+};

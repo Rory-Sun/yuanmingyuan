@@ -1,7 +1,44 @@
 import { RNG } from '../../lib/rng.js';
 import { createNoise2D } from '../../lib/noise.js';
-import { J } from './layout.js';
+import { J, inBox } from './layout.js';
 import { JZ } from './jiuzhou.js';
+import { changchun, CC } from './changchun.js';
+import { qinzheng } from './qinzheng.js';
+import { houseRect } from './compound.js';
+import { MODERN } from './today.js';
+import { viewPoints } from '../../core/director.js';
+
+// 镜头走廊：每个机位站的地方、自动运镜走过的一线，和从每个机位起飞（或落下）的头三十五米 —— 这些地方不长树，
+// 不然镜头起落时会从树冠里穿过去。院子里按位置种的树（松柏行、院中树）不受它管
+function flightCorridors() {
+  const vp = viewPoints('jz');
+  const caps = [];
+  for (const pts of vp) {
+    for (const p of pts) caps.push([p, p, 7]);
+    for (let i = 0; i < pts.length - 1; i++) caps.push([pts[i], pts[i + 1], 6]);
+  }
+  const ends = vp.flatMap((pts) => [pts[0], pts[pts.length - 1]]);
+  for (const a of ends) {
+    if (a[1] > 40) continue; // 高空的鸟瞰机位不用让
+    for (const b of ends) {
+      if (a === b) continue;
+      const dx = b[0] - a[0];
+      const dz = b[2] - a[2];
+      const len = Math.hypot(dx, dz);
+      if (len < 1) continue;
+      const t = Math.min(1, 35 / len);
+      caps.push([a, [a[0] + dx * t, 0, a[2] + dz * t], 5]);
+    }
+  }
+  return (x, z) =>
+    caps.some(([a, b, r]) => {
+      const ux = b[0] - a[0];
+      const uz = b[2] - a[2];
+      const l2 = ux * ux + uz * uz;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[2]) * uz) / l2)) : 0;
+      return Math.hypot(x - a[0] - ux * t, z - a[2] - uz * t) < r;
+    });
+}
 
 /**
  * 中轴景区的树。life = [今天在不在, 盛时在不在]。
@@ -14,8 +51,11 @@ export function plantJz(add, ground) {
   const X = J.x;
   const I = J.island;
   const S = J.shou;
+  const clear = flightCorridors();
+  let fixed = false; // 按位置种的树：不让走廊
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false) => {
     if (ground.landAt(x, z) < 0.985) return false;
+    if (!fixed && clear(x, z)) return false;
     add(kind, x, ground.groundY(x, z) - 0.12, z, h, life, rng, autumn, far);
     return true;
   };
@@ -36,6 +76,7 @@ export function plantJz(add, ground) {
     const z = rng.range(560, 1500);
     const dx = Math.abs(x - X);
     if (onIsland(x, z) || inCourt(x, z)) continue;
+    if (inBox(J.cc, x, z) || inBox(J.qz, x, z)) continue; // 两侧两组：下面单独布
     if (dx < 150 && z > 925 && z < 1128) continue; // 前湖两岸和寿山：下面单独布
     const d = density.fbm(x * 0.012 + 5, z * 0.012 + 9, 256, 3, 0.5) * 0.5 + 0.5;
     // 靠近湖和院子的地方密一些：从水面望出去，岸上应当是连成一线的树
@@ -76,6 +117,7 @@ export function plantJz(add, ground) {
     const x = X + r3.range(-150, 150);
     const z = r3.range(1056, 1128);
     if (Math.hypot((x - S.x) / (S.rx + 3), (z - S.z) / (S.rz + 3)) < 1) continue;
+    if (inBox(J.cc, x, z) || inBox(J.qz, x, z)) continue;
     const today = r3.chance(0.75);
     const then = r3.chance(0.3);
     if (!today && !then) continue;
@@ -107,10 +149,12 @@ export function plantJz(add, ground) {
     if (Math.abs(x - X) < 20) continue; // 中路南北两头：码头和殿门
     put('broadleaf', x, z, r4.range(6.5, 10), [0, 1], r4, r4.range(0.2, 0.7));
   }
+  fixed = true;
   for (const [dx, z, kind] of JZ.yardTrees) {
     if (kind === 'pine') put('pine', X + dx, z, r4.range(7, 10), [0, 1], r4);
     else put('broadleaf', X + dx, z, r4.range(7, 10), [0, 1], r4, r4.range(0.2, 0.7));
   }
+  fixed = false;
 
   // ---- 正大光明的院子 ----
   const r5 = new RNG(7005);
@@ -130,8 +174,10 @@ export function plantJz(add, ground) {
   // 盛时：御路两边各一行松柏；院墙里边靠墙一带的树
   for (const s of [-1, 1]) {
     for (let k = 0; k < 4; k++) {
-      put('pine', X + s * 11, 1192 + k * 9.5, r5.range(8, 10.5), [0, 1], r5);
-      put('cypress', X + s * 24, 1190 + k * 9.5, r5.range(7, 9), [0, 1], r5);
+      fixed = true;
+      put('pine', X + s * 11, 1194 + k * 9.5, r5.range(8, 10.5), [0, 1], r5);
+      put('cypress', X + s * 24, 1194 + k * 9.5, r5.range(7, 9), [0, 1], r5);
+      fixed = false;
     }
     for (let k = 0; k < 16; k++) put(r5.chance(0.5) ? 'pine' : 'broadleaf', X + s * r5.range(64, 80), r5.range(1134, 1226), r5.range(8, 13), [0, 1], r5, r5.range(0.2, 0.6));
   }
@@ -141,4 +187,66 @@ export function plantJz(add, ground) {
     if (Math.abs(x - X) < 30) continue;
     put('broadleaf', x, r5.chance(0.5) ? 1240.5 : 1253.5, r5.range(7, 10), [0, 1], r5, r5.range(0.2, 0.6));
   }
+
+  // ---- 两侧两组 ----
+  const inHouse = (list, x, z, pad) => list.some((h) => {
+    const r = houseRect(h, pad, 2);
+    return x > r[0] && x < r[2] && z > r[1] && z < r[3];
+  });
+  // 长春仙馆：今天岛上是一片草地，树长在岸边一圈和北岸；盛时岸边柳，院子里零星几棵
+  const r7 = new RNG(7007);
+  const CI = J.ccIsland;
+  for (let i = 0; i < 900; i++) {
+    const x = r7.range(J.cc.x0, J.cc.x1);
+    const z = r7.range(J.cc.z0, J.cc.z1);
+    const onIs = x > CI.x0 - 1 && x < CI.x1 + 1 && z > CI.z0 - 1 && z < CI.z1 + 1;
+    const edge = Math.min(x - CI.x0, CI.x1 - x, z - CI.z0, CI.z1 - z);
+    if (onIs) {
+      // 岛上：只在靠岸六七米以内，北半边多一些
+      if (edge > 7 || r7.next() > (z < 1125 ? 0.5 : 0.18)) continue;
+      mixed(x, z, r7, [1, 0], 8, 14);
+    } else {
+      // 对岸：成片的树（南岸看岛的那片空地除外：自动机位从那里起）
+      if (x > -1534 && x < -1490 && z > 1186) continue;
+      const d = density.fbm(x * 0.03 + 4, z * 0.03 + 8, 256, 2, 0.5) * 0.5 + 0.5;
+      if (r7.next() > 0.25 + d * 0.5) continue;
+      mixed(x, z, r7, [1, 1], 8, 15);
+    }
+  }
+  for (let i = 0; i < 90; i++) {
+    const t = r7.next();
+    const side = r7.int(0, 3);
+    const x = side === 0 ? CI.x0 + 2.5 : side === 1 ? CI.x1 - 2.5 : CI.x0 + 3 + t * (CI.x1 - CI.x0 - 6);
+    const z = side === 2 ? CI.z0 + 2.5 : side === 3 ? CI.z1 - 2.2 : CI.z0 + 3 + t * (CI.z1 - CI.z0 - 6);
+    if (side === 3 && Math.abs(x - CC.x) < 34) continue; // 南岸的空场
+    if (inHouse(changchun.houses, x, z, 1.5)) continue;
+    put('broadleaf', x, z, r7.range(6.5, 10), [0, 1], r7, r7.range(0.2, 0.7));
+  }
+  fixed = true;
+  for (const [x, z, kind] of changchun.trees || []) {
+    if (kind === 'pine') put('pine', x, z, r7.range(7, 10), [0, 1], r7);
+    else put('broadleaf', x, z, r7.range(7, 10), [0, 1], r7, r7.range(0.2, 0.7));
+  }
+  fixed = false;
+
+  // 勤政亲贤：今天是草地上散着十几棵大树，平房院子四周一圈树；盛时院子里几株松、槐
+  const r8 = new RNG(7008);
+  const inModern = (x, z, pad) => MODERN.some(([x0, z0, x1, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad);
+  for (let i = 0; i < 1400; i++) {
+    const x = r8.range(J.qz.x0, J.qz.x1);
+    const z = r8.range(J.qz.z0, J.qz.z1);
+    if (inModern(x, z, 3)) continue;
+    if (Math.abs(z - 1186) < 4) continue; // 园路
+    const lawn = x > -1300 && x < -1110 && z > 1032 && z < 1142; // 当中那一大片草地
+    const d = density.fbm(x * 0.025 + 7, z * 0.025 + 3, 256, 2, 0.5) * 0.5 + 0.5;
+    if (r8.next() > (lawn ? 0.03 + d * 0.06 : 0.22 + d * 0.5)) continue;
+    mixed(x, z, r8, [1, 0], lawn ? 11 : 8, lawn ? 17 : 15);
+  }
+  fixed = true;
+  for (const [x, z, kind] of qinzheng.trees || []) {
+    if (kind === 'pine') put('pine', x, z, r8.range(7, 10.5), [0, 1], r8);
+    else put('broadleaf', x, z, r8.range(7, 10.5), [0, 1], r8, r8.range(0.2, 0.7));
+  }
+  fixed = false;
+
 }
