@@ -130,3 +130,109 @@ export function installShot(app) {
     return res.json();
   };
 }
+
+/**
+ * 中轴景区的飞行测试（仅开发服务器下可用）：各个视角、各处介绍卡的机位两两互飞，今昔两种样子各一遍，
+ * 一路查有没有穿过树（树冠按一根圆柱算）、地面和房子。用法：await __app.flightTest()
+ * 返回 { flights, hits: [[今0/盛1, 从, 到, 撞到什么, x, y, z], ...], maxLift, vertical（直上直下的趟数） }
+ */
+export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, J, inBox }) {
+  app.flightTest = async () => {
+    await app.ensureJz();
+    const jz = app.jz;
+    const ids = VIEWS.filter((v) => v.zone === 'jz').map((v) => v.id);
+    const spots = SPOT_FLIGHTS.filter((s) => inBox(J.patch, s.pos[0], s.pos[2]));
+    const all = [...ids.map((id) => ({ id, view: true })), ...spots.map((s) => ({ id: s.name, ...s }))];
+    const cam = new THREE.PerspectiveCamera(42, 1.6, 0.4, 2600);
+    const ctl = { target: new THREE.Vector3(), addEventListener() {} };
+    const D = new app.director.constructor(cam, ctl);
+    const out = { flights: 0, hits: [], maxLift: 0, vertical: 0 };
+    const ray = new THREE.Raycaster();
+    const m4 = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3();
+    const prevP = app.progress;
+    for (const P of [0, 1]) {
+      app.setProgress(P);
+      app.scene.updateMatrixWorld(true);
+      const solids = [];
+      const grid = new Map();
+      jz.group.traverse((o) => {
+        if (!o.isInstancedMesh || !o.visible) return;
+        const life = o.geometry.attributes.aLife;
+        if (!life) {
+          if (!(o.material && o.material.transparent)) solids.push(o);
+          return;
+        }
+        for (let i = 0; i < o.count; i++) {
+          if (life.array[i * 2 + P] <= 0) continue;
+          o.getMatrixAt(i, m4);
+          m4.decompose(p, q, s);
+          const k = Math.floor(p.x / 20) + ',' + Math.floor(p.z / 20);
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push([p.x, p.y, p.z, s.x]);
+        }
+      });
+      const treeHit = (x, y, z) => {
+        const gx = Math.floor(x / 20);
+        const gz = Math.floor(z / 20);
+        for (let i = -1; i <= 1; i++) {
+          for (let j = -1; j <= 1; j++) {
+            for (const t of grid.get(gx + i + ',' + (gz + j)) || []) if (y < t[1] + 10.5 * t[3] && Math.hypot(x - t[0], z - t[2]) < 3.2 * t[3]) return true;
+          }
+        }
+        return false;
+      };
+      for (const a of all) {
+        for (const b of all) {
+          if (a === b) continue;
+          if (a.view) {
+            D.goView(a.id, P);
+            if (D.tween) {
+              cam.position.copy(D.tween.p1);
+              ctl.target.copy(D.tween.t1);
+            } else D.poseAt(P, cam.position, ctl.target);
+          } else {
+            cam.position.set(...a.pos);
+            ctl.target.set(...a.tgt);
+          }
+          D.tween = null;
+          D.auto = false;
+          if (b.view) D.goView(b.id, P);
+          else D.flyTo(b.pos, b.tgt);
+          if (!D.tween) continue;
+          out.flights++;
+          out.maxLift = Math.max(out.maxLift, D.tween.lift);
+          if (D.tween.up0 || D.tween.down1) out.vertical++;
+          let hit = null;
+          for (let n = 0; D.tween && n < 200 && !hit; n++) {
+            const prev = cam.position.clone();
+            D.update(0.1, P);
+            const dir = cam.position.clone().sub(prev);
+            const len = dir.length();
+            if (len < 1e-4) continue;
+            dir.normalize();
+            for (let d = 0; d <= len && !hit; d += 1) {
+              const x = prev.x + dir.x * d;
+              const y = prev.y + dir.y * d;
+              const z = prev.z + dir.z * d;
+              if (treeHit(x, y, z)) hit = ['tree', x, y, z];
+              else if (y < jz.ground.baseY(x, z) + 0.8) hit = ['ground', x, y, z];
+            }
+            if (hit) break;
+            ray.set(prev, dir);
+            ray.far = len;
+            const h = ray.intersectObjects(solids, false);
+            if (h.length) hit = ['solid', h[0].point.x, h[0].point.y, h[0].point.z];
+          }
+          if (hit) out.hits.push([P, a.id, b.id, hit[0], ...hit.slice(1).map((v) => Math.round(v))]);
+        }
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+    app.setProgress(prevP);
+    out.maxLift = Math.round(out.maxLift);
+    return out;
+  };
+}

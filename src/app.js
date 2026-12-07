@@ -29,8 +29,8 @@ import { createVegetation } from './world/vegetation.js';
 import { buildJz } from './world/jz/index.js';
 import { J, inBox } from './world/jz/layout.js';
 import { VIEWS } from './core/director.js';
-import { createUI } from './ui.js';
-import { installDebug, installShot } from './debug.js';
+import { createUI, SPOT_FLIGHTS } from './ui.js';
+import { installDebug, installShot, installFlightTest } from './debug.js';
 
 // 启动各阶段的耗时（毫秒）：控制台里看 __app.boot
 const boot = { t0: performance.now(), last: performance.now(), stages: {} };
@@ -550,4 +550,7 @@ window.__app = {
   },
 };
 installDebug(window.__app);
-if (import.meta.env.DEV) installShot(window.__app);
+if (import.meta.env.DEV) {
+  installShot(window.__app);
+  installFlightTest(window.__app, { VIEWS, SPOT_FLIGHTS, J, inBox });
+}

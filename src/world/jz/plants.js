@@ -8,16 +8,20 @@ import { ISLANDS } from './houhu.js';
 import { houseRect } from './compound.js';
 import { MODERN } from './today.js';
 import { viewPoints } from '../../core/director.js';
+import { SPOT_CAMS } from '../../ui.js';
 
 // 镜头走廊：每个机位站的地方、自动运镜走过的一线，和从每个机位起飞（或落下）的头三十五米 —— 这些地方不长树，
 // 不然镜头起落时会从树冠里穿过去。院子里按位置种的树（松柏行、院中树）不受它管
 function flightCorridors() {
-  const vp = viewPoints('jz');
+  // 机位：各个视角的运镜关键帧，加上中轴这一片里各处介绍卡的机位
+  const vp = [...viewPoints('jz'), ...SPOT_CAMS.filter(([x, , z]) => inBox(J.patch, x, z)).map((p) => [p])];
   const caps = [];
   for (const pts of vp) {
     for (const p of pts) caps.push([p, p, 7]);
     for (let i = 0; i < pts.length - 1; i++) caps.push([pts[i], pts[i + 1], 6]);
   }
+  // 勤政亲贤机位的起点往北：从这里点后湖各岛的介绍卡，镜头贴着地面往北起飞
+  caps.push([[-1262, 0, 1197], [-1262, 0, 1158], 5]);
   const ends = vp.flatMap((pts) => [pts[0], pts[pts.length - 1]]);
   for (const a of ends) {
     if (a[1] > 40) continue; // 高空的鸟瞰机位不用让

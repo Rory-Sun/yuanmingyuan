@@ -80,27 +80,29 @@ const KEYS_HH = [
 const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH };
 const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH };
 
-// 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度]（已含几米余量）。
+// 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度, 院子]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
+// 第六项 true 的是中轴那些树和房子挤在一起的院子：机位在院子里、贴着院子，或者一起飞就压上院子的，进出时直上直下（见 Director.flyTo）。
 const HY = L.hyt;
 const OBSTACLES = [
   // 中轴景区
-  [-1399, -1355, 1138, 1162, 16], // 正大光明殿
-  [-1413, -1341, 1226, 1238, 11], // 出入贤良门和两座朝房
-  [-1443, -1311, 1110, 1130, 21], // 寿山和山上的松（北边让开两米：九州清晏的机位站在山脚的湖岸上）
-  [-1466, -1428, 1128, 1262, 18], // 正大光明院子西半的树（今天是自生的林子）
-  [-1326, -1288, 1128, 1262, 18], // 正大光明院子东半的树
-  [-1494, -1440, 1095, 1200, 18], // 长春仙馆东岸到正大光明西墙之间的树
-  [-1495, -1259, 936, 1040, 14], // 九州清晏岛上的院落
-  [-1592, -1498, 1104, 1162, 17], // 长春仙馆岛上的院落（亭桥、院里的树约 10 米）
-  [-1292, -1130, 1038, 1188, 18], // 勤政亲贤（富春楼、静鉴阁两层约 13 米，院里的树 10 米上下）
-  [-1240, -1120, 1008, 1036, 22], // 勤政亲贤北面的土山和山上的树
+  [-1399, -1355, 1138, 1162, 16, true], // 正大光明殿
+  [-1413, -1341, 1226, 1238, 11, true], // 出入贤良门和两座朝房
+  [-1443, -1311, 1110, 1130, 21, true], // 寿山和山上的松（北边让开两米：九州清晏的机位站在山脚的湖岸上）
+  [-1466, -1428, 1128, 1262, 18, true], // 正大光明院子西半的树（今天是自生的林子）
+  [-1326, -1288, 1128, 1262, 18, true], // 正大光明院子东半的树
+  [-1494, -1440, 1095, 1200, 18, true], // 长春仙馆东岸到正大光明西墙之间的树
+  [-1482, -1432, 1055, 1112, 17, true], // 前湖西岸的树（两个时代都有，十四米上下）
+  [-1495, -1259, 936, 1040, 17, true], // 九州清晏岛上的院落（今天岛上自生的树有十五六米）
+  [-1592, -1498, 1104, 1162, 17, true], // 长春仙馆岛上的院落（亭桥、院里的树约 10 米）
+  [-1292, -1130, 1038, 1188, 18, true], // 勤政亲贤（富春楼、静鉴阁两层约 13 米，院里的树 10 米上下）
+  [-1240, -1120, 1008, 1036, 22, true], // 勤政亲贤北面的土山和山上的树
   // 后湖一圈的岛：两层楼十三米上下，慈云普护的三层钟楼十六七米，岛上的树十二米上下
-  [-1515, -1340, 640, 762, 24], // 上下天光、慈云普护
-  [-1322, -1222, 640, 722, 19], // 碧桐书院
-  [-1300, -1208, 745, 880, 20], // 天然图画
-  [-1240, -1208, 898, 1000, 19], // 镂月开云
-  [-1645, -1522, 676, 1040, 19], // 杏花春馆、坦坦荡荡、茹古涵今
+  [-1515, -1340, 640, 762, 24, true], // 上下天光、慈云普护
+  [-1322, -1222, 640, 722, 19, true], // 碧桐书院
+  [-1300, -1208, 745, 880, 20, true], // 天然图画
+  [-1240, -1208, 898, 1000, 19, true], // 镂月开云
+  [-1645, -1522, 676, 1040, 19, true], // 杏花春馆、坦坦荡荡、茹古涵今
   [HY.x - 10, HY.x + 7.5, HY.z - 27, HY.z + 27, 22], // 海晏堂正楼（屋脊约 18 米）
   [HY.x + 24, HY.x + 80, HY.z - 13, HY.z + 13, 17], // 蓄水楼（两头水车房的屋脊约 14.5 米）
   [L.court.x1 - 9, L.plaza.x0 + 3, -50, 82, 18], // 两院之间的树（最高的 13 米多）
@@ -200,20 +202,39 @@ export class Director {
     this.from.tgt.copy(this.controls.target);
   }
 
-  /** 从 p0 直飞 p1，中途要抬高多少才不会穿过建筑和树 */
-  _lift(p0, p1) {
-    let lift = Math.min(8, p0.distanceTo(p1) * 0.08);
-    for (const [x0, x1, z0, z1, h] of OBSTACLES) {
-      // 起点或终点本来就在它跟前（比如"远瀛观"机位就在石龛上方）：不用绕
+  /**
+   * 飞到 u（0..1，按时间）时：水平走了几成、抬高了几成（乘 tw.lift）。
+   * 平常是一道弧线：边走边抬，中途最高。
+   * 起点（终点）埋在中轴的院子里、贴着院子的（树和房子挤在一起，斜着进出总要擦到）：先直着升到够高，平飞过去，到了再直着落下来。
+   */
+  _shape(tw, u) {
+    if (!tw.up0 && !tw.down1) {
+      const k = smooth(u);
+      return [k, Math.sin(Math.PI * k)];
+    }
+    const a0 = tw.up0 ? 0.24 : 0;
+    const a1 = tw.down1 ? 0.24 : 0;
+    const kh = smooth(Math.min(1, Math.max(0, (u - a0) / (1 - a0 - a1))));
+    const rise = tw.up0 ? smooth(Math.min(1, u / a0)) : Math.sin((Math.PI / 2) * Math.min(1, kh * 2));
+    const fall = tw.down1 ? smooth(Math.min(1, (1 - u) / a1)) : Math.sin((Math.PI / 2) * Math.min(1, (1 - kh) * 2));
+    return [kh, rise * fall];
+  }
+
+  /** 从 p0 飞到 p1，中途要抬高多少才不会穿过建筑和树 */
+  _lift(tw) {
+    const { p0, p1 } = tw;
+    let lift = tw.up0 || tw.down1 ? 4 : Math.min(8, p0.distanceTo(p1) * 0.08);
+    for (const [x0, x1, z0, z1, h, yard] of OBSTACLES) {
+      // 起点或终点本来就在它跟前（比如"远瀛观"机位就在石龛上方）：不用绕。中轴的院子照样要越过去 —— 进出靠直上直下
       const at = (p) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < h;
-      if (at(p0) || at(p1)) continue;
-      for (let i = 1; i < 40; i++) {
-        const k = smooth(i / 40);
+      if (!yard && (at(p0) || at(p1))) continue;
+      for (let i = 1; i < 60; i++) {
+        const [k, b] = this._shape(tw, i / 60);
+        if (k <= 0 || k >= 1) continue; // 直上直下的那一段就在机位正上方
         const x = p0.x + (p1.x - p0.x) * k;
         const z = p0.z + (p1.z - p0.z) * k;
         if (x < x0 || x > x1 || z < z0 || z > z1) continue;
-        const up = Math.sin(Math.PI * k);
-        if (up > 0.2) lift = Math.max(lift, (h - (p0.y + (p1.y - p0.y) * k)) / up);
+        if (b > 0.2) lift = Math.max(lift, (h - (p0.y + (p1.y - p0.y) * k)) / b);
       }
     }
     return Math.min(lift, 70);
@@ -223,16 +244,35 @@ export class Director {
     this.auto = false;
     const p0 = this.camera.position.clone();
     const p1 = new THREE.Vector3(...pos);
-    this.tween = {
+    // 机位在院子里、贴着院子边（十二米以内），或者朝对方飞出去头四十米就压上院子的：
+    // 斜着进出，要么擦到树和房子，要么得拱起几十米高 —— 改成直上直下
+    const M = 12;
+    const yardAt = (x, z, y) => OBSTACLES.some(([x0, x1, z0, z1, h, yard]) => yard && x > x0 - M && x < x1 + M && z > z0 - M && z < z1 + M && y < h);
+    const boxedIn = (pa, pb) => {
+      const d = Math.hypot(pb.x - pa.x, pb.z - pa.z);
+      const run = Math.min(40, d);
+      const n = Math.max(1, Math.ceil(run / 2));
+      for (let i = 0; i <= n; i++) {
+        const f = d > 0 ? (run * i) / n / d : 0;
+        if (yardAt(pa.x + (pb.x - pa.x) * f, pa.z + (pb.z - pa.z) * f, pa.y)) return true;
+      }
+      return false;
+    };
+    const tw = {
       t: 0,
       // 跨院的长途飞行放慢一些，不然像被甩过去
       dur: seconds || Math.min(3.8, Math.max(2.2, 2.2 + (p0.distanceTo(p1) - 60) / 75)),
-      lift: this._lift(p0, p1),
       p0,
       t0: this.controls.target.clone(),
       p1,
       t1: new THREE.Vector3(...tgt),
+      up0: boxedIn(p0, p1),
+      down1: boxedIn(p1, p0),
     };
+    // 直上直下多了两段，时间也放长一点
+    if (!seconds && (tw.up0 || tw.down1)) tw.dur += 0.8;
+    tw.lift = this._lift(tw);
+    this.tween = tw;
   }
 
   /** 正在飞的话直接到位（两个景区之间转场用） */
@@ -263,10 +303,10 @@ export class Director {
     if (this.tween) {
       const tw = this.tween;
       tw.t += dt;
-      const k = smooth(Math.min(1, tw.t / tw.dur));
+      const [k, b] = this._shape(tw, Math.min(1, tw.t / tw.dur));
       this.camera.position.lerpVectors(tw.p0, tw.p1, k);
       // 飞行途中抬高：短途略抬一点，要越过建筑和树的按需要抬
-      this.camera.position.y += Math.sin(Math.PI * k) * tw.lift;
+      this.camera.position.y += b * tw.lift;
       this.controls.target.lerpVectors(tw.t0, tw.t1, k);
       if (tw.t >= tw.dur) {
         this.tween = null;

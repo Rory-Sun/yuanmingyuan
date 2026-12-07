@@ -120,6 +120,141 @@ export function zigzagBridge(b, pts, { w = 2.2, y = 0.3, group, region } = {}) {
   }
 }
 
+/** 重檐亭子下檐顶上那一圈的半径（按下檐角上的半径算） */
+const SKIRT_TOP = 0.57;
+
+/**
+ * 攒尖屋面（单位尺寸：角上半径 1、高 1，用的时候按实际半径、高缩放）。
+ * 每面一片曲面：屋面下凹，翼角起翘、往外探；uv 和殿座的瓦面一样（u：第几垄，v：沿坡往上的米数），着色器据此画出一块块瓦。
+ * 屋面底下一层望板、檐口一圈封檐，四角的戗脊也在这一个几何体里（顶点色压暗、不画瓦）。
+ * rTop = 0：攒尖到顶；rTop > 0：重檐的下檐，只做到 rTop 那一圈。
+ */
+function polyRoofGeometry(sides, rTop = 0) {
+  const top = rTop === 0;
+  const NS = 8;
+  const NT = 10;
+  const P = [];
+  const C = [];
+  const U = [];
+  const I = [];
+  const step = (Math.PI * 2) / sides;
+  const a0 = Math.PI / 2 - Math.PI / sides;
+  const EXP = top ? 1.45 : 1.15; // 屋面下凹的程度
+  const LIFT = top ? 0.11 : 0.45; // 翼角起翘（按高的比例；顶檐高三米上下、下檐高半米多）
+  const EXT = 0.07; // 翼角往外探（按半径的比例）
+  const TH = top ? 0.045 : 0.13; // 屋面厚
+  const RW = 0.03; // 戗脊半宽（按半径）
+  const RH = top ? 0.07 : 0.3; // 戗脊高（按高）
+  const nCols = Math.max(6, Math.round((2 * Math.sin(Math.PI / sides) * 3) / 0.27));
+  const slant = top ? 3.6 : 1.5;
+  const surf = (k, s, t) => {
+    const a = a0 + k * step;
+    const b = a + step;
+    const e = (s + 1) / 2;
+    const cx = Math.cos(a) * (1 - e) + Math.cos(b) * e;
+    const cz = Math.sin(a) * (1 - e) + Math.sin(b) * e;
+    const u2 = s * s;
+    const fade = (1 - t) * (1 - t);
+    const rho = (1 - t * (1 - rTop)) * (1 + EXT * u2 * u2 * fade);
+    return new THREE.Vector3(cx * rho, Math.pow(t, EXP) + LIFT * u2 * fade, cz * rho);
+  };
+  const vert = (p, c, u, v) => {
+    P.push(p.x, p.y, p.z);
+    C.push(c, c, c);
+    U.push(u, v);
+    return P.length / 3 - 1;
+  };
+  const at = (i) => new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+  // 四边形 a b c d（依次相邻），按 out 的方向定绕向，面朝外
+  const quad = (a, b, c, d, out) => {
+    const pa = at(a);
+    const n = at(b).sub(pa).cross(at(d).sub(pa));
+    if (n.dot(out) >= 0) I.push(a, b, c, a, c, d);
+    else I.push(a, d, c, a, c, b);
+  };
+  for (let k = 0; k < sides; k++) {
+    const mid = a0 + (k + 0.5) * step;
+    const outward = new THREE.Vector3(Math.cos(mid), 0, Math.sin(mid));
+    const up = new THREE.Vector3(Math.cos(mid), 1.5, Math.sin(mid));
+    const down = new THREE.Vector3(0, -1, 0);
+    const grid = (dy, col, vv) => {
+      const base = P.length / 3;
+      for (let j = 0; j <= NT; j++) {
+        for (let i = 0; i <= NS; i++) {
+          const s = -1 + (2 * i) / NS;
+          const t = j / NT;
+          const p = surf(k, s, t);
+          p.y -= dy;
+          vert(p, col(t), ((s + 1) / 2) * nCols, vv(t));
+        }
+      }
+      return base;
+    };
+    // 瓦面：越往上越亮一点，檐口一排略暗
+    const g0 = grid(0, (t) => (t === 0 ? 0.8 : 0.9 + 0.1 * t), (t) => t * slant);
+    // 望板（底面）：暗，不画瓦
+    const g1 = grid(TH, () => 0.42, () => -1);
+    for (let j = 0; j < NT; j++) {
+      for (let i = 0; i < NS; i++) {
+        const o = j * (NS + 1) + i;
+        quad(g0 + o, g0 + o + 1, g0 + o + NS + 2, g0 + o + NS + 1, up);
+        quad(g1 + o, g1 + o + 1, g1 + o + NS + 2, g1 + o + NS + 1, down);
+      }
+    }
+    // 檐口的封檐：瓦面和望板之间的一条
+    for (let i = 0; i < NS; i++) {
+      const s0 = -1 + (2 * i) / NS;
+      const s1 = -1 + (2 * (i + 1)) / NS;
+      const p0 = surf(k, s0, 0);
+      const p1 = surf(k, s1, 0);
+      const a = vert(p0, 0.6, 0, -1);
+      const b = vert(p1, 0.6, 0, -1);
+      const c = vert(p1.clone().setY(p1.y - TH), 0.6, 0, -1);
+      const d = vert(p0.clone().setY(p0.y - TH), 0.6, 0, -1);
+      quad(a, b, c, d, outward);
+    }
+    // 戗脊：顺着角上那条线，一根方条（两侧往下插进屋面里）
+    const ca = a0 + k * step;
+    const dir = new THREE.Vector3(Math.cos(ca), 0, Math.sin(ca));
+    const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(RW);
+    const rows = [];
+    for (let j = 0; j <= NT; j++) {
+      const p = surf(k, -1, j / NT);
+      const lo = p.clone().setY(p.y - RH * 0.6);
+      const hi = p.clone().setY(p.y + RH);
+      rows.push([lo.clone().sub(side), hi.clone().sub(side), hi.clone().add(side), lo.clone().add(side)]);
+    }
+    const strips = [
+      [0, 1, side.clone().negate().add(new THREE.Vector3(0, 0.3, 0))],
+      [1, 2, new THREE.Vector3(0, 1, 0)],
+      [2, 3, side.clone().add(new THREE.Vector3(0, 0.3, 0))],
+    ];
+    for (const [m, n, out] of strips) {
+      for (let j = 0; j < NT; j++) {
+        const a = vert(rows[j][m], 0.74, 0, -1);
+        const b = vert(rows[j][n], 0.74, 0, -1);
+        const c = vert(rows[j + 1][n], 0.74, 0, -1);
+        const d = vert(rows[j + 1][m], 0.74, 0, -1);
+        quad(a, b, c, d, out);
+      }
+    }
+    // 戗脊在檐口的端头
+    const e = rows[0];
+    const a = vert(e[0], 0.7, 0, -1);
+    const b = vert(e[1], 0.7, 0, -1);
+    const c = vert(e[2], 0.7, 0, -1);
+    const d = vert(e[3], 0.7, 0, -1);
+    quad(a, b, c, d, dir.clone());
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setIndex(I);
+  g.computeVertexNormals();
+  return g;
+}
+
 /**
  * 多角亭（六角、八角）：一圈柱子、檐枋、攒尖顶、宝顶。sides 边数，r 柱圈半径；stories = 2 时下层多一圈腰檐、上层收进去
  */
@@ -135,16 +270,8 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
     g.deleteAttribute('uv');
     return g;
   });
-  const cone = pieces.geo(`jz-polyroof-${sides}`, () => {
-    // 攒尖：屋面略往里凹（三段折线），檐口一圈
-    // 轮廓从下往上排（底面中心 → 檐口 → 屋面 → 尖），旋出来的面朝外
-    const pts = [new THREE.Vector2(0, -0.06), new THREE.Vector2(1, -0.06), new THREE.Vector2(1, 0), new THREE.Vector2(0.62, 0.26), new THREE.Vector2(0.28, 0.62), new THREE.Vector2(0, 1)];
-    const g = new THREE.LatheGeometry(pts, sides);
-    g.rotateY(Math.PI / sides);
-    g.deleteAttribute('uv');
-    g.computeVertexNormals();
-    return g;
-  });
+  const roofTop = pieces.geo(`jz-polyroof2-${sides}`, () => polyRoofGeometry(sides, 0));
+  const roofSkirt = stories > 1 ? pieces.geo(`jz-polyskirt-${sides}`, () => polyRoofGeometry(sides, SKIRT_TOP)) : null;
   const ball = pieces.geo('jz-baoding', () => {
     const g = new THREE.SphereGeometry(0.5, 10, 8);
     g.deleteAttribute('uv');
@@ -158,31 +285,38 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
     for (let s = 0; s < stories; s++) {
       const last = s === stories - 1;
       const ch = s === 0 ? colH : colH * 0.85;
+      // 柱子立在台基、屋顶的角上（几何体的角在 90° ± 180°/边数：正面朝南）
       for (let i = 0; i < sides; i++) {
-        const a = (i / sides) * Math.PI * 2;
+        const a = Math.PI / 2 - Math.PI / sides + (i / sides) * Math.PI * 2;
         c.add(gCol, { x: Math.cos(a) * rr, y: yy, z: Math.sin(a) * rr, sx: 0.17, sy: ch, sz: 0.17, mat: 'wood', ...o });
       }
       // walls：柱间砌红墙（钟楼一类的楼阁），每面当中一扇窗（暗色）
       if (walls) {
         c.add(base, { y: yy, sx: rr * 0.93, sy: ch - 0.45, sz: rr * 0.93, mat: 'redwall', ...o });
         for (let i = 0; i < sides; i++) {
-          const a = ((i + 0.5) / sides) * Math.PI * 2;
+          const a = Math.PI / 2 + (i / sides) * Math.PI * 2;
           const d = rr * 0.93 * Math.cos(Math.PI / sides) + 0.03;
           c.box(rr * 0.5, ch * 0.4, 0.06, { x: Math.cos(a) * d, y: yy + ch * 0.3, z: Math.sin(a) * d, ry: -a + Math.PI / 2, mat: 'glass', plain: true, ...o, noShadow: true });
         }
       }
       // 檐枋：一圈多边形的环
       c.add(base, { y: yy + ch - 0.45, sx: rr + 0.15, sy: 0.45, sz: rr + 0.15, mat: 'caihuaSu', ...o, noShadow: true });
-      const rh = last ? rr * 1.5 + 0.8 : 1.0;
-      c.add(cone, { y: yy + ch - 0.1, sx: rr + 1.1, sy: rh, sz: rr + 1.1, mat: 'tileGrey', ...ro });
+      const R = rr + 1.1; // 檐口角上的半径
+      const y0 = yy + ch - 0.1;
       if (last) {
-        c.add(ball, { y: yy + ch - 0.1 + rh + 0.15, sx: 0.55, sy: 0.75, sz: 0.55, mat: 'gold', ...ro, noShadow: true });
+        // 攒尖的高：按檐口到每一面正中的距离算，平均坡度五十度上下（四角亭不至于尖成一根锥子）
+        const rh = R * Math.cos(Math.PI / sides) * 1.1 + 0.2;
+        c.add(roofTop, { y: y0, sx: R, sy: rh, sz: R, mat: 'tileGreyRoof', ...ro });
+        c.add(ball, { y: y0 + rh + 0.15, sx: 0.55, sy: 0.75, sz: 0.55, mat: 'gold', ...ro, noShadow: true });
         break;
       }
-      // 上层：坐在腰檐上，收进去一圈
-      yy += ch + 0.35;
-      rr *= 0.8;
-      c.add(base, { y: yy - 0.2, sx: rr + 0.5, sy: 0.25, sz: rr + 0.5, mat: 'wood', ...o });
+      // 下檐（腰檐）：坡度三十度上下，顶上接一圈红色的承椽枋，上层的柱子立在它上面、收进去一圈
+      const hs = R * (1 - SKIRT_TOP) * Math.cos(Math.PI / sides) * 0.55;
+      c.add(roofSkirt, { y: y0, sx: R, sy: hs, sz: R, mat: 'tileGreyRoof', ...ro });
+      const rb = R * SKIRT_TOP + 0.02;
+      c.add(base, { y: y0 + hs - 0.3, sx: rb, sy: 0.75, sz: rb, mat: 'wood', ...o });
+      yy = y0 + hs + 0.45;
+      rr = rb - 0.14;
     }
   });
 }
