@@ -326,6 +326,8 @@ const ui = createUI({
   region: regionOf,
   high: () => camera.position.y > 120,
   flyTo: (pos, tgt) => director.flyTo(pos, tgt),
+  flying: () => !!director.tween || cutting,
+  target: () => controls.target,
   setQuality,
   toggleSound: () => ambience.toggle(),
 });

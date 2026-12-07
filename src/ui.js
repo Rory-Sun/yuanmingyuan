@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { VIEWS } from './core/director.js';
 import { QUALITY } from './core/pipeline.js';
+import { createGuide, GUIDE } from './guide.js';
 
 // ---------- 年代 ----------
 const CN = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -28,10 +29,10 @@ export function reignOf(y) {
 const ERAS = [
   { until: 1977, text: '今日 · 遗址公园。1977 年，流散在外的五扇石屏风与两座方塔运回原位。' },
   { until: 1901, text: '二十世纪上半叶：劫后残存的石料、砖瓦被陆续拆运变卖，史称"石劫"。' },
-  { until: 1861, text: '光绪二十六年（1900 年）八国联军入京，园中尚存的殿宇与古木再遭毁掠。' },
+  { until: 1861, text: '光绪二十六年（1900 年）八国联军入京，园中劫后残存的建筑和古树又遭土匪、溃兵拆抢砍伐。' },
   { until: 1859, text: '咸丰十年（1860 年）十月，英法联军劫掠圆明园，继而纵火，大火三日不灭。' },
   { until: 1794, text: '蒋友仁去世后水法机械渐次失修，逢皇帝临幸，才以人力提水蓄池、开闸喷放。' },
-  { until: 1784, text: '乾隆五十八年（1793 年），英国使臣马戛尔尼一行曾到此观赏水法。' },
+  { until: 1784, text: '乾隆五十一年（1786 年），描绘西洋楼的二十幅铜版画刻成 —— 今天复原西洋楼，主要就靠这套画。' },
   { until: 0, text: '乾隆四十八年（1783 年），远瀛观落成，西洋楼景区至此全部建成。' },
 ];
 
@@ -39,10 +40,10 @@ const ERAS = [
 const ERAS_JZ = [
   { until: 1977, text: '今日 · 遗址公园。' },
   { until: 1901, text: '二十世纪：残存的砖石木料被陆续拆运一空。1929 年，三一八烈士公墓建在九州清晏岛上。' },
-  { until: 1861, text: '光绪二十六年（1900 年）八国联军入京，园中尚存的殿宇与古木再遭毁掠。' },
+  { until: 1861, text: '光绪二十六年（1900 年）八国联军入京，园中劫后残存的建筑和古树又遭土匪、溃兵拆抢砍伐。' },
   { until: 1859, text: '咸丰十年（1860 年）十月，英法联军劫掠圆明园，继而纵火。正大光明殿和九州清晏的殿宇都毁于这场大火。' },
-  { until: 1794, text: '嘉庆、道光、咸丰三朝：皇帝仍然每年大半时间住在园中，在正大光明殿听政，寝宫就在九州清晏。' },
-  { until: 1784, text: '乾隆朝：正大光明殿是园中的正殿，受贺、赐宴、殿试都在这里；殿后隔着寿山和前湖，就是寝宫九州清晏。' },
+  { until: 1794, text: '嘉庆、道光、咸丰三朝，皇帝仍然每年大半时间住在园中。道光帝 1850 年在九州清晏的慎德堂去世，咸丰帝也出生在这座岛上。' },
+  { until: 1784, text: '乾隆朝：正大光明殿是园中的正殿，朝会、庆典、赐宴，以及翰林大考、会试复试都在这里举行；殿后隔着寿山和前湖，就是寝宫九州清晏。' },
   { until: 0, text: '雍正三年（1725 年）起，圆明园成为皇帝长年居住、处理政务的地方，正大光明殿是它的正殿。' },
 ];
 
@@ -53,7 +54,7 @@ const TODAY = {
   far: '今日 · 遗址公园。谐奇趣的残石散在原地；黄花阵是 1987 至 1989 年在原址上重建的。',
   mid: '今日 · 遗址公园。方外观只剩几根石柱和门前的石桥，养雀笼一带成了堆放残石的场地。',
   jz1: '今日 · 遗址公园。正大光明殿的旧址是一片草地，殿后的寿山还在；南面出入贤良门的遗址上盖着考古保护棚。',
-  jz2: '今日 · 遗址公园。九州清晏岛四面的水还在，岛上是树林，中路三座殿的台基清理了出来；西侧立着三一八烈士纪念碑。',
+  jz2: '今日 · 遗址公园。九州清晏岛四面的水还在，岛上是树林，中路三座殿的台基清理了出来；奉三无私殿一带立着三一八烈士公墓的纪念碑。',
   west: '今日 · 遗址公园。楼前水池的石蚌壳和池沿还在；十二尊兽首 1860 年后流散，至今回归七尊。',
 };
 
@@ -71,7 +72,7 @@ const SPOTS = [
     name: '远瀛观',
     at: [0, 17, -22],
     fly: { pos: [-10, 7.4, -4.2], tgt: [0, 10.6, -19] },
-    when: '乾隆四十六至四十八年 · 1781–1783',
+    when: '乾隆四十八年 · 1783 年落成',
     then: '大水法北侧高台上的西洋钟楼式大殿，平面呈倒"凹"字形。中部三间拱券大门，上覆重檐琉璃瓦顶，檐间嵌钟；两翼顶上各立一座小钟楼。门窗镶嵌玻璃一千二百零六块。',
     now: '砖木荡然无存，仅余正门一带数根汉白玉石柱立在土台上。正门两侧的圆柱满刻下垂式葡萄纹，刻工极精。',
   },
@@ -120,7 +121,7 @@ const SPOTS = [
     at: [-246.7, 13.6, 6.5],
     fly: { pos: [-235, 6.6, 43.5], tgt: [-246.7, 5.6, 7.5] },
     when: '乾隆二十四年 · 1759',
-    then: '海晏堂以西的一座小楼，坐北朝南，上下两层各三间，重檐的中式庑殿顶，楼两侧各有一道弧形的石阶通到二层。门前一道弧形的水沟，沟上架石桥，桥栏两头外撇成卷。据传乾隆的维吾尔族妃子容妃（即传说中的"香妃"）曾在这里做礼拜，楼内安过两块刻阿拉伯文的石碑。',
+    then: '海晏堂以西的一座小楼，坐北朝南，上下两层各三间，重檐的中式庑殿顶，楼两侧各有一道弧形的石阶通到二层。门前一道弧形的水沟，沟上架石桥，桥栏两头外撇成卷。楼内安有两块刻阿拉伯文的石碑；相传乾隆的维吾尔族妃子容妃（"香妃"故事的原型）在这里做礼拜，不过方外观落成时（1759 年）她还没有入宫（1760 年），这一说只能存疑。',
     now: '遗址上还立着八九根分节的方石柱，南北两排、每排四根，柱距四米多；东侧弧形台阶的墙基、门前的石桥和水沟也都清理出来了。这里楼的面阔、桥和水沟的位置是照这些遗存在卫星图上量的；楼高、进深和瓦的颜色是按铜版画推定的。',
   },
   {
@@ -160,7 +161,7 @@ const SPOTS = [
     at: [144, 22, 14.5],
     fly: { pos: [99.5, 7.6, 26.1], tgt: [144, 7.5, 13.1] },
     when: '乾隆二十四年前后 · 约 1759',
-    then: '大水法东面的一座圆形土山，俗称"转马台"：相传皇帝骑马沿盘道一圈圈绕上山顶，在山顶的八角西式亭里往东眺望方河对岸的线法画。山的前后各有一座西洋牌楼门 —— 西面的线法山门、东面的线法山东门，门前成行成列地栽着修剪成三层塔形的树。',
+    then: '大水法东面的一座圆形土山，同治年间的样式雷图上标作"转马台"：据说皇帝骑马沿盘道一圈圈绕上山顶，在山顶的八角西式亭里往东眺望方河对岸的线法画。山的前后各有一座西洋牌楼门 —— 西面的线法山门、东面的线法山东门，门前成行成列地栽着修剪成三层塔形的树。',
     now: '今天土山还在，满山是树，亭子和两座门都已不存。山整个在树冠底下，卫星图上量不到：山心的位置（取两座门正中）、底径、山高（通常说约 8 米）、盘道绕几圈都是我推定的；两座门、山顶的亭子、山脚的矮墙和修剪树照铜版画《线法山门正面》《线法山正面》《线法山东门》。遗址态里两座门各留了一截残垛，是我的推测，没有核对到照片。',
   },
   {
@@ -176,8 +177,8 @@ const SPOTS = [
     at: [410, 10, 14.5],
     fly: { pos: [262, 7.5, 14.5], tgt: [400, 3.5, 14.5] },
     when: '乾隆二十四年前后 · 约 1759',
-    then: '又叫线法墙。"线法"就是西洋的透视画法：方河东岸砌了七道左右对称的"八"字形断墙，一道比一道靠后、靠里，墙上挂着画有西洋街市的油画布景，从对岸望过去俨然一条伸向远山的街道 —— 一座露天的布景戏台。相传画的是香妃家乡阿克苏的街景，布景可以随时更换。布景两侧临河各有一座券门小楼。',
-    now: '今天地面上什么都没有了，原址是树林和停车场。"七道八字断墙、前后距离渐次增大"出自圆明园管理处的介绍（另有"五道"一说）；两座券门小楼和尽头的远山照铜版画《湖东线法画》；每道墙多长、多高、斜多少是我推定的，墙上的房子是我照铜版画的意思画的，不是原画。',
+    then: '又叫线法墙。"线法"就是西洋的透视画法：方河东岸南北两边各砌五道"八"字形断墙，一道比一道靠后、靠里，墙上挂着画有西洋街市楼房的布景，从对岸望过去俨然一条伸向远山的街道 —— 一座露天的布景戏台。布景可以更换：据清末老太监的回忆，后来改画过新疆阿克苏的风光（"为香妃思乡而画"是附会）。布景两侧临河各有一座券门小楼。',
+    now: '今天地面上什么都没有了，原址是树林和停车场。每边五道断墙照铜版画《湖东线法画》和 1934 年的测绘图（园方文章里另有"七道"一说）；两座券门小楼和尽头的远山照铜版画《湖东线法画》；每道墙多长、多高、斜多少是我推定的，墙上的房子是我照铜版画的意思画的，不是原画。',
   },
   // ---- 中轴景区 ----
   {
@@ -185,7 +186,7 @@ const SPOTS = [
     at: [-1377, 12, 1150],
     fly: { pos: [-1397, 4.6, 1186], tgt: [-1377, 5, 1150] },
     when: '雍正三年 · 1725',
-    then: '圆明园的正殿，皇帝在这里听政、受贺、赐宴。文献记它面阔七间、四面出廊、檐柱高一丈六尺（5.12 米），灰瓦卷棚歇山顶；殿前的月台长十二丈二尺、宽四丈二尺、高四尺，这几个数是照着做的。红柱、白台基、殿后寿山上的笋石和松，照的是《圆明园四十景图》。各间的宽窄、进深和台阶的位置是推定的；月台是乾隆中后期加建的，这里画的是有月台之后的样子。',
+    then: '圆明园的正殿，皇帝在这里举行朝会、庆典、赐宴，翰林大考、会试复试也在这里考；殿内悬雍正帝手书"正大光明"匾。文献记它面阔七间、四面出廊、檐柱高一丈六尺（5.12 米），灰瓦卷棚歇山顶；殿前的月台长十二丈二尺、宽四丈二尺、高四尺，这几个数是照着做的。红柱、白台基、殿后寿山上的笋石和松，照的是《圆明园四十景图》。各间的宽窄、进深和台阶的位置是推定的；月台是乾隆中后期加建的，这里画的是有月台之后的样子。',
     now: '殿址今天是一片草地，地面上没有留下立着的东西，只有殿后的寿山还在。',
   },
   {
@@ -247,10 +248,20 @@ export function createUI(api) {
   let lastHeading = '';
   let lastCta = '';
   let openSpot = null;
+  const elRole = $('role');
+  const elNote = $('note');
+  let lastRole = '';
+  let lastNoteZone = '';
+  let pendingArrive = 0; // 点了机位按钮：等镜头飞到了，第一次到的话展开这一处的导览
+  let gkey = 'east';
+  let layoutTick = 0;
+  let rectTick = 0;
+  const blockRects = [];
 
   // ---------- 复原按钮与时间轴 ----------
   elCta.addEventListener('click', () => {
     elCta.classList.remove('pulse');
+    guide.close(); // 看复原的过程：把导览卡收起来，免得挡住画面
     api.toggle();
   });
   elScrub.addEventListener('pointerdown', () => {
@@ -275,7 +286,10 @@ export function createUI(api) {
     const b = document.createElement('button');
     b.textContent = label;
     b.addEventListener('click', () => {
-      if (api.zone() !== id) api.goView(first);
+      if (api.zone() !== id) {
+        pendingArrive = performance.now();
+        api.goView(first);
+      }
     });
     elTabs.appendChild(b);
     tabs[id] = b;
@@ -285,7 +299,10 @@ export function createUI(api) {
   for (const v of VIEWS) {
     const b = document.createElement('button');
     b.textContent = v.name;
-    b.addEventListener('click', () => api.goView(v.id));
+    b.addEventListener('click', () => {
+      pendingArrive = performance.now();
+      api.goView(v.id);
+    });
     elViews.appendChild(b);
     viewButtons.push([v.zone || 'xyl', b]);
   }
@@ -328,23 +345,67 @@ export function createUI(api) {
     const el = document.createElement('button');
     el.className = 'spot hidden';
     el.innerHTML = `<i></i><span>${s.name}</span>`;
-    el.addEventListener('click', () => {
-      openSpot = s;
-      $('card-title').textContent = s.name;
-      $('card-when').textContent = `建于 ${s.when}`;
-      $('card-then').textContent = s.then;
-      $('card-now').textContent = `今日：${s.now}`;
-      elCard.classList.add('show');
-      api.flyTo(s.fly.pos, s.fly.tgt);
-    });
+    el.addEventListener('click', () => showSpot(s));
     elSpots.appendChild(el);
     return { ...s, el, v: new THREE.Vector3(...s.at) };
   });
+  function showSpot(s) {
+    guide.close();
+    openSpot = s;
+    $('card-title').textContent = s.name;
+    $('card-when').textContent = `建于 ${s.when}`;
+    $('card-then').textContent = s.then;
+    $('card-now').textContent = `今日：${s.now}`;
+    elCard.classList.add('show');
+    api.flyTo(s.fly.pos, s.fly.tgt);
+  }
   const closeCard = () => {
     openSpot = null;
     elCard.classList.remove('show');
   };
   $('card-close').addEventListener('click', closeCard);
+
+  // ---------- 导览 ----------
+  const guide = createGuide({
+    onSpot: (name) => {
+      const s = spots.find((x) => x.name === name);
+      if (s) showSpot(s);
+    },
+    onToggle: (open) => {
+      document.body.classList.toggle('guide-open', open);
+      if (open) {
+        closeCard();
+        layoutGuide();
+      }
+    },
+  });
+  // 桌面上导览卡放在标题下面、底栏上面（窄一点的屏幕上底栏会挡住左下角）
+  const elGuide = $('guide');
+  const elTitle = $('title');
+  const elDock = $('dock');
+  function layoutGuide() {
+    if (window.innerWidth <= 760) {
+      elGuide.style.top = '';
+      elGuide.style.bottom = '';
+      elGuide.style.width = '';
+      return;
+    }
+    const t = elTitle.getBoundingClientRect();
+    const d = elDock.getBoundingClientRect();
+    const left = elGuide.getBoundingClientRect().left;
+    elGuide.style.top = `${Math.round(t.bottom + 14)}px`;
+    // 底栏左边留得出 330 像素以上：卡收窄一点，一直伸到底；否则照原宽，停在底栏上面
+    const room = d.left - left - 16;
+    if (room >= 330) {
+      elGuide.style.width = `${Math.min(400, Math.floor(room))}px`;
+      elGuide.style.bottom = '24px';
+    } else {
+      elGuide.style.width = '';
+      elGuide.style.bottom = `${Math.round(window.innerHeight - d.top + 14)}px`;
+    }
+  }
+  window.addEventListener('resize', layoutGuide);
+  $('guide-btn').addEventListener('click', () => (guide.isOpen ? guide.close() : guide.open(gkey)));
 
   // ---------- 键盘 ----------
   window.addEventListener('keydown', (e) => {
@@ -353,7 +414,11 @@ export function createUI(api) {
       e.preventDefault();
       elCta.click();
     } else if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('ui-off');
-    else if (e.key === 'Escape') closeCard();
+    else if (e.key === 'i' || e.key === 'I') guide.isOpen ? guide.close() : guide.open(gkey);
+    else if (e.key === 'Escape') {
+      closeCard();
+      guide.close();
+    }
   });
 
   const hint = $('hint');
@@ -367,6 +432,8 @@ export function createUI(api) {
   return {
     ready() {
       $('veil').classList.add('gone');
+      // 第一次打开：等片头褪掉，先讲一讲圆明园是什么
+      setTimeout(() => guide.welcome(gkey), 1900);
     },
     setQualityLabel(id) {
       for (const k of Object.keys(qButtons)) qButtons[k].classList.toggle('on', k === id);
@@ -380,6 +447,23 @@ export function createUI(api) {
       const y = yearOf(p);
       const reg = api.region();
       const where = reg.startsWith('jz') ? reg : api.high() ? 'high' : reg;
+      const zone = api.zone();
+      gkey = zone === 'jz' ? (api.high() ? 'jzhigh' : reg) : api.high() ? 'high' : reg;
+      const role = (GUIDE[gkey] || {}).role || '';
+      if (role !== lastRole) {
+        lastRole = role;
+        elRole.textContent = role;
+      }
+      guide.update(gkey, zone, api.target());
+      if (pendingArrive && !api.flying() && performance.now() - pendingArrive > 500) {
+        pendingArrive = 0;
+        guide.arrive(gkey);
+      }
+      if (guide.isOpen && ++layoutTick % 20 === 0) layoutGuide();
+      if (zone !== lastNoteZone) {
+        lastNoteZone = zone;
+        elNote.textContent = zone === 'jz' ? '依据《圆明园四十景图》、文献与遗址现状所作的艺术复原 · 色彩与细部含推测' : '依据乾隆朝西洋楼铜版画与遗址现状所作的艺术复原 · 色彩与细部含推测';
+      }
       if (y !== lastYear || where !== lastWhere) {
         lastWhere = where;
         const eras = where.startsWith('jz') ? ERAS_JZ : ERAS;
@@ -416,6 +500,15 @@ export function createUI(api) {
 
       // 景点标签跟随三维位置
       // 近的先摆；和已经摆上的标签叠在一起的就先不显示（顺着中轴望过去，三座殿的标签会落在同一处）
+      // 标题和打开着的导览卡也算"已经摆上的"：标签不压在说明文字上
+      if (++rectTick % 30 === 1) {
+        blockRects.length = 0;
+        for (const e of [elTitle, guide.isOpen ? elGuide : null]) {
+          if (!e) continue;
+          const r = e.getBoundingClientRect();
+          blockRects.push([r.left - 8, r.top - 8, r.right + 8, r.bottom + 8]);
+        }
+      }
       const placed = [];
       const order = spots.map((s) => [camera.position.distanceTo(s.v), s]).sort((a, b) => a[0] - b[0]);
       for (const [dist, s] of order) {
@@ -426,6 +519,7 @@ export function createUI(api) {
         if (visible) {
           const w = 34 + s.name.length * 17;
           if (placed.some((r) => x < r[0] + r[2] && x + w > r[0] && Math.abs(yy - r[1]) < 26)) visible = false;
+          else if (blockRects.some((r) => x < r[2] && x + w > r[0] && yy + 13 > r[1] && yy - 13 < r[3])) visible = false;
           else placed.push([x, yy, w]);
         }
         s.el.classList.toggle('hidden', !visible);

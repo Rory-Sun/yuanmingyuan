@@ -16,8 +16,9 @@ import { archHead } from './xieqiqu.js';
  *           往东的游人道到头的地方（取作线法山门）；林间一小块浅色（取作东门）。线法山整个在树冠下面，量不到。
  *   【铜版画】《线法山门正面》《线法山正面》《线法山东门》《湖东线法画》：两座门的样子、门前成行成列的三层塔形修剪树、
  *           圆山顶上的八角亭、山脚的矮墙和门柱、方河东岸的半圆踏步和抹角、两座券门小楼、楼后画着街景的布景墙和尽头的远山。
- *   【文字】线法墙"七道左右对称的八字状断墙，前后距离渐次增大"（圆明园管理处《圆明园西洋楼的历史文化价值》；另有"五道"一说）；
- *           线法山俗称"转马台"，有盘道上山。
+ *   【图与测绘】线法墙南北两边各五道八字状断墙，前后距离渐次增大 —— 铜版画《湖东线法画》和 1934 年的测绘图都是每边五道，
+ *           圆明园管理处《圆明园研究》第 65 期也作"十面砖墙、南北分立、五列平行"（另有一篇园方文章作"七道"，没有采用）；
+ *           线法山在同治年间的样式雷图上标作"转马台"，有盘道上山。
  *   【推定】所有高度和进深；山心的位置（取两座门正中）、底径、高（通常说约 8 米）、盘道几圈；南北院墙；
  *           布景墙上画的房子（照铜版画的意思画的西洋街屋，不是原画）；今天两座门还剩多少（我没有核对到照片）。
  */
@@ -375,15 +376,15 @@ export function buildXianfa(pieces) {
         }
       }
     };
-    // 【文字】七道左右对称的"八"字断墙，前后距离渐次增大；【推定】每道墙多长、多高、斜多少
+    // 【图与测绘】每边五道"八"字断墙，前后距离渐次增大；【推定】每道墙多长、多高、斜多少
     // 越往后墙越矮、两墙之间越窄、颜色越淡 —— 透视是做出来的，不只是看出来的
     let fx = X.flatX0;
-    for (let k = 0; k < 7; k++) {
-      const len = 13 - k * 0.5;
-      const h0 = 7.4 - k * 0.52;
-      const inner = X.lakeHW + 2 - k * 3.5; // 头一道的开口比河面略宽，一道比一道窄
+    for (let k = 0; k < 5; k++) {
+      const len = 13 - k * 0.7;
+      const h0 = 7.4 - k * 0.73;
+      const inner = X.lakeHW + 2 - k * 4.9; // 头一道的开口比河面略宽，一道比一道窄
       const ang = (28 * Math.PI) / 180;
-      const fade = k / 6;
+      const fade = k / 4;
       for (const s of [-1, 1]) {
         // 内端（靠中轴、偏东）到外端（偏西）
         const ix = fx;
@@ -401,7 +402,7 @@ export function buildXianfa(pieces) {
             const warm = rr.range(0, 1);
             const body = new THREE.Color(0.86 - warm * 0.12, 0.78 - warm * 0.16, 0.62 - warm * 0.2).lerp(new THREE.Color(0.72, 0.78, 0.84), fade * 0.55);
             const roofC = (n % 2 ? new THREE.Color(0.42, 0.24, 0.18) : new THREE.Color(0.3, 0.33, 0.4)).lerp(new THREE.Color(0.6, 0.66, 0.74), fade * 0.5);
-            house(b, x, w, hh, body, roofC, k > 3, n % 2 === 0);
+            house(b, x, w, hh, body, roofC, k > 2, n % 2 === 0);
             x += w;
             n++;
           }
@@ -409,7 +410,7 @@ export function buildXianfa(pieces) {
           for (const t of [0.15, 0.5, 0.85]) b.box(0.6, h0 * 0.6, 1.2, { x: len * t, z: -1.0, mat: 'stone', tint: new THREE.Color(0.5, 0.5, 0.52), plain: true });
         });
       }
-      fx += 5.2 + k * 1.1;
+      fx += 8 + k * 2.5; // 四道间距合起来和原先差不多（约 47 米），一道比一道宽
     }
     // 尽头：一道画着远山和天的大墙
     root.at({ x: X.backX, z: EZ, ry: -Math.PI / 2, region: 'xfhBack' }, (b) => {

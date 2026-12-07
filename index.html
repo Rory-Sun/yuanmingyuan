@@ -82,6 +82,44 @@
       #card .now { padding-top: 10px; border-top: 1px solid var(--line); color: rgba(243, 234, 216, 0.72); }
       #card .close { position: absolute; right: 10px; top: 8px; width: 28px; height: 28px; border: 0; background: none; font-size: 18px; color: var(--gold-dim); }
 
+      /* ---------- 导览 ---------- */
+      #role { margin-top: 6px; max-width: min(430px, 78vw); font-size: 14.5px; line-height: 1.7; letter-spacing: 0.08em; color: var(--gold); }
+      #guide-btn { pointer-events: auto; margin-top: 10px; padding: 6px 14px 6px 16px; border: 1px solid var(--gold-dim); border-radius: 2px; background: var(--ink); font-size: 13px; letter-spacing: 0.28em; color: var(--paper); backdrop-filter: blur(6px); transition: border-color 0.25s, color 0.25s; }
+      #guide-btn:hover, body.guide-open #guide-btn { border-color: var(--gold); color: var(--gold); }
+      #guide-btn i { font-style: normal; color: var(--gold); }
+      #guide { position: fixed; left: clamp(16px, 3vw, 44px); top: 280px; bottom: 210px; z-index: 12; width: min(400px, 86vw); overflow-y: auto; padding: 20px 22px 18px; background: rgba(13, 11, 9, 0.86); border: 1px solid var(--line); border-top: 2px solid var(--gold); backdrop-filter: blur(10px); opacity: 0; transform: translateX(-14px); pointer-events: none; transition: opacity 0.35s, transform 0.35s; scrollbar-width: thin; scrollbar-color: rgba(216, 179, 106, 0.4) transparent; }
+      #guide.show { opacity: 1; transform: none; pointer-events: auto; }
+      #guide .close { position: absolute; right: 8px; top: 6px; width: 32px; height: 32px; border: 0; background: none; font-size: 20px; color: var(--gold-dim); }
+      #guide h2.long { font-size: 19px; letter-spacing: 0.06em; }
+      #guide .g-kicker { font-size: 12px; letter-spacing: 0.4em; color: var(--gold-dim); }
+      #guide h2 { margin: 6px 0 2px; font-family: var(--kai); font-weight: 400; font-size: 23px; line-height: 1.35; letter-spacing: 0.1em; }
+      #guide .g-role { font-size: 13.5px; line-height: 1.7; letter-spacing: 0.04em; color: var(--gold); }
+      #guide .g-head { display: grid; grid-template-columns: 1fr 140px; gap: 12px; align-items: start; margin-right: 18px; margin-bottom: 6px; }
+      #guide .g-map { padding: 5px 5px 3px; border: 1px solid var(--line); background: rgba(255, 244, 220, 0.03); }
+      #guide .g-map svg { display: block; width: 100%; height: auto; }
+      #guide .g-map-cap { margin-top: 2px; font-size: 10.5px; line-height: 1.5; letter-spacing: 0.06em; color: rgba(243, 234, 216, 0.45); text-align: center; }
+      #guide .m-park path { fill: rgba(126, 140, 96, 0.22); stroke: rgba(243, 234, 216, 0.35); stroke-width: 14; }
+      #guide .m-water rect { fill: rgba(70, 120, 140, 0.55); }
+      #guide .m-zone rect { fill: none; stroke: rgba(216, 179, 106, 0.45); stroke-width: 16; stroke-dasharray: 40 30; }
+      #guide[data-zone='xyl'] .m-zone[data-zone='xyl'] rect, #guide[data-zone='jz'] .m-zone[data-zone='jz'] rect { stroke: var(--gold); stroke-dasharray: none; fill: rgba(216, 179, 106, 0.16); }
+      #guide .m-label text { fill: rgba(243, 234, 216, 0.75); font-size: 290px; letter-spacing: 20px; font-family: var(--kai); }
+      #guide .m-label .m-small { font-size: 250px; fill: rgba(243, 234, 216, 0.55); }
+      #guide[data-zone='xyl'] .m-hl[data-zone='xyl'], #guide[data-zone='jz'] .m-hl[data-zone='jz'] { fill: var(--gold); }
+      #guide .m-here { fill: var(--gold); stroke: #17130c; stroke-width: 24; }
+      #guide .m-here-ring { fill: none; stroke: var(--gold); stroke-width: 12; transform-box: fill-box; transform-origin: center; animation: here 1.8s ease-out infinite; }
+      @keyframes here { from { transform: scale(1); opacity: 0.9; } to { transform: scale(4.2); opacity: 0; } }
+      #guide section { padding: 10px 0 2px; border-top: 1px solid var(--line); }
+      #guide section:first-child { border-top: 0; }
+      #guide h3 { margin: 0 0 4px; font-size: 13px; font-weight: 400; letter-spacing: 0.3em; color: var(--gold); }
+      #guide p { margin: 0 0 8px; font-size: 14px; line-height: 1.95; letter-spacing: 0.04em; color: rgba(243, 234, 216, 0.9); }
+      #guide .g-look { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+      #guide .g-lh { font-size: 12px; letter-spacing: 0.3em; color: var(--gold-dim); margin-bottom: 8px; }
+      #guide .g-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      #guide .g-chips button { padding: 5px 11px; border: 1px solid var(--line); border-radius: 2px; background: rgba(30, 24, 12, 0.5); font-size: 13px; letter-spacing: 0.16em; transition: border-color 0.25s, color 0.25s; }
+      #guide .g-chips button::before { content: '◆ '; font-size: 9px; color: var(--gold); vertical-align: 2px; }
+      #guide .g-chips button:hover { border-color: var(--gold); color: var(--gold); }
+      #guide .g-basis { margin-top: 14px; font-size: 12px; line-height: 1.8; letter-spacing: 0.04em; color: rgba(243, 234, 216, 0.5); }
+      #guide .g-switch { margin-top: 12px; padding: 0; border: 0; background: none; font-size: 13px; letter-spacing: 0.16em; color: var(--gold); }
       #cut { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: #0b0a09; color: var(--gold-dim); font-family: var(--kai); font-size: 20px; letter-spacing: 0.5em; opacity: 0; pointer-events: none; transition: opacity 0.36s; }
       #cut.on { opacity: 1; pointer-events: auto; }
       #side .tabs { justify-content: stretch; margin-bottom: 4px; }
@@ -99,6 +137,13 @@
         #caption { font-size: 13px; }
         #hint, #note { display: none; }
         #card { bottom: 198px; }
+        #role { font-size: 13px; }
+        #guide-btn { padding: 5px 12px; font-size: 12px; }
+        /* 手机：导览卡从底下升起来，盖住底栏和机位按钮 */
+        #guide { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 64vh; z-index: 25; padding: 18px 18px 22px; border-left: 0; border-right: 0; transform: translateY(18px); }
+        body.guide-open #side { opacity: 0; pointer-events: none; }
+        #guide .g-head { grid-template-columns: 1fr 112px; margin-right: 26px; }
+        #guide h2 { font-size: 21px; }
       }
       /* 矮屏手机：机位按钮排成两列，免得一长条顶到左上角的标题说明 */
       @media (max-width: 760px) and (max-height: 920px) {
@@ -130,7 +175,9 @@
       <div class="place">圆明园 · 长春园西洋楼</div>
       <h1 id="heading">大水法遗址</h1>
       <div class="era"><span class="year" id="year">2026</span><span id="reign">今日</span></div>
+      <div id="role"></div>
       <div id="caption"></div>
+      <button id="guide-btn">了解这一处 <i>›</i></button>
     </header>
 
     <div id="hint">拖动旋转 · 滚轮缩放 · 右键平移</div>
