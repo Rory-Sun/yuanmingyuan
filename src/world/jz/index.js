@@ -7,6 +7,7 @@ import { zhengda } from './zhengda.js';
 import { jiuzhou } from './jiuzhou.js';
 import { changchun } from './changchun.js';
 import { qinzheng } from './qinzheng.js';
+import { houhu } from './houhu.js';
 import { makeSuhua } from './suhua.js';
 import { shared } from '../../core/shared.js';
 
@@ -24,7 +25,7 @@ export function buildJz({ textures, materials, mainGround, vegetation, fountain 
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'jz';
-  const builders = [zhengda, jiuzhou, changchun, qinzheng];
+  const builders = [zhengda, jiuzhou, changchun, qinzheng, houhu];
   const ground = createJzGround(group, textures, mainGround.uniforms, (g) => {
     for (const b of builders) b.pave?.(g);
   });
@@ -33,7 +34,13 @@ export function buildJz({ textures, materials, mainGround, vegetation, fountain 
   const water = createJzWater(group, fountain.makeWater(0x1d3d38, 0.9, true));
   const pieces = new Pieces({ groundY: ground.groundY, seed: 31007 });
   pieces.zone('default', { cx: J.x, cz: 1150, rx: 30, rz: 20 });
-  for (const b of builders) b.build?.(pieces, ground);
+  const bt = {};
+  for (const b of builders) {
+    const t = performance.now();
+    b.build?.(pieces, ground);
+    bt[b.name || builders.indexOf(b)] = Math.round(performance.now() - t);
+  }
+  T.各组 = bt;
   lap('搭建');
   const stats = pieces.build(group, materials);
   for (const b of builders) b.attach?.(group, ground);
@@ -47,7 +54,17 @@ export function buildJz({ textures, materials, mainGround, vegetation, fountain 
   for (const b of pieces.batches) {
     const m = b.mesh.material;
     const h = Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z);
-    const r = m === materials.lattice ? 140 : m === materials.gold || m === materials.dougong || h < 0.35 ? 90 : 0;
+    const k = b.ref.key;
+    const r = m === materials.lattice ? 140
+      : m === materials.gold || m === materials.dougong || h < 0.35 ? 90
+      : m === materials.soffit || k.startsWith('jz-chuidai') ? 120
+      : m === materials.caihua || m === materials.caihuaSu ? 180
+      : k === 'jz-colbase-unit' ? 150
+      : m === materials.taihu ? 200
+      : m === materials.paving ? 250
+      : m === materials.glass ? 300
+      : k === 'jz-col-unit' ? 320 // 三百多米外一根柱子不到一个像素
+      : 0;
     if (r) lod.push([b.mesh, r]);
   }
   // 倒影里也不画不到一米的小构件（和西洋楼那边一样）；勤政亲贤四周没有做出来的水面，整组都不进倒影

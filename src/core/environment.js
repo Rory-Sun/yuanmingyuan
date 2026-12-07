@@ -146,7 +146,7 @@ export class Environment {
   focusShadow(mode) {
     if (mode === this._shadowMode) return false;
     this._shadowMode = mode;
-    const F = { east: [0, 14, 95], west: [-160, 24.5, 95], mid: [-288, 24.5, 100], wide: [-81, 18, 190], wideW: [-238, 20.5, 190], xq: [-364, 68.5, 95], mz: [-369, -57.5, 95], xfs: [140, 14.5, 100], fh: [330, 14.5, 130], wideE: [258, 14.5, 215], all: [19, 14, 465], jz1: [-1377, 1160, 95], jz2: [-1377, 990, 135], jzcc: [-1537, 1135, 85], jzqz: [-1205, 1110, 115], jzAll: [-1377, 1080, 320] }[mode];
+    const F = { east: [0, 14, 95], west: [-160, 24.5, 95], mid: [-288, 24.5, 100], wide: [-81, 18, 190], wideW: [-238, 20.5, 190], xq: [-364, 68.5, 95], mz: [-369, -57.5, 95], xfs: [140, 14.5, 100], fh: [330, 14.5, 130], wideE: [258, 14.5, 215], all: [19, 14, 465], jz1: [-1377, 1160, 95], jz2: [-1377, 990, 135], jzcc: [-1537, 1135, 85], jzqz: [-1205, 1110, 115], jzhh: [-1410, 815, 235], jzAll: [-1377, 1080, 320] }[mode];
     const cam = this.sun.shadow.camera;
     cam.left = cam.bottom = -F[2];
     cam.right = cam.top = F[2];

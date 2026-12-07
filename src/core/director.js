@@ -70,8 +70,15 @@ const KEYS_QZ = [
   { p: 0.7, pos: [-1278, 14, 1213], tgt: [-1246, 4.5, 1132] },
   { p: 1.0, pos: [-1286, 23, 1220], tgt: [-1232, 4.5, 1122] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ };
+// 后湖：从九洲清晏殿北面的码头上，隔湖北望慈云普护、上下天光，慢慢升到岛的上空，一圈八座岛都收进来
+const KEYS_HH = [
+  { p: 0.0, pos: [-1380, 2.4, 928], tgt: [-1392, 4, 760] },
+  { p: 0.35, pos: [-1381, 8, 940], tgt: [-1395, 4, 772] },
+  { p: 0.7, pos: [-1383, 26, 958], tgt: [-1400, 3, 790] },
+  { p: 1.0, pos: [-1385, 46, 978], tgt: [-1405, 2, 805] },
+];
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -88,6 +95,12 @@ const OBSTACLES = [
   [-1592, -1498, 1104, 1162, 17], // 长春仙馆岛上的院落（亭桥、院里的树约 10 米）
   [-1292, -1130, 1038, 1188, 18], // 勤政亲贤（富春楼、静鉴阁两层约 13 米，院里的树 10 米上下）
   [-1240, -1120, 1008, 1036, 22], // 勤政亲贤北面的土山和山上的树
+  // 后湖一圈的岛：两层楼十三米上下，慈云普护的三层钟楼十六七米，岛上的树十二米上下
+  [-1515, -1340, 640, 762, 24], // 上下天光、慈云普护
+  [-1322, -1222, 640, 722, 19], // 碧桐书院
+  [-1300, -1208, 745, 880, 20], // 天然图画
+  [-1240, -1208, 898, 1000, 19], // 镂月开云
+  [-1645, -1522, 676, 1040, 19], // 杏花春馆、坦坦荡荡、茹古涵今
   [HY.x - 10, HY.x + 7.5, HY.z - 27, HY.z + 27, 22], // 海晏堂正楼（屋脊约 18 米）
   [HY.x + 24, HY.x + 80, HY.z - 13, HY.z + 13, 17], // 蓄水楼（两头水车房的屋脊约 14.5 米）
   [L.court.x1 - 9, L.plaza.x0 + 3, -50, 82, 18], // 两院之间的树（最高的 13 米多）
@@ -139,6 +152,7 @@ export const VIEWS = [
   { id: 'jz', name: '九州清晏', zone: 'jz' },
   { id: 'qz', name: '勤政亲贤', zone: 'jz' },
   { id: 'cc', name: '长春仙馆', zone: 'jz' },
+  { id: 'hh', name: '后湖九岛', zone: 'jz' },
   { id: 'jzair', name: '鸟瞰中轴', zone: 'jz', pos: [-1390, 260, 1440], tgt: [-1390, 0, 1070] },
 ];
 

@@ -4,6 +4,7 @@ import { J, inBox } from './layout.js';
 import { JZ } from './jiuzhou.js';
 import { changchun, CC } from './changchun.js';
 import { qinzheng } from './qinzheng.js';
+import { ISLANDS } from './houhu.js';
 import { houseRect } from './compound.js';
 import { MODERN } from './today.js';
 import { viewPoints } from '../../core/director.js';
@@ -65,6 +66,8 @@ export function plantJz(add, ground) {
     if (q < 0.86) return put('pine', x, z, rng.range(lo, hi - 1), life, rng, 0, far);
     return put('cypress', x, z, rng.range(lo - 1, hi - 3), life, rng, 0, far);
   };
+  // 后湖各岛上院子的范围
+  const inIsle = (x, z) => ISLANDS.some(({ box: [x0, z0, x1, z1] }) => x > x0 && x < x1 && z > z0 && z < z1);
   const onIsland = (x, z) => x > I.x0 - 2 && x < I.x1 + 2 && z > I.z0 - 2 && z < I.z1 + 2;
   const inCourt = (x, z) => Math.abs(x - X) < 88 && z > 1126 && z < 1262; // 正大光明的院子连门外的河
 
@@ -76,6 +79,7 @@ export function plantJz(add, ground) {
     const z = rng.range(560, 1500);
     const dx = Math.abs(x - X);
     if (onIsland(x, z) || inCourt(x, z)) continue;
+    if (inIsle(x, z)) continue; // 后湖各岛的院子：下面单独布
     if (inBox(J.cc, x, z) || inBox(J.qz, x, z)) continue; // 两侧两组：下面单独布
     if (dx < 150 && z > 925 && z < 1128) continue; // 前湖两岸和寿山：下面单独布
     const d = density.fbm(x * 0.012 + 5, z * 0.012 + 9, 256, 3, 0.5) * 0.5 + 0.5;
@@ -91,7 +95,7 @@ export function plantJz(add, ground) {
   for (let i = 0; i < 520; i++) {
     const x = X + r6.range(-175, 150);
     const z = r6.range(655, 935);
-    if (onIsland(x, z)) continue;
+    if (onIsland(x, z) || inIsle(x, z)) continue;
     // 只要离水二十来米以内的一圈
     const wNear = Math.min(ground.landAt(x + 22, z), ground.landAt(x - 22, z), ground.landAt(x, z + 22), ground.landAt(x, z - 22));
     if (wNear > 0.5) continue;
@@ -258,6 +262,30 @@ export function plantJz(add, ground) {
   yardTrees(qinzheng, new RNG(7010), 46, 9);
   yardTrees(changchun, new RNG(7011), 10, 8);
 
+  // 后湖各岛：今天院子的范围里是密林（卫星影像上各岛几乎全被树冠盖住）；盛时院里几株，株数按院子大小
+  const r9 = new RNG(7012);
+  const hillBoxes = J.hills.filter((h) => h.trees).map((h) => [h.x - h.rx, h.z - h.rz, h.x + h.rx, h.z + h.rz]);
+  for (const I of ISLANDS) {
+    const [x0, z0, x1, z1] = I.box;
+    const area = (x1 - x0) * (z1 - z0);
+    const open = I.openToday || []; // 今天清理出来的遗址（不长树）
+    for (let i = 0; i < area / 55; i++) {
+      const x = r9.range(x0, x1);
+      const z = r9.range(z0, z1);
+      if (open.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)) continue;
+      const d = density.fbm(x * 0.03 + 3, z * 0.03 + 5, 256, 2, 0.5) * 0.5 + 0.5;
+      if (r9.next() > 0.35 + d * 0.5) continue;
+      mixed(x, z, r9, [1, 0], 8, 15);
+    }
+    yardTrees({ yard: { x0, x1, z0, z1 }, houses: I.houses, lang: I.lang, walls: I.walls, paths: I.paths, avoid: [...I.avoid, ...hillBoxes], trees: I.trees }, r9, Math.round(area / 300), 8);
+    fixed = true;
+    for (const [x, z, kind] of I.trees) {
+      if (kind === 'pine') put('pine', x, z, r9.range(8, 11), [0, 1], r9);
+      else put('broadleaf', x, z, r9.range(8, 11), [0, 1], r9, r9.range(0.2, 0.6));
+    }
+    fixed = false;
+  }
+
   // 勤政亲贤：今天是草地上散着十几棵大树，平房院子四周一圈树；盛时院子里几株松、槐
   const r8 = new RNG(7008);
   const inModern = (x, z, pad) => MODERN.some(([x0, z0, x1, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad);
@@ -271,8 +299,8 @@ export function plantJz(add, ground) {
     if (r8.next() > (lawn ? 0.03 + d * 0.06 : 0.22 + d * 0.5)) continue;
     mixed(x, z, r8, [1, 0], lawn ? 11 : 8, lawn ? 17 : 15);
   }
-  // 勤政亲贤西边的土山：两个时代都有树（《四十景图》上山上是松和杂树）
-  for (const H of J.hills.filter((h) => h.qz)) {
+  // 勤政亲贤西边、后湖各岛上的土山：两个时代都有树（《四十景图》上山上是松和杂树）
+  for (const H of J.hills.filter((h) => h.qz || h.trees)) {
     for (let i = 0; i < 70; i++) {
       const u = r8.range(-1, 1);
       const v = r8.range(-1, 1);

@@ -247,9 +247,9 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   // ---- 地形 ----
   const hillNoise = createNoise2D(23);
   const S = J.shou;
-  const axisDist = (x, z) => Math.hypot(x - J.x, z - Math.min(1210, Math.max(820, z)));
+  const axisDist = (x, z) => Math.hypot(x - J.x, z - Math.min(1210, Math.max(640, z)));
   const far = (x, z) => {
-    const f = smooth(250, 520, axisDist(x, z));
+    const f = smooth(300, 560, axisDist(x, z));
     if (f <= 0) return 0;
     return f * (hillNoise.fbm(x * 0.004 + 1.7, z * 0.004 + 4.2, 256, 4, 0.5) * 0.5 + 0.5) * 15;
   };

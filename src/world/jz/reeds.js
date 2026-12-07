@@ -179,3 +179,50 @@ export function makeBamboo([x0, z0, x1, z1], n, groundY, avoid) {
   }
   return crossCards(bambooTexture(), pts, 1.5);
 }
+
+/** 牡丹的贴图：一丛深绿的叶子，里面开着几朵粉、红、白的花 */
+function peonyTexture() {
+  const W = 128;
+  const H = 96;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  const rng = new RNG(312);
+  for (let i = 0; i < 140; i++) {
+    const x = W * 0.5 + rng.gauss() * W * 0.2;
+    const y = H - rng.range(4, H * 0.8);
+    const k = rng.next();
+    g.fillStyle = `rgb(${(48 + k * 30) | 0},${(82 + k * 40) | 0},${(40 + k * 16) | 0})`;
+    g.beginPath();
+    g.ellipse(x, y, rng.range(5, 9), rng.range(3, 5), rng.range(0, 3), 0, Math.PI * 2);
+    g.fill();
+  }
+  const cols = ['#e58fb0', '#d9446a', '#f3e6ea', '#c9306a', '#f0a8c0'];
+  for (let i = 0; i < 7; i++) {
+    const x = W * 0.5 + rng.gauss() * W * 0.18;
+    const y = H - rng.range(H * 0.35, H * 0.85);
+    const r = rng.range(6, 9);
+    g.fillStyle = cols[i % cols.length];
+    for (let j = 0; j < 6; j++) {
+      const a = (j / 6) * Math.PI * 2;
+      g.beginPath();
+      g.arc(x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.35, r * 0.55, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#e8c35a';
+    g.beginPath();
+    g.arc(x, y, r * 0.22, 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** 一片牡丹：pts = [[x, y, z], ...]，每丛一米上下 */
+export function makePeonies(pts) {
+  const rng = new RNG(5307);
+  return crossCards(peonyTexture(), pts.map(([x, y, z]) => [x, y, z, rng.range(0.75, 1.1), rng.range(0, Math.PI), rng.next()]), 1.4);
+}

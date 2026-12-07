@@ -154,8 +154,9 @@ export function hall(b, pieces, o) {
   b.box(W + colR * 0.8, 0.44, D + colR * 0.8, { y: yTop, mat: 'wood', plain: true, ...opt, order: 0.65, noShadow: true });
   const eaveY = yTop + 0.55 + (dougong ? 0.3 : 0) - over * 0.33; // 有斗栱的殿出檐更深、檐口抬高一些，斗栱露在檐下
   const ropt = { ...opt, group: (o.group || 'jz') + '-roof' };
-  b.add(G(rkey + '-t', () => RR().tiles), { y: eaveY, mat: 'tileGreyRoof', ...ropt });
-  b.add(G(rkey + '-r', () => RR().ridges), { y: eaveY, mat: 'tileGrey', ...ropt });
+  // roofMat / ridgeMat：琉璃瓦顶（比如镂月开云的蓝琉璃）；缺省是灰筒瓦
+  b.add(G(rkey + '-t', () => RR().tiles), { y: eaveY, mat: o.roofMat || 'tileGreyRoof', ...ropt });
+  b.add(G(rkey + '-r', () => RR().ridges), { y: eaveY, mat: o.ridgeMat || 'tileGrey', ...ropt });
   b.add(G(rkey + '-s', () => RR().soffit), { y: eaveY, mat: 'soffit', ...ropt, noShadow: true });
   if (roof !== 'yingshan') b.add(G(rkey + '-g', () => RR().gable), { y: eaveY, mat: 'wood', ...ropt });
   if (roof !== 'yingshan') b.add(G(rkey + '-au', () => RR().gold), { y: eaveY, mat: 'gold', ...ropt, noShadow: true }); // 梅花钉、绶带
