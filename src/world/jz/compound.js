@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { hall, yardWall, corridor, balustrade } from './hall.js';
 import { TYPES, FACE, taihuStone } from './jiuzhou.js';
@@ -48,7 +47,7 @@ export function buildCompound(pieces, { name, seed, houses = [], walls = [], lan
         const pz = z + Math.sin(a) * d;
         const k = 1 - d / r;
         const sc = 0.7 + k * 1.3 + rr.range(0, 0.4);
-        b.add(stones[i % 3], { x: px, y: pieces.groundY(px, pz) - 0.15, z: pz, sx: sc * rr.range(0.8, 1.3), sy: sc * rr.range(0.8, 1.5), sz: sc * rr.range(0.7, 1.1), ry: rr.range(0, 6.28), mat: 'stone', group: g + 'l', fate, tint: new THREE.Color(0.66, 0.68, 0.7) }); // 比九州清晏的湖石暗一些：画上是青灰色，太亮了在阳光下发白
+        b.add(stones[i % 3], { x: px, y: pieces.groundY(px, pz) - 0.15, z: pz, sx: sc * rr.range(0.8, 1.3), sy: sc * rr.range(0.8, 1.5), sz: sc * rr.range(0.7, 1.1), ry: rr.range(0, 6.28), mat: 'taihu', group: g + 'l', fate });
       }
     }
   }

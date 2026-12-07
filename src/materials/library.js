@@ -42,6 +42,11 @@ export function createMaterials() {
     detailScale: 0.8, bump: 0.4, mottle: 0.2, ageTint: [0.66, 0.64, 0.58], lived: livedStone, ashlar: [0.6, 1.5],
   });
 
+  // 太湖石、笋石：青灰色，孔窍多、表面糙。不套"青白石"的成色（那会把它们复原成一色的白）
+  M.taihu = patchSurface(new THREE.MeshStandardMaterial({ color: 0x626769, roughness: 0.93 }), {
+    detailScale: 1.3, bump: 0.75, mottle: 0.32, weather: 0,
+  });
+
   // 铺地条石
   M.paving = patchSurface(new THREE.MeshStandardMaterial({ color: 0xbdb8aa, roughness: 0.78 }), {
     detailScale: 0.7, bump: 0.35, mottle: 0.22, streak: 0, topDirt: 1.4, lived: { tone: 0.9, tint: [0.98, 0.98, 0.96], cloud: 0.12, grime: 0.9, block: 0.16, floors },

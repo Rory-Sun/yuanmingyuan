@@ -334,7 +334,7 @@ export const zhengda = {
     spots.forEach(([u, v, h], i) => {
       const x = S.x + u * S.rx;
       const z = S.z + v * S.rz;
-      b.add(stones[i % 3], { x, y: pieces.groundY(x, z) - 0.3, z, sx: 0.9 + (i % 3) * 0.25, sy: h, sz: 1, ry: i * 1.7, mat: 'stone', group: 'zdwall', fate: 'rise' });
+      b.add(stones[i % 3], { x, y: pieces.groundY(x, z) - 0.3, z, sx: 0.9 + (i % 3) * 0.25, sy: h, sz: 1, ry: i * 1.7, mat: 'taihu', group: 'zdwall', fate: 'rise' });
     });
   },
 };

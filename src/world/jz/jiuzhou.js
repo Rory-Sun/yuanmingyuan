@@ -270,7 +270,7 @@ export const jiuzhou = {
         const pz = z + Math.sin(a) * d;
         const k = 1 - d / r;
         const sc = 0.7 + k * 1.3 + rr.range(0, 0.4);
-        bs.add(stones[i % 3], { x: px, y: pieces.groundY(px, pz) - 0.15, z: pz, sx: sc * rr.range(0.8, 1.3), sy: sc * rr.range(0.8, 1.5), sz: sc * rr.range(0.7, 1.1), ry: rr.range(0, 6.28), mat: 'stone', group: 'jzl', tint: new THREE.Color(0.86, 0.87, 0.88) });
+        bs.add(stones[i % 3], { x: px, y: pieces.groundY(px, pz) - 0.15, z: pz, sx: sc * rr.range(0.8, 1.3), sy: sc * rr.range(0.8, 1.5), sz: sc * rr.range(0.7, 1.1), ry: rr.range(0, 6.28), mat: 'taihu', group: 'jzl' });
       }
     }
 
