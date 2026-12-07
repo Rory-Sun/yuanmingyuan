@@ -528,7 +528,7 @@ window.__app = {
   get zone() {
     return zone;
   },
-  boot, THREE, renderer, scene, camera, controls, pipeline, env, reflection, renderFrame, relief, shared, pieces, ground, materials, fountain, vegetation, director, setProgress, play, setQuality, refresh, ENV_KEYS,
+  boot, THREE, renderer, scene, camera, controls, pipeline, env, reflection, renderFrame, relief, shared, pieces, ground, materials, fountain, vegetation, director, ui, setProgress, play, setQuality, refresh, ENV_KEYS,
   get progress() {
     return progress;
   },

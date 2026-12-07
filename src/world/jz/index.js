@@ -29,6 +29,7 @@ export function buildJz({ textures, materials, mainGround, vegetation, fountain 
     for (const b of builders) b.pave?.(g);
   });
   lap('地面');
+  T.地面细分 = ground.ms;
   const water = createJzWater(group, fountain.makeWater(0x1d3d38, 0.9, true));
   const pieces = new Pieces({ groundY: ground.groundY, seed: 31007 });
   pieces.zone('default', { cx: J.x, cz: 1150, rx: 30, rz: 20 });

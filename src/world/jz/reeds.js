@@ -46,7 +46,7 @@ function reedTexture() {
  * 河道里的芦苇：沿几条折线（宽 w）撒一丛一丛的十字面片。今天才有，复原时随淤地一起沉下去。
  * landAt：只长在水里（河床上），不上岸
  */
-export function makeReeds(rivers, landAt, y) {
+export function makeReeds(rivers, landAt) {
   const rng = new RNG(4401);
   const pts = [];
   for (const { line, w } of rivers) {
@@ -67,12 +67,19 @@ export function makeReeds(rivers, landAt, y) {
       }
     }
   }
+  return crossCards(reedTexture(), pts.map(([x, z, h, a, k]) => [x, 0, z, h, a, k]), 1.6);
+}
+
+/**
+ * 一批十字交叉的面片（两片，每片正反各一面），每丛 [x, y, z, 高, 转角, 色差]。
+ * 只画正面：双面材质会把背面的法线翻成朝下，背光的一面就全黑了；法线一律朝上，迎光背光一样亮
+ */
+export function crossCards(map, pts, width) {
   const quad = (a) => {
-    const g = new THREE.PlaneGeometry(1.6, 1, 1, 1).translate(0, 0.5, 0);
+    const g = new THREE.PlaneGeometry(width, 1, 1, 1).translate(0, 0.5, 0);
     g.rotateY(a);
     return g;
   };
-  // 两片十字交叉，每片正反各一面（只画正面：双面材质会把背面的法线翻成朝下，背光的一面就全黑了）
   const geo = new THREE.BufferGeometry();
   {
     const parts = [quad(0), quad(Math.PI), quad(Math.PI / 2), quad(-Math.PI / 2)];
@@ -86,25 +93,89 @@ export function makeReeds(rivers, landAt, y) {
     });
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(16).fill([0, 1, 0]).flat(), 3)); // 法线朝上：迎光背光一样亮
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(16).fill([0, 1, 0]).flat(), 3));
     geo.setIndex(idx);
   }
-  const mat = new THREE.MeshLambertMaterial({ map: reedTexture(), alphaTest: 0.4 });
+  const mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.4 });
   const mesh = new THREE.InstancedMesh(geo, mat, pts.length);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const col = new THREE.Color();
-  pts.forEach(([x, z, h, a, k], i) => {
+  pts.forEach(([x, y, z, h, a, k], i) => {
     q.setFromAxisAngle(up, a);
-    m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(h * 0.9, h, h * 0.9));
+    m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(h * 0.9, h, h * 0.9));
     mesh.setMatrixAt(i, m4);
     col.setRGB(0.85 + k * 0.25, 0.85 + k * 0.2, 0.8 + k * 0.15);
     mesh.setColorAt(i, col);
   });
   mesh.instanceColor.needsUpdate = true;
-  mesh.position.y = y;
   mesh.receiveShadow = true;
   mesh.castShadow = false;
   return mesh;
+}
+
+/** 竹子的贴图：几竿带节的青竹，上半截一簇簇往下垂的竹叶 */
+function bambooTexture() {
+  const W = 128;
+  const H = 512;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  const rng = new RNG(91);
+  for (let i = 0; i < 7; i++) {
+    const x0 = W * 0.5 + rng.gauss() * W * 0.13;
+    const lean = rng.range(-1, 1) * 10;
+    const top = H * rng.range(0.02, 0.18);
+    const c = [78 + rng.range(-10, 14), 104 + rng.range(-12, 12), 62 + rng.range(-8, 8)];
+    g.strokeStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+    g.lineWidth = rng.range(3.2, 4.6);
+    g.beginPath();
+    g.moveTo(x0, H);
+    g.lineTo(x0 + lean, top);
+    g.stroke();
+    // 竹节
+    g.strokeStyle = 'rgba(40,60,30,0.9)';
+    g.lineWidth = 1.2;
+    for (let y = H - 30; y > top; y -= rng.range(26, 38)) {
+      const t = (H - y) / (H - top);
+      const x = x0 + lean * t;
+      g.beginPath();
+      g.moveTo(x - 3, y);
+      g.lineTo(x + 3, y);
+      g.stroke();
+    }
+  }
+  // 叶子：上面三分之二，一簇簇细长的叶片，往下斜
+  for (let i = 0; i < 420; i++) {
+    const y = H * rng.range(0.02, 0.66);
+    const x = W * 0.5 + rng.gauss() * W * 0.24;
+    const ang = rng.range(0.35, 1.3) * (rng.chance(0.5) ? 1 : -1);
+    const len = rng.range(12, 22);
+    const k = rng.next();
+    g.strokeStyle = `rgb(${(62 + k * 36) | 0},${(90 + k * 36) | 0},${(52 + k * 18) | 0})`;
+    g.lineWidth = rng.range(2, 3.4);
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.sin(ang) * len, y + Math.cos(Math.abs(ang)) * len * 0.6);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** 一片竹林：在矩形 [x0, z0, x1, z1] 里撒 n 丛（avoid(x, z) 为真的地方不种），每丛四到六米高 */
+export function makeBamboo([x0, z0, x1, z1], n, groundY, avoid) {
+  const rng = new RNG(5203);
+  const pts = [];
+  for (let i = 0; i < n * 4 && pts.length < n; i++) {
+    const x = rng.range(x0, x1);
+    const z = rng.range(z0, z1);
+    if (avoid(x, z)) continue;
+    pts.push([x, groundY(x, z) - 0.1, z, rng.range(4, 6.2), rng.range(0, Math.PI), rng.next()]);
+  }
+  return crossCards(bambooTexture(), pts, 1.5);
 }

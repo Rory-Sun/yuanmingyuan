@@ -66,6 +66,13 @@ const smooth = (a, b, t) => {
  */
 export function createJzGround(parent, textures, mainUniforms, pave) {
   const P = J.patch;
+  const ms = {};
+  let t0 = performance.now();
+  const lap = (k) => {
+    const n = performance.now();
+    ms[k] = Math.round(n - t0);
+    t0 = n;
+  };
   const w = P.x1 - P.x0;
   const h = P.z1 - P.z0;
   const rw = Math.round(w * K);
@@ -85,78 +92,149 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   };
   const PX = (x) => (x - P.x0) * K;
   const PZ = (z) => (z - P.z0) * K;
-  // 每张图要的模糊半径（取最大的那个，画完统一模糊一次）
+  // 每张图要的模糊半径（取最大的那个，画完统一模糊一次），和画过的范围（像素；只在这个范围里模糊）
   const sig = new Map();
-  const tools = (g) => ({
-    rect: (x0, z0, x1, z1) => g.fillRect(PX(x0), PZ(z0), (x1 - x0) * K, (z1 - z0) * K),
+  const box = new Map();
+  const grow = (key, x0, y0, x1, y1) => {
+    const b = box.get(key) || [Infinity, Infinity, -Infinity, -Infinity];
+    box.set(key, [Math.min(b[0], x0, x1), Math.min(b[1], y0, y1), Math.max(b[2], x0, x1), Math.max(b[3], y0, y1)]);
+  };
+  const tools = (g, key = g, color = '#fff') => ({
+    rect: (x0, z0, x1, z1) => {
+      g.fillStyle = color;
+      g.fillRect(PX(x0), PZ(z0), (x1 - x0) * K, (z1 - z0) * K);
+      grow(key, PX(x0), PZ(z0), PX(x1), PZ(z1));
+    },
     disc: (x, z, r) => {
+      g.fillStyle = color;
       g.beginPath();
       g.arc(PX(x), PZ(z), r * K, 0, Math.PI * 2);
       g.fill();
+      grow(key, PX(x - r), PZ(z - r), PX(x + r), PZ(z + r));
     },
     line: (x0, z0, x1, z1, lw) => {
+      g.strokeStyle = color;
       g.lineWidth = lw * K;
       g.beginPath();
       g.moveTo(PX(x0), PZ(z0));
       g.lineTo(PX(x1), PZ(z1));
       g.stroke();
+      grow(key, PX(Math.min(x0, x1) - lw), PZ(Math.min(z0, z1) - lw), PX(Math.max(x0, x1) + lw), PZ(Math.max(z0, z1) + lw));
     },
     poly: (pts) => {
+      g.fillStyle = color;
       g.beginPath();
       pts.forEach((p, i) => (i ? g.lineTo(PX(p[0]), PZ(p[1])) : g.moveTo(PX(p[0]), PZ(p[1]))));
       g.closePath();
       g.fill();
+      for (const p of pts) grow(key, PX(p[0]), PZ(p[1]), PX(p[0]), PZ(p[1]));
     },
     blur: (px) => {
-      sig.set(g, Math.max(sig.get(g) || 0, px));
+      sig.set(key, Math.max(sig.get(key) || 0, px));
     },
   });
 
   // ---- 陆地（白）/ 水（黑） ----
-  const [cA, gA] = mk('#fff');
+  // 岸线本来就要模糊开一米多，用一半的分辨率（每米两个像素）算就够了：模糊的开销少四分之三
+  const KL = K / 2;
+  const lw = Math.round(w * KL);
+  const lh = Math.round(h * KL);
+  const cA = document.createElement('canvas');
+  cA.width = lw;
+  cA.height = lh;
+  const gA = cA.getContext('2d', { willReadFrequently: true });
+  gA.fillStyle = '#fff';
+  gA.fillRect(0, 0, lw, lh);
   gA.fillStyle = '#000';
   gA.strokeStyle = '#000';
+  gA.lineCap = 'round';
+  gA.lineJoin = 'round';
+  const LX = (x) => (x - P.x0) * KL;
+  const LZ = (z) => (z - P.z0) * KL;
   for (const wt of J.waters) {
     gA.beginPath();
     if (Array.isArray(wt)) {
       const [x0, z0, x1, z1, r] = wt;
-      gA.roundRect(PX(x0), PZ(z0), (x1 - x0) * K, (z1 - z0) * K, r * K);
+      gA.roundRect(LX(x0), LZ(z0), (x1 - x0) * KL, (z1 - z0) * KL, r * KL);
       gA.fill();
     } else {
       // 一条河：沿折线、宽 w
-      gA.lineWidth = wt.w * K;
-      wt.line.forEach((p, i) => (i ? gA.lineTo(PX(p[0]), PZ(p[1])) : gA.moveTo(PX(p[0]), PZ(p[1]))));
+      gA.lineWidth = wt.w * KL;
+      wt.line.forEach((p, i) => (i ? gA.lineTo(LX(p[0]), LZ(p[1])) : gA.moveTo(LX(p[0]), LZ(p[1]))));
       gA.stroke();
     }
   }
-  const land = blurChannel(channel(gA.getImageData(0, 0, rw, rh).data, rw * rh), rw, rh, 1.6 * K);
+  lap('水面');
+  const land = blurChannel(channel(gA.getImageData(0, 0, lw, lh).data, lw * lh), lw, lh, 1.6 * KL);
+  lap('水岸模糊');
   /** 0 = 水里，1 = 岸上；岸线附近三四米内平滑过渡 */
   const landAt = (x, z) => {
-    const fx = (x - P.x0) * K - 0.5;
-    const fz = (z - P.z0) * K - 0.5;
-    if (fx < 0 || fz < 0 || fx >= rw - 1 || fz >= rh - 1) return 1;
+    const fx = (x - P.x0) * KL - 0.5;
+    const fz = (z - P.z0) * KL - 0.5;
+    if (fx < 0 || fz < 0 || fx >= lw - 1 || fz >= lh - 1) return 1;
     const ix = Math.floor(fx);
     const iz = Math.floor(fz);
     const tx = fx - ix;
     const tz = fz - iz;
-    const o = iz * rw + ix;
-    return ((land[o] * (1 - tx) + land[o + 1] * tx) * (1 - tz) + (land[o + rw] * (1 - tx) + land[o + rw + 1] * tx) * tz) / 255;
+    const o = iz * lw + ix;
+    return ((land[o] * (1 - tx) + land[o + 1] * tx) * (1 - tz) + (land[o + lw] * (1 - tx) + land[o + lw + 1] * tx) * tz) / 255;
   };
 
-  const [cR, gR] = mk();
-  const [cG, gG] = mk();
-  const [cB, gB] = mk();
-  if (pave) pave({ R: tools(gR), G: tools(gG), B: tools(gB) });
-  const read = (g) => blurChannel(channel(g.getImageData(0, 0, rw, rh).data, rw * rh), rw, rh, sig.get(g) || 0);
-  const dR = read(gR);
-  const dG = read(gG);
-  const dB = read(gB);
+  // 三张铺地图画在同一张画布的红、绿、蓝三个通道里（"lighter"：各画各的通道，互不覆盖），只读一次像素
+  const [, gP] = mk();
+  gP.globalCompositeOperation = 'lighter';
+  if (pave) pave({ R: tools(gP, 'R', '#f00'), G: tools(gP, 'G', '#0f0'), B: tools(gP, 'B', '#00f') });
+  lap('铺地');
+  const px = gP.getImageData(0, 0, rw, rh).data;
   const out = new Uint8Array(rw * rh * 4);
-  for (let i = 0; i < rw * rh; i++) {
-    out[i * 4] = dR[i];
-    out[i * 4 + 1] = dG[i];
-    out[i * 4 + 2] = dB[i];
-    out[i * 4 + 3] = land[i] > 150 ? 255 : land[i] < 90 ? 0 : Math.round(((land[i] - 90) / 60) * 255);
+  ['R', 'G', 'B'].forEach((key, c) => {
+    const b = box.get(key);
+    if (!b) return;
+    // 只在画过的范围（加上模糊能扩散到的边）里模糊；范围以外本来就是 0
+    const s = sig.get(key) || 0;
+    const m = Math.ceil(s * 3) + 3;
+    const x0 = Math.max(0, Math.floor(b[0]) - m);
+    const y0 = Math.max(0, Math.floor(b[1]) - m);
+    const x1 = Math.min(rw, Math.ceil(b[2]) + m);
+    const y1 = Math.min(rh, Math.ceil(b[3]) + m);
+    const sw = x1 - x0;
+    const sh = y1 - y0;
+    if (sw <= 0 || sh <= 0) return;
+    const sub = new Float32Array(sw * sh);
+    for (let y = 0; y < sh; y++) {
+      const o = ((y + y0) * rw + x0) * 4 + c;
+      for (let x = 0; x < sw; x++) sub[y * sw + x] = px[o + x * 4];
+    }
+    const d = blurChannel(sub, sw, sh, s);
+    for (let y = 0; y < sh; y++) {
+      const o = ((y + y0) * rw + x0) * 4 + c;
+      for (let x = 0; x < sw; x++) out[o + x * 4] = d[y * sw + x];
+    }
+  });
+  lap('铺地模糊');
+  // 透明通道 = 水陆：从半分辨率的岸线图双线性插上来（先按行混合上下两行，再按列插值；水陆到透明度查表）
+  const alphaLut = new Uint8Array(256);
+  for (let v = 0; v < 256; v++) alphaLut[v] = v > 150 ? 255 : v < 90 ? 0 : Math.round(((v - 90) / 60) * 255);
+  const colIx = new Int32Array(rw);
+  const colTx = new Float32Array(rw);
+  for (let x = 0; x < rw; x++) {
+    const fx = Math.min(lw - 1.001, Math.max(0, (x + 0.5) * 0.5 - 0.5));
+    colIx[x] = Math.floor(fx);
+    colTx[x] = fx - colIx[x];
+  }
+  const rowMix = new Float32Array(lw);
+  for (let y = 0; y < rh; y++) {
+    const fz = Math.min(lh - 1.001, Math.max(0, (y + 0.5) * 0.5 - 0.5));
+    const iz = Math.floor(fz);
+    const tz = fz - iz;
+    const oa = iz * lw;
+    const ob = oa + lw;
+    for (let i = 0; i < lw; i++) rowMix[i] = land[oa + i] + (land[ob + i] - land[oa + i]) * tz;
+    const o = y * rw * 4 + 3;
+    for (let x = 0; x < rw; x++) {
+      const ix = colIx[x];
+      out[o + x * 4] = alphaLut[(rowMix[ix] + (rowMix[ix + 1] - rowMix[ix]) * colTx[x] + 0.5) | 0];
+    }
   }
   const mask = new THREE.DataTexture(out, rw, rh, THREE.RGBAFormat);
   mask.magFilter = THREE.LinearFilter;
@@ -164,6 +242,7 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   mask.generateMipmaps = true;
   mask.anisotropy = 4;
   mask.needsUpdate = true;
+  lap('拼图');
 
   // ---- 地形 ----
   const hillNoise = createNoise2D(23);
@@ -238,6 +317,7 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   const fp = fine.attributes.position;
   for (let i = 0; i < fp.count; i++) fp.setY(i, groundY(fp.getX(i), fp.getZ(i)));
   fine.computeVertexNormals();
+  lap('地形');
   const patch = new THREE.Mesh(fine, material);
   patch.receiveShadow = true;
   patch.castShadow = true;
@@ -251,7 +331,7 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
       dist: `float gDist = max( 0.0, length( ( gp - ${ax} ) * vec2( 0.55, 1.0 ) ) - 20.0 );`,
       key: 'ymy-ground-jz',
     });
-  return { ground, patch, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial };
+  return { ground, patch, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial, ms };
 }
 
 /** 水面：一整片平面，湖床以外的部分压在地面底下看不见 */

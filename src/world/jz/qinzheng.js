@@ -2,6 +2,7 @@ import { Builder } from '../pieces.js';
 import { buildCompound, houseRect, twoStorey } from './compound.js';
 import { hall } from './hall.js';
 import { MODERN, modernShed } from './today.js';
+import { makeBamboo } from './reeds.js';
 
 /**
  * 勤政亲贤：正大光明东面的一组院落，皇帝驻园时日常办事、召见臣工的地方。
@@ -41,17 +42,18 @@ const BAO = { bays: [3.3, 3.5, 3.6, 3.7, 4.0, 3.7, 3.6, 3.5, 3.3], deep: [1.5, 6
 const CHUI = { bays: [3.4], deep: [1.7, 1.7], colH: 3.2, plinth: 0.45, roof: 'xuanshan', doors: [0], backDoors: [0], open: true, sideWalls: false, over: 1.0 };
 
 // 房子：[类型, x, z, 朝向, 棂心, 另给的参数, 名字]
+// 南面：西路的值房和中路的倒座房连成一长排，背朝外（《四十景图》前景就是这样一长排房子，当中门前一道红影壁）
 const HOUSES = [
   // 西路
-  ['A', XW, 1171, 's', 0, {}, '司房'],
+  ['C', XW, 1173, 'n', 0, {}, '司房'],
   ['F', XW, 1151, 's', 1, {}, '飞云轩'],
   ['F', XW, 1127, 's', 3, {}, '怀清芬'],
   ['A', XW, 1104, 's', 1, { roof: 'xuanshan' }, '秀木佳荫'],
   ['D', XW, 1082, 's', 0, {}, '生秋庭'],
   // 中路
   ['G', XC, 1173, 'n', 3, {}, '宫门'],
-  ['B', XC - 12, 1173, 'n', 0, {}, '倒座房'],
-  ['B', XC + 12, 1173, 'n', 0, {}, '倒座房'],
+  ['A', XC - 15.2, 1173, 'n', 0, {}, '倒座房'],
+  ['A', XC + 15.2, 1173, 'n', 0, {}, '倒座房'],
   [FANG, XC, 1150, 's', 1, {}, '芳碧丛'],
   [BAO, XC, 1112, 's', 2, {}, '保合太和殿'],
   ['D', XC + 15, 1056, 's', 2, {}, '竹林清响'],
@@ -70,32 +72,70 @@ const S = QZ.south;
 const N = QZ.north;
 const WALLS = [
   // 外圈（西墙南段就是正大光明东墙，不另砌）
-  [W0, 1126, W0, N], [W0, N, W1, N], [W1, N, W1, S],
-  [W0, S, QZ.qin.x - 2.5, S], [QZ.qin.x + 2.5, S, XW - 9.2, S], [XW + 9.2, S, XC - 18, S], [XC + 18, S, XE - 5.6, S], [XE + 5.6, S, W1, S],
+  [-1260.5, 1124, -1260.5, N], [-1260.5, N, W1, N], [W1, N, W1, S], // 西路北段以西是土山，墙收在西路旁边
+  [W0, S, QZ.qin.x - 2.5, S], [QZ.qin.x + 2.5, S, W0 + 32, S], // 勤政殿小院
+  [XW + 12.6, 1176.6, XC - 24.4, 1176.6], // 值房和倒座房之间
+  [-1170, S, XE - 5.6, S], [XE + 5.6, S, W1, S], // 东路
   // 勤政殿小院：东墙、北墙（殿后靠墙叠石）
   [W0 + 32, S, W0 + 32, 1124], [W0, 1124, W0 + 32, 1124],
   // 三路之间
   [-1222, 1135, -1222, N], [-1170, S, -1170, N],
   // 东路的几层院子
   [-1170, 1108, XE - 3, 1108], [XE + 3, 1108, W1, 1108], [-1170, 1081, XE - 3, 1081], [XE + 3, 1081, W1, 1081],
-  // 中路：保合太和殿后和富春楼的院子
-  [-1222, 1098, XC - 4, 1098], [XC + 4, 1098, -1170, 1098],
+  // 竹林清响的小院（富春楼东北）
+  [XC + 5, 1068, -1170, 1068], [XC + 5, 1068, XC + 5, 1058.5], [XC + 5, 1055.5, XC + 5, N],
 ];
+// 游廊（《四十景图》上一进进院子之间都连着廊子）
 const LANG = [
   // 勤政殿前的回廊院：东西两边、南面（当中垂花门）
   [W0 + 3, 1149, W0 + 3, 1172], [W0 + 29, 1149, W0 + 29, 1172],
   [W0 + 3, 1173.5, QZ.qin.x - 2.6, 1173.5], [QZ.qin.x + 2.6, 1173.5, W0 + 29, 1173.5],
+  // 西路：两边各一道南北长廊，从值房一直到生秋庭
+  [XW - 10.6, 1167.5, XW - 10.6, 1088], [XW + 10.6, 1167.5, XW + 10.6, 1088],
   // 飞云轩—静鉴阁—芳碧丛：一道东西向的廊
-  [XW + 9.2, 1149, -1229, 1149], [-1215, 1149, XC - 12.2, 1149],
-  // 中路：芳碧丛到保合太和殿的抱厦，东西两道
+  [XW + 12, 1149, -1229, 1149], [-1215, 1149, XC - 12.2, 1149],
+  // 中路：倒座房到芳碧丛、芳碧丛到保合太和殿的抱厦、保合太和殿到富春楼，东西各一道
+  [XC - 13.4, 1168, XC - 13.4, 1152], [XC + 13.4, 1168, XC + 13.4, 1152],
   [XC - 9, 1143, XC - 9, 1119], [XC + 9, 1143, XC + 9, 1119],
+  [XC - 12, 1104.5, XC - 12, 1083.5], [XC + 12, 1104.5, XC + 12, 1083.5],
+  // 东路：门到前院正房
+  [XE - 10.6, 1169.5, XE - 10.6, 1153], [XE + 10.6, 1169.5, XE + 10.6, 1153],
 ];
-const ROCKS = [[QZ.qin.x - 4, 1128.5, 3.6, 9], [QZ.qin.x + 7, 1129, 2.4, 5], [XC - 14, 1132, 2.6, 6, 'survive'], [XC + 14, 1134, 2.2, 4, 'survive'], [XW - 6, 1116, 2, 4]];
-const TREES = [[W0 + 9, 1158, 'pine'], [W0 + 23, 1158, 'pine'], [XC - 6, 1162, 'pine'], [XC + 6, 1162, 'pine'], [XW + 8, 1139, 'broadleaf'], [XW - 7, 1093, 'broadleaf'], [XC - 14, 1084, 'pine'], [XC + 14, 1084, 'broadleaf'], [XE + 9, 1145, 'broadleaf'], [XE - 9, 1101, 'broadleaf']];
+const ROCKS = [[QZ.qin.x - 4, 1128.5, 3.6, 9], [QZ.qin.x + 7, 1129, 2.4, 5], [XC - 14, 1132, 2.6, 6, 'survive'], [XC + 14, 1134, 2.2, 4, 'survive'], [XW - 5, 1116, 2, 4], [XW + 5, 1093, 1.8, 3], [XC + 6, 1064, 2.2, 5]];
+const TREES = [
+  [W0 + 9, 1158, 'pine'], [W0 + 23, 1158, 'pine'], [W0 + 9, 1166, 'pine'], [W0 + 23, 1166, 'pine'],
+  [XC - 6, 1162, 'pine'], [XC + 6, 1162, 'pine'],
+  [XW + 6, 1139, 'broadleaf'], [XW - 6, 1139, 'pine'], [XW - 6, 1093, 'broadleaf'], [XW + 6, 1116, 'pine'],
+  [XC - 17.5, 1092, 'pine'], [XC + 17.5, 1092, 'broadleaf'],
+  [XE + 4, 1145, 'broadleaf'], [XE - 6, 1101.5, 'broadleaf'], [XE + 10, 1074, 'pine'], [XE - 5, 1127.5, 'pine'],
+];
+
+// 竹林清响：富春楼东北的小院，院里一片竹子（名字就是这个意思；竹子的多少、位置是推定的）
+const BAMBOO = [XC + 6.2, 1042.5, -1172, 1066.5];
 
 export const qinzheng = {
   houses: HOUSES,
   trees: TREES,
+  walls: WALLS,
+  lang: LANG,
+  // 院子的范围（在这里面的空地上补种院中树）和各路的甬路
+  yard: { x0: -1290, x1: W1, z0: N, z1: S },
+  paths: [[XC, 1084, 1171], [XW, 1086, 1169], [XE, 1072, 1170]],
+  // 不在 HOUSES 表里的几座（勤政殿和它的院子、两座抱厦、静鉴阁、富春楼）、竹林清响的小院、西边的土山
+  avoid: [[-1295, N - 5, -1260.5, 1124], [-1290, 1124, -1258, 1178], [XC - 7, 1116, XC + 7, 1126], [-1228, 1144, -1216, 1155], [XC - 10.5, 1072, XC + 10.5, 1084.5], [XC + 5, N, -1170, 1068]],
+  attach(group, ground) {
+    const zl = HOUSES.find((h) => h[6] === '竹林清响');
+    const r = houseRect(zl, 1.0, 2);
+    this.bamboo = makeBamboo(BAMBOO, 70, ground.groundY, (x, z) => (x > r[0] && x < r[2] && z > r[1] && z < r[3]) || Math.abs(x - (XC + 12)) < 1.8 || Math.hypot(x - (XC + 6), z - 1064) < 3);
+    group.add(this.bamboo);
+  },
+  setProgress(p) {
+    if (!this.bamboo) return;
+    // 和院里的树一样，复原快结束时长出来
+    const k = Math.min(1, Math.max(0, (p - 0.62) / 0.3));
+    this.bamboo.visible = k > 0;
+    this.bamboo.position.y = -6.5 * (1 - k * k * (3 - 2 * k));
+  },
   pave({ R, B }) {
     R.blur(1.5);
     for (const h of HOUSES) {
@@ -105,8 +145,12 @@ export const qinzheng = {
     const q = houseRect([QIN, QZ.qin.x, QZ.qin.z, 's'], 1.2, 7);
     R.rect(q[0], q[1], q[2], q[3]);
     R.rect(W0 + 4.5, 1147, W0 + 27.5, 1172); // 勤政殿前的院子：满铺
-    R.rect(XC - 2, 1155, XC + 2, 1171); // 中路甬路
+    // 各路当中一条甬路
+    R.rect(XC - 2, 1155, XC + 2, 1171);
     R.rect(XC - 2, 1121, XC + 2, 1145);
+    R.rect(XC - 2, 1084, XC + 2, 1106);
+    R.rect(XW - 1.8, 1086, XW + 1.8, 1169);
+    R.rect(XE - 1.8, 1072, XE + 1.8, 1170);
     R.rect(W0 + 10, S, XE + 8, S + 5); // 南墙外一溜
     R.blur(0);
     // 今天：平房院子里的水泥地、门前的路
@@ -122,6 +166,10 @@ export const qinzheng = {
     // 勤政殿和它前面的三间抱厦
     b.at({ x: QZ.qin.x, z: QZ.qin.z, region: 'qzw' }, (c) => {
       const r = hall(c, pieces, { group: 'qz', paint: 'xuan', stairs: [{ side: 'n', at: 0, w: 3 }], ...QIN });
+      // 东书房：殿东的一间套间（夏天在殿里召见，春秋在书房 ——《竹叶亭杂记》）。做成接在东山墙外的一间耳房，样子是推定的
+      c.at({ x: r.W / 2 + 1.0 + 2.1, z: -0.8 }, (e) => {
+        hall(e, pieces, { group: 'qz', bays: [3.6], deep: [4.2], colH: 3.1, plinth: 0.6, out: 0.3, roof: 'yingshan', doors: [0], rows: 4, tile: 0.46, paint: 'su', lattice: 2, stairs: [] });
+      });
       c.at({ z: r.D / 2 + 1.0 + 2.3 }, (p) => {
         hall(p, pieces, {
           group: 'qz', bays: [3.8, 4.2, 3.8], deep: [4.6], colH: 3.7, plinth: 0.8, out: 0.8, roof: 'xuanshan',

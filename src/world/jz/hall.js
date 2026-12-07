@@ -40,19 +40,21 @@ export function hall(b, pieces, o) {
   platform(b, pieces, { w: W + out * 2, d: D + out * 2, h: plinth, stairs, group: o.group });
 
   // ---- 柱 ----
-  const gCol = G(`jz-col-${colH.toFixed(2)}-${colR.toFixed(2)}`, () => {
-    const g = new THREE.CylinderGeometry(colR * 0.94, colR, colH, 14, 1, true);
-    g.translate(0, colH / 2, 0);
+  // 柱子、柱础、棂格窗都只做一份单位大小的几何体，按尺寸缩放（着色器按实例的缩放还原纹理尺度）：
+  // 每种柱高、每种开间宽各做一份的话，一组院子就多出几十批绘制
+  const gCol = G('jz-col-unit', () => {
+    const g = new THREE.CylinderGeometry(0.94, 1, 1, 14, 1, true);
+    g.translate(0, 0.5, 0);
     return g;
   });
-  const gBase = G(`jz-colbase-${colR.toFixed(2)}`, () => lathe([[0, 0], [colR * 1.9, 0], [colR * 1.9, 0.05], [colR * 1.25, 0.14], [colR * 1.05, 0.16], [0, 0.16]], 14));
+  const gBase = G('jz-colbase-unit', () => lathe([[0, 0], [1.9, 0], [1.9, 0.05], [1.25, 0.14], [1.05, 0.16], [0, 0.16]], 14));
   const isOuter = (i, j) => i === 0 || j === 0 || i === nx - 1 || j === nz - 1;
   const isInner = (i, j) => (i === 1 || i === nx - 2 || j === 1 || j === nz - 2) && i >= 1 && j >= 1 && i <= nx - 2 && j <= nz - 2;
   for (let i = 0; i < nx; i++) {
     for (let j = 0; j < nz; j++) {
       if (!(isOuter(i, j) || (ring && isInner(i, j)) || (porch.includes('s') && j === nz - 2) || (porch.includes('n') && j === 1))) continue;
-      b.add(gBase, { x: xs[i], y: y0 - 0.02, z: zs[j], mat: 'stone', ...opt, order: 0.05 });
-      b.add(gCol, { x: xs[i], y: y0 + 0.12, z: zs[j], mat: 'wood', ...opt });
+      b.add(gBase, { x: xs[i], y: y0 - 0.02, z: zs[j], sx: colR, sz: colR, mat: 'stone', ...opt, order: 0.05 });
+      b.add(gCol, { x: xs[i], y: y0 + 0.12, z: zs[j], sx: colR, sy: colH, sz: colR, mat: 'wood', ...opt });
     }
   }
 
@@ -63,7 +65,12 @@ export function hall(b, pieces, o) {
   const jS = ring || porch.includes('s') ? nz - 2 : nz - 1; // 南（正面）
   const top = colH - 0.55; // 上槛之下
   const sill = 0.95;
-  const panel = (w, h, kind) => G(`jz-lat-${w.toFixed(2)}-${h.toFixed(2)}-${kind}-${lattice}`, () => latticePanel(w, h, Math.max(2, Math.round(w / 1.15)), kind, lattice));
+  // 棂格窗：扇数和高度（取到四分之一米）相同的共用一份，宽度照实缩放
+  const panel = (w, h, kind) => {
+    const leaves = Math.max(2, Math.round(w / 1.15));
+    const hq = Math.max(0.5, Math.round(h * 4) / 4);
+    return [G(`jz-lat-${leaves}-${hq}-${kind}-${lattice}`, () => latticePanel(1, hq, leaves, kind, lattice)), { sx: w, sy: h / hq }];
+  };
   const face = (zLine, dir, doorSet) => {
     // dir = 1：朝南的一面；-1：朝北
     for (let i = i0; i < i1; i++) {
@@ -77,12 +84,16 @@ export function hall(b, pieces, o) {
         continue;
       }
       if (doorSet.includes(k)) {
-        if (!open) b.add(panel(w, top - 0.1, 0), { x: xc, y: y0 + 0.1, z: zLine + dir * 0.02, ry, mat: 'lattice', ...opt, noShadow: true });
+        if (!open) {
+          const [pg, ps] = panel(w, top - 0.1, 0);
+          b.add(pg, { x: xc, y: y0 + 0.1, z: zLine + dir * 0.02, ry, ...ps, mat: 'lattice', ...opt, noShadow: true });
+        }
         b.box(w, 0.1, 0.16, { x: xc, y: y0, z: zLine, mat: 'wood', plain: true, ...opt }); // 下槛
       } else {
         b.box(w, sill, 0.34, { x: xc, y: y0, z: zLine, mat: 'brick', plain: true, ...opt });
         b.box(w + 0.1, 0.07, 0.42, { x: xc, y: y0 + sill, z: zLine, mat: 'stone', plain: true, ...opt }); // 榻板
-        b.add(panel(w, top - sill - 0.07, 1), { x: xc, y: y0 + sill + 0.07, z: zLine + dir * 0.02, ry, mat: 'lattice', ...opt, noShadow: true });
+        const [pg, ps] = panel(w, top - sill - 0.07, 1);
+        b.add(pg, { x: xc, y: y0 + sill + 0.07, z: zLine + dir * 0.02, ry, ...ps, mat: 'lattice', ...opt, noShadow: true });
       }
       // 门窗背后一层暗色：不然能从棂格的面片背面看穿
       if (!open || !doorSet.includes(k)) b.box(w, top - 0.1, 0.04, { x: xc, y: y0 + 0.1, z: zLine - dir * 0.06, mat: 'glass', plain: true, ...opt, noShadow: true });

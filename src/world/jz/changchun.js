@@ -5,6 +5,7 @@ import { buildCompound, houseRect } from './compound.js';
 import { ribbonGeometry } from './ribbon.js';
 import { makeReeds } from './reeds.js';
 import { hall } from './hall.js';
+import { twoStorey } from './compound.js';
 import { TYPES } from './jiuzhou.js';
 
 /**
@@ -17,7 +18,8 @@ import { TYPES } from './jiuzhou.js';
  *   图像（《圆明园四十景图》"长春仙馆"）：灰瓦卷棚、红柱、白墙；南岸临水一片空场，红色矮栏杆、湖石；
  *         北面河上一座带亭子的石拱桥，东南一座红栏木桥，西面一座红栏平桥；西院里一座方亭
  *   推定：每座房子的位置、进深和开间宽窄（只知道间数的几座照间数做），两院之间的墙和门，游廊的走法，桥的确切位置；
- *         "左为古香斋"的"左"按坐北朝南理解成东，但放不下，放在了林虚桂静西侧（存疑）；抑斋、服务用房没有做
+ *         "左为古香斋"的"左"按坐北朝南理解成东；古香斋"东楹有阁为抑斋"做成东头接一座两层小阁；墨池云在林虚桂静东稍南，随安室放在它后面（北）；
+ *         游廊沿着院墙走（记载岛上"游廊九十六间"，出处是民间网站，只当作"廊子很多"的旁证）；服务用房没有做
  */
 const CI = J.ccIsland;
 export const CC = {
@@ -42,33 +44,40 @@ const HOUSES = [
   ['D', XE - 16, 1121, 's', 3, {}, '丽景轩'],
   // 西院：含碧堂五楹、堂后林虚桂静、古香斋、墨池云、随安室、院中方亭
   ['F', XW, 1155, 's', 1, {}, '含碧堂'],
-  ['A', XW - 4, 1132, 's', 3, {}, '林虚桂静'],
-  ['B', XW - 17.5, 1132, 'e', 0, {}, '古香斋'],
-  ['D', XW + 15, 1138, 's', 1, {}, '墨池云'],
-  ['D', XW + 12, 1116, 's', 2, {}, '随安室'],
-  ['P', XW - 12, 1145, 's', 0, {}, '方亭'],
+  ['A', XW - 8, 1134, 's', 3, {}, '林虚桂静'],
+  ['B', XW + 9, 1128, 's', 0, {}, '古香斋'],
+  ['D', XW + 13, 1143, 's', 1, {}, '墨池云'],
+  ['D', XW + 12, 1114, 's', 2, {}, '随安室'],
+  ['P', XW - 14, 1146, 's', 0, {}, '方亭'],
 ];
 // 院墙：南面一道接在含碧堂、宫门的两山上（前廊对着南岸的空场）
 const WALLS = [
   [-1590, 1155, XW - 9.2, 1155], [XW + 9.2, 1155, XE - 5.6, 1155], [XE + 5.6, 1155, -1500, 1155],
   [-1590, 1155, -1590, 1106], [-1500, 1155, -1500, 1106],
   [-1590, 1106, XE - 6, 1106], [XE + 6, 1106, -1500, 1106], // 北墙让出一个口子：出去就是亭桥
-  // 两院之间，当中留一道门
-  [-1546, 1155, -1546, 1131], [-1546, 1128, -1546, 1106],
+  // 两院之间，当中留一道门（开在古香斋和墨池云之间）
+  [-1546, 1155, -1546, 1137], [-1546, 1134, -1546, 1106],
 ];
 const LANG = [
   // 东院：正殿西廊（往北通到丽景轩），东边一道对称的
   [XE - 10, 1133, XE - 10, 1124.5], [XE + 10, 1133, XE + 10, 1123],
-  // 西院：含碧堂背后沿西墙一条廊，接到古香斋
-  [-1587.6, 1149.5, -1587.6, 1139],
+  // 东院：沿东墙、北墙、西墙里侧一圈廊（北墙当中让出去亭桥的路）
+  [-1502.4, 1152.5, -1502.4, 1109], [-1503, 1108.4, XE + 6.5, 1108.4], [XE - 6.5, 1108.4, -1543, 1108.4], [-1543.6, 1152.5, -1543.6, 1127],
+  // 西院：沿西墙、北墙一圈廊
+  [-1587.6, 1149.5, -1587.6, 1109], [-1587, 1108.4, -1564, 1108.4],
 ];
 // 湖石：南岸一溜、院子里几堆
-const ROCKS = [[X - 26, 1167.5, 3.5, 7], [X + 12, 1168, 3, 6], [X + 30, 1166.5, 2.5, 4], [XW + 2, 1144, 2, 4], [-1550, 1124, 1.6, 3]];
-const TREES = [[XE - 5.5, 1128, 'pine'], [XE + 5.5, 1128, 'pine'], [XW + 6, 1147, 'broadleaf'], [XW - 14, 1121, 'broadleaf'], [-1553, 1126, 'pine'], [X - 22, 1163, 'broadleaf'], [X + 24, 1163, 'broadleaf']];
+const ROCKS = [[X - 26, 1167.5, 3.5, 7], [X + 12, 1168, 3, 6], [X + 30, 1166.5, 2.5, 4], [XW + 1, 1145, 2, 4], [-1576, 1118, 2.6, 6]];
+const TREES = [[XE - 5.5, 1128, 'pine'], [XE + 5.5, 1128, 'pine'], [-1572, 1145.5, 'broadleaf'], [-1584, 1120, 'broadleaf'], [-1569, 1123, 'pine'], [X - 22, 1163, 'broadleaf'], [X + 24, 1163, 'broadleaf']];
 
 export const changchun = {
   houses: HOUSES,
   trees: TREES,
+  walls: WALLS,
+  lang: LANG,
+  yard: { x0: -1590, x1: -1500, z0: 1106, z1: 1155 },
+  paths: [[XE, 1110, 1152]],
+  avoid: [[-1554, 1123.5, -1546.5, 1132.5]], // 抑斋
   attach(group, ground) {
     // 今天北、东、南三面的河道淤成了芦苇荡：盖一层比水面高一点的低洼地，复原时沉下去
     const dry = J.ccRivers.filter((r) => !r.wet);
@@ -78,7 +87,8 @@ export const changchun = {
     this.fill.position.y = J.waterY + 0.32;
     group.add(this.fill);
     // 苇地上一丛丛的芦苇
-    this.reeds = makeReeds(dry, ground.landAt, this.fill.position.y);
+    this.reeds = makeReeds(dry, ground.landAt);
+    this.reeds.position.y = this.fill.position.y;
     group.add(this.reeds);
   },
   setProgress(p) {
@@ -114,7 +124,9 @@ export const changchun = {
     pieces.phase('ccw', 0.3, 0.7);
     pieces.phase('cc-now', 0.02, 0.18);
     const b = new Builder(pieces, { mat: 'stone', group: 'ccw', fate: 'rise', region: 'cc', seed: 1201 });
-    buildCompound(pieces, { name: 'cc', seed: 1203, houses: HOUSES, walls: WALLS, lang: LANG, rocks: ROCKS });
+    const { b: bc } = buildCompound(pieces, { name: 'cc', seed: 1203, houses: HOUSES, walls: WALLS, lang: LANG, rocks: ROCKS });
+    // 抑斋：古香斋"东楹有阁"，在它东头接一座两层的小阁
+    twoStorey(bc, pieces, XW + 17.6, 1128, { group: 'cc', bays: [3.0], deep: [0.9, 3.0, 0.9], lattice: 1 });
 
     // ---- 南岸：一道红色矮栏杆，岸边一溜湖石（《四十景图》）----
     const rail = (x0, x1, z) => {
@@ -130,17 +142,39 @@ export const changchun = {
     rail(XE - 9, XE + 9, 1166.8);
 
     // ---- 桥 ----
-    // 北面：石拱桥上一座方亭（亭桥）
+    // 北面：单孔石拱桥，桥顶一座方亭（亭桥）。《四十景图》上是一座白石的券桥，两头斜坡、桥心平台上起亭
     b.at({ x: CC.bridgeN.x, z: CC.bridgeN.z, ry: Math.PI / 2, group: 'ccw' }, (c) => {
-      const L = 17;
-      const w = 4.4;
-      c.box(L, 1.0, w, { y: 0.2, mat: 'stone', plain: true });
-      c.box(6, 1.4, w, { y: 1.0, mat: 'stone', plain: true }); // 拱背
+      const L = 18;
+      const w = 4.6;
+      const top = 2.5; // 桥心平台面
+      const arch = pieces.geo('cc-archbridge', () => {
+        // 侧面轮廓：两头斜坡、中间平台，底下一个半圆券洞；沿桥宽挤出
+        const sh = new THREE.Shape();
+        sh.moveTo(-L / 2, -1.9);
+        sh.lineTo(-L / 2, 0.05);
+        sh.lineTo(-3, top);
+        sh.lineTo(3, top);
+        sh.lineTo(L / 2, 0.05);
+        sh.lineTo(L / 2, -1.9);
+        sh.lineTo(3.1, -1.9);
+        sh.absarc(0, -1.9, 3.1, 0, Math.PI, false);
+        sh.lineTo(-L / 2, -1.9);
+        const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false, curveSegments: 16 });
+        g.translate(0, 0, -w / 2);
+        g.deleteAttribute('uv');
+        g.computeVertexNormals();
+        return g;
+      });
+      c.add(arch, { mat: 'marble' });
+      // 两边的石栏板：顺着坡
+      const run = L / 2 - 3;
+      const ang = Math.atan2(top - 0.05, run);
+      const slope = Math.hypot(run, top - 0.05);
       for (const s of [-1, 1]) {
-        c.box(L - 1, 0.55, 0.22, { y: 1.2, z: s * (w / 2 - 0.11), mat: 'marble', plain: true });
+        c.box(6, 0.6, 0.22, { y: top, z: s * (w / 2 - 0.11), mat: 'marble', plain: true });
+        for (const e of [-1, 1]) c.box(slope, 0.6, 0.22, { x: e * (3 + run / 2), y: (top + 0.05) / 2 - 0.05, z: s * (w / 2 - 0.11), rz: -e * ang, mat: 'marble', plain: true });
       }
-      c.box(4.6, 0.3, 4.6, { y: 2.4, mat: 'stone', plain: true });
-      c.at({ y: 2.55 }, (t) => hall(t, pieces, { ...TYPES.P, group: 'ccw', plinth: 0.12, out: 0.35, rows: 5, tile: 0.46, paint: 'su' }));
+      c.at({ y: top }, (t) => hall(t, pieces, { ...TYPES.P, group: 'ccw', plinth: 0.12, out: 0.35, rows: 5, tile: 0.46, paint: 'su' }));
     });
     // 东南：红栏木桥
     b.at({ x: CC.bridgeSE.x, z: CC.bridgeSE.z, ry: -0.42, group: 'ccw' }, (c) => {

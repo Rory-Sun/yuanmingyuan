@@ -229,6 +229,35 @@ export function plantJz(add, ground) {
   }
   fixed = false;
 
+  // 盛时院子里的树：《四十景图》上一进进院子里都有几株大树（松、槐）。在院墙以内的空地上撒，
+  // 让开房子、廊子、墙、甬路和假山；株数、位置是推定的
+  const segDist = (x, z, [ax, az, bx, bz]) => {
+    const ux = bx - ax;
+    const uz = bz - az;
+    const l2 = ux * ux + uz * uz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / l2));
+    return Math.hypot(x - ax - ux * t, z - az - uz * t);
+  };
+  const yardTrees = (G, rng, n, spacing) => {
+    const placed = [];
+    const Y = G.yard;
+    for (let i = 0; i < n * 12 && placed.length < n; i++) {
+      const x = rng.range(Y.x0 + 2, Y.x1 - 2);
+      const z = rng.range(Y.z0 + 2, Y.z1 - 2);
+      if (inHouse(G.houses, x, z, 2.6)) continue;
+      if (G.lang.some((s) => segDist(x, z, s) < 3.4)) continue;
+      if (G.walls.some((s) => segDist(x, z, s) < 2.6)) continue;
+      if (G.paths.some(([px, z0, z1]) => Math.abs(x - px) < 3.2 && z > z0 - 1 && z < z1 + 1)) continue;
+      if ((G.avoid || []).some(([a, b, c, d]) => x > a && x < c && z > b && z < d)) continue;
+      if ((G.trees || []).some(([tx, tz]) => Math.hypot(x - tx, z - tz) < spacing)) continue;
+      if (placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < spacing)) continue;
+      if (!put(rng.chance(0.55) ? 'pine' : 'broadleaf', x, z, rng.range(8, 12.5), [0, 1], rng, rng.range(0.2, 0.6))) continue;
+      placed.push([x, z]);
+    }
+  };
+  yardTrees(qinzheng, new RNG(7010), 46, 9);
+  yardTrees(changchun, new RNG(7011), 10, 8);
+
   // 勤政亲贤：今天是草地上散着十几棵大树，平房院子四周一圈树；盛时院子里几株松、槐
   const r8 = new RNG(7008);
   const inModern = (x, z, pad) => MODERN.some(([x0, z0, x1, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad);
@@ -241,6 +270,18 @@ export function plantJz(add, ground) {
     const d = density.fbm(x * 0.025 + 7, z * 0.025 + 3, 256, 2, 0.5) * 0.5 + 0.5;
     if (r8.next() > (lawn ? 0.03 + d * 0.06 : 0.22 + d * 0.5)) continue;
     mixed(x, z, r8, [1, 0], lawn ? 11 : 8, lawn ? 17 : 15);
+  }
+  // 勤政亲贤西边的土山：两个时代都有树（《四十景图》上山上是松和杂树）
+  for (const H of J.hills.filter((h) => h.qz)) {
+    for (let i = 0; i < 70; i++) {
+      const u = r8.range(-1, 1);
+      const v = r8.range(-1, 1);
+      if (u * u + v * v > 0.85) continue;
+      const x = H.x + u * H.rx;
+      const z = H.z + v * H.rz;
+      if (r8.chance(0.55)) put('pine', x, z, r8.range(8, 12), [1, 1], r8);
+      else put('broadleaf', x, z, r8.range(9, 14), [1, 1], r8, r8.range(0.3, 0.9));
+    }
   }
   fixed = true;
   for (const [x, z, kind] of qinzheng.trees || []) {

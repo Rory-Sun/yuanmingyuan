@@ -13,6 +13,8 @@ export const MODERN = [
   [-1255, 1157, -1226, 1176, 4.2],
 ];
 
+import * as THREE from 'three';
+
 /** 一座两坡顶的现代平房 */
 export function modernShed(b, [x0, z0, x1, z1, h], group) {
   const w = x1 - x0;
@@ -28,8 +30,28 @@ export function modernShed(b, [x0, z0, x1, z1, h], group) {
     const half = S / 2 + 0.5;
     const rise = Math.tan(slope) * half;
     for (const s of [-1, 1]) c.box(L + 0.8, 0.16, half / Math.cos(slope), { y: h + rise / 2, z: (s * half) / 2, rx: s * slope, mat: 'tileGrey', ...o });
-    // 几扇窗和一扇门：朝院子的一面（长边）
-    const n = Math.max(1, Math.floor(L / 4));
-    for (let i = 0; i < n; i++) c.box(1.4, 1.2, 0.08, { x: -L / 2 + (i + 0.5) * (L / n), y: 1.1, z: S / 2 + 0.02, mat: 'glass', ...o, noShadow: true });
+    // 两头的山尖：三角形的墙，把两坡屋面底下封住
+    const tri = b.pieces.geo('jz-gable-tri', () => {
+      const sh = new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]);
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false });
+      g.translate(0, 0, -0.5);
+      g.deleteAttribute('uv');
+      return g;
+    });
+    for (const e of [-1, 1]) c.add(tri, { x: e * (L / 2 - 0.1), y: h, ry: Math.PI / 2, sx: S, sy: Math.tan(slope) * (S / 2), sz: 0.2, mat: 'plaster', ...o });
+    // 两条长边：一排窗（白窗框），当中一扇门，门上一个小雨棚
+    const n = Math.max(2, Math.floor(L / 3.6));
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < n; i++) {
+        const x = -L / 2 + (i + 0.5) * (L / n);
+        if (side > 0 && i === Math.floor(n / 2)) {
+          c.box(1.1, 2.2, 0.08, { x, y: 0.35, z: side * (S / 2 + 0.03), mat: 'glass', ...o, noShadow: true });
+          c.box(1.8, 0.1, 0.9, { x, y: 2.7, z: side * (S / 2 + 0.45), mat: 'tileGrey', ...o, noShadow: true });
+          continue;
+        }
+        c.box(1.5, 1.35, 0.06, { x, y: 1.05, z: side * (S / 2 + 0.03), mat: 'whitewash', ...o, noShadow: true });
+        c.box(1.3, 1.15, 0.08, { x, y: 1.15, z: side * (S / 2 + 0.04), mat: 'glass', ...o, noShadow: true });
+      }
+    }
   });
 }
