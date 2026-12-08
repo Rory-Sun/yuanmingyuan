@@ -132,16 +132,19 @@ export function installShot(app) {
 }
 
 /**
- * 中轴景区的飞行测试（仅开发服务器下可用）：各个视角、各处介绍卡的机位两两互飞，今昔两种样子各一遍，
- * 一路查有没有穿过树（树冠按一根圆柱算）、地面和房子。用法：await __app.flightTest()
+ * 景区的飞行测试（仅开发服务器下可用）：各个视角、各处介绍卡的机位两两互飞，今昔两种样子各一遍，
+ * 一路查有没有穿过树（树冠按一根圆柱算）、地面和房子。用法：await __app.flightTest('jz') / await __app.flightTest('fu')
  * 返回 { flights, hits: [[今0/盛1, 从, 到, 撞到什么, x, y, z], ...], maxLift, vertical（直上直下的趟数） }
  */
-export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, J, inBox }) {
-  app.flightTest = async () => {
-    await app.ensureJz();
-    const jz = app.jz;
-    const ids = VIEWS.filter((v) => v.zone === 'jz').map((v) => v.id);
-    const spots = SPOT_FLIGHTS.filter((s) => inBox(J.patch, s.pos[0], s.pos[2]));
+export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, zones, inBox }) {
+  // zone：'jz' 中轴 | 'fu' 福海
+  app.flightTest = async (zone = 'jz') => {
+    const Z = zones[zone];
+    await Z.ensure();
+    app.setZone(zone);
+    const jz = Z.get();
+    const ids = VIEWS.filter((v) => v.zone === zone).map((v) => v.id);
+    const spots = SPOT_FLIGHTS.filter((s) => inBox(Z.patch, s.pos[0], s.pos[2]));
     const all = [...ids.map((id) => ({ id, view: true })), ...spots.map((s) => ({ id: s.name, ...s }))];
     const cam = new THREE.PerspectiveCamera(42, 1.6, 0.4, 2600);
     const ctl = { target: new THREE.Vector3(), addEventListener() {} };

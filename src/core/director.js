@@ -77,8 +77,22 @@ const KEYS_HH = [
   { p: 0.7, pos: [-1383, 26, 958], tgt: [-1400, 3, 790] },
   { p: 1.0, pos: [-1385, 46, 978], tgt: [-1405, 2, 805] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH };
+// 福海景区（中轴以东七百米上下）。蓬岛瑶台：从湖面上东南方贴水看三座岛，慢慢退远升高 —— 《四十景图》"蓬岛瑶台"一页是从高处俯看的
+const KEYS_PD = [
+  { p: 0.0, pos: [-676, 2.6, 512], tgt: [-718, 4.5, 448] },
+  { p: 0.35, pos: [-672, 6, 522], tgt: [-719, 4.5, 447] },
+  { p: 0.7, pos: [-666, 16, 538], tgt: [-720, 4, 446] },
+  { p: 1.0, pos: [-660, 30, 556], tgt: [-721, 3, 444] },
+];
+// 方壶胜境：从湖湾南面的水上北望伸进水里的台基和后面的殿阁，升到湖湾上空
+const KEYS_FH = [
+  { p: 0.0, pos: [-520, 2.6, 135], tgt: [-528, 6, 50] },
+  { p: 0.35, pos: [-519, 6, 145], tgt: [-528, 7, 46] },
+  { p: 0.7, pos: [-517, 15, 158], tgt: [-528, 7, 40] },
+  { p: 1.0, pos: [-515, 26, 170], tgt: [-528, 7, 34] },
+];
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度, 院子]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -103,6 +117,11 @@ const OBSTACLES = [
   [-1300, -1208, 745, 880, 20, true], // 天然图画
   [-1240, -1208, 898, 1000, 19, true], // 镂月开云
   [-1645, -1522, 676, 1040, 19, true], // 杏花春馆、坦坦荡荡、茹古涵今
+  // 福海景区
+  [-800, -630, 385, 485, 18, true], // 蓬岛瑶台三岛（院里的楼十二三米，今天满岛的树十四米上下）
+  [-600, -458, -50, 41, 23, true], // 方壶胜境岸上两层台上的楼阁（台高三米，楼脊约十六米；今天台上的林子）
+  [-580, -480, 41, 86, 16, true], // 方壶胜境水里三座重檐亭
+  [-605, -465, 150, 200, 18, true], // 方壶胜境湖湾南口两岸的树（今天十几米高）：湖湾里的机位进出时直上直下
   [HY.x - 10, HY.x + 7.5, HY.z - 27, HY.z + 27, 22], // 海晏堂正楼（屋脊约 18 米）
   [HY.x + 24, HY.x + 80, HY.z - 13, HY.z + 13, 17], // 蓄水楼（两头水车房的屋脊约 14.5 米）
   [L.court.x1 - 9, L.plaza.x0 + 3, -50, 82, 18], // 两院之间的树（最高的 13 米多）
@@ -156,6 +175,11 @@ export const VIEWS = [
   { id: 'cc', name: '长春仙馆', zone: 'jz' },
   { id: 'hh', name: '后湖九岛', zone: 'jz' },
   { id: 'jzair', name: '鸟瞰中轴', zone: 'jz', pos: [-1390, 260, 1440], tgt: [-1390, 0, 1070] },
+  // ---- 福海景区 ----
+  { id: 'pdyt', name: '蓬岛瑶台', zone: 'fu' },
+  { id: 'fhsj', name: '方壶胜境', zone: 'fu' },
+  { id: 'fuhai', name: '福海', zone: 'fu', pos: [-690, 12, 735], tgt: [-712, 3, 506] }, // 南岸上北望全湖（注视点在岛南的湖面上：标题是"福海"）
+  { id: 'fuair', name: '鸟瞰福海', zone: 'fu', pos: [-700, 330, 980], tgt: [-705, 0, 400] },
 ];
 
 /**

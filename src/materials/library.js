@@ -186,6 +186,10 @@ export function createMaterials() {
   M.glass = patchSurface(new THREE.MeshStandardMaterial({ color: 0x1b2a33, roughness: 0.08, metalness: 0.2 }), {
     detailScale: 0.4, bump: 0.0, mottle: 0.05, weather: 0.2, topDirt: 0, streak: 0,
   });
+  // 今天福海上的脚踏船：玻璃钢船身刷的黄漆（不风化 —— 它本来就是今天的东西）
+  M.paintYellow = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe0b11e, roughness: 0.45 }), {
+    detailScale: 0.5, bump: 0.02, mottle: 0.05, weather: 0, topDirt: 0.05, streak: 0,
+  });
 
   return M;
 }

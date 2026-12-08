@@ -65,7 +65,43 @@ const smooth = (a, b, t) => {
  * pave(draw)：各组建筑把自己的铺地画进来（draw 提供 rect / disc / line，R = 砖石墁地，G = 打理过的草地，B = 今天踩出来的土路）
  */
 export function createJzGround(parent, textures, mainUniforms, pave) {
-  const P = J.patch;
+  const S = J.shou;
+  const axisDist = (x, z) => Math.hypot(x - J.x, z - Math.min(1210, Math.max(640, z)));
+  const ax = `vec2( ${J.x.toFixed(1)}, clamp( gp.y, 900.0, 1200.0 ) )`;
+  return createZoneGround(parent, textures, mainUniforms, pave, {
+    patch: J.patch,
+    waters: J.waters,
+    hills: J.hills,
+    bedY: J.bedY,
+    // 远处的地形：离中轴三五百米以外起伏起来
+    farDist: axisDist,
+    farR: [300, 560],
+    // 寿山：正大光明殿后的一道土石岗
+    extra: (x, z, noise) => {
+      const d = Math.hypot((x - S.x) / S.rx, (z - S.z) / S.rz);
+      if (d >= 1) return 0;
+      const k = 1 - d * d;
+      return S.h * k * k * (0.78 + 0.22 * noise.fbm(x * 0.06 + 9, z * 0.06 + 3, 256, 3, 0.5));
+    },
+    wood: `float gAx = length( gp - ${ax} ) - 60.0;`,
+    dist: `float gDist = max( 0.0, length( ( gp - ${ax} ) * vec2( 0.55, 1.0 ) ) - 20.0 );`,
+    key: 'ymy-ground-jz',
+    coarse: [J.x, 1050],
+  });
+}
+
+/**
+ * 一个景区的地面（中轴、福海各一份）。Z：
+ *   patch  细网格和遮罩覆盖的范围 { x0, x1, z0, z1 }
+ *   waters 水面：[x0, z0, x1, z1, 圆角] 圆角矩形 | { w, line } 一条河 | { poly } 多边形
+ *   lands  画回陆地的形状（湖里的岛），格式同 waters
+ *   hills  土山 [{ x, z, rx, rz, h }]；extra(x, z, noise) 另加的地形高度
+ *   farDist(x, z) 离景区中心多远，farR = [起, 满]：远处的地形从这个距离开始起伏
+ *   wood / dist / key  地面着色器的两段 GLSL（见 ground.js 的 groundMaterial）和程序缓存键
+ *   coarse 远处粗网格的中心 [x, z]
+ */
+export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
+  const P = Z.patch;
   const ms = {};
   let t0 = performance.now();
   const lap = (k) => {
@@ -92,12 +128,33 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   };
   const PX = (x) => (x - P.x0) * K;
   const PZ = (z) => (z - P.z0) * K;
-  // 每张图要的模糊半径（取最大的那个，画完统一模糊一次），和画过的范围（像素；只在这个范围里模糊）
+  // 每张图要的模糊半径（取最大的那个，画完统一模糊一次），和画过的每一块的范围（像素；只在这些范围里模糊 ——
+  // 福海那样铺地散在一大片地上的，按一个总外框模糊等于把整片地面模糊一遍）
   const sig = new Map();
   const box = new Map();
   const grow = (key, x0, y0, x1, y1) => {
-    const b = box.get(key) || [Infinity, Infinity, -Infinity, -Infinity];
-    box.set(key, [Math.min(b[0], x0, x1), Math.min(b[1], y0, y1), Math.max(b[2], x0, x1), Math.max(b[3], y0, y1)]);
+    if (!box.has(key)) box.set(key, []);
+    box.get(key).push([Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]);
+  };
+  /** 各块往外扩 m，挨得近的（隔不到 m）并成一块：分开模糊时互相影响不到 */
+  const mergeBoxes = (list, m) => {
+    let bs = list.map((b) => [b[0] - m, b[1] - m, b[2] + m, b[3] + m]);
+    for (let changed = true; changed; ) {
+      changed = false;
+      const out = [];
+      for (const b of bs) {
+        const o = out.find((a) => a[0] <= b[2] + m && b[0] <= a[2] + m && a[1] <= b[3] + m && b[1] <= a[3] + m);
+        if (o) {
+          o[0] = Math.min(o[0], b[0]);
+          o[1] = Math.min(o[1], b[1]);
+          o[2] = Math.max(o[2], b[2]);
+          o[3] = Math.max(o[3], b[3]);
+          changed = true;
+        } else out.push([...b]);
+      }
+      bs = out;
+    }
+    return bs;
   };
   const tools = (g, key = g, color = '#fff') => ({
     rect: (x0, z0, x1, z1) => {
@@ -127,7 +184,9 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
       pts.forEach((p, i) => (i ? g.lineTo(PX(p[0]), PZ(p[1])) : g.moveTo(PX(p[0]), PZ(p[1]))));
       g.closePath();
       g.fill();
-      for (const p of pts) grow(key, PX(p[0]), PZ(p[1]), PX(p[0]), PZ(p[1]));
+      const xs = pts.map((p) => PX(p[0]));
+      const zs = pts.map((p) => PZ(p[1]));
+      grow(key, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
     },
     blur: (px) => {
       sig.set(key, Math.max(sig.get(key) || 0, px));
@@ -151,11 +210,15 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   gA.lineJoin = 'round';
   const LX = (x) => (x - P.x0) * KL;
   const LZ = (z) => (z - P.z0) * KL;
-  for (const wt of J.waters) {
+  const shape = (wt) => {
     gA.beginPath();
     if (Array.isArray(wt)) {
       const [x0, z0, x1, z1, r] = wt;
       gA.roundRect(LX(x0), LZ(z0), (x1 - x0) * KL, (z1 - z0) * KL, r * KL);
+      gA.fill();
+    } else if (wt.poly) {
+      wt.poly.forEach((p, i) => (i ? gA.lineTo(LX(p[0]), LZ(p[1])) : gA.moveTo(LX(p[0]), LZ(p[1]))));
+      gA.closePath();
       gA.fill();
     } else {
       // 一条河：沿折线、宽 w
@@ -163,7 +226,12 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
       wt.line.forEach((p, i) => (i ? gA.lineTo(LX(p[0]), LZ(p[1])) : gA.moveTo(LX(p[0]), LZ(p[1]))));
       gA.stroke();
     }
-  }
+  };
+  for (const wt of Z.waters) shape(wt);
+  // 湖里的岛：在水上再画回陆地
+  gA.fillStyle = '#fff';
+  gA.strokeStyle = '#fff';
+  for (const wt of Z.lands || []) shape(wt);
   lap('水面');
   const land = blurChannel(channel(gA.getImageData(0, 0, lw, lh).data, lw * lh), lw, lh, 1.6 * KL);
   lap('水岸模糊');
@@ -188,27 +256,29 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   const px = gP.getImageData(0, 0, rw, rh).data;
   const out = new Uint8Array(rw * rh * 4);
   ['R', 'G', 'B'].forEach((key, c) => {
-    const b = box.get(key);
-    if (!b) return;
+    const list = box.get(key);
+    if (!list) return;
     // 只在画过的范围（加上模糊能扩散到的边）里模糊；范围以外本来就是 0
     const s = sig.get(key) || 0;
     const m = Math.ceil(s * 3) + 3;
-    const x0 = Math.max(0, Math.floor(b[0]) - m);
-    const y0 = Math.max(0, Math.floor(b[1]) - m);
-    const x1 = Math.min(rw, Math.ceil(b[2]) + m);
-    const y1 = Math.min(rh, Math.ceil(b[3]) + m);
-    const sw = x1 - x0;
-    const sh = y1 - y0;
-    if (sw <= 0 || sh <= 0) return;
-    const sub = new Float32Array(sw * sh);
-    for (let y = 0; y < sh; y++) {
-      const o = ((y + y0) * rw + x0) * 4 + c;
-      for (let x = 0; x < sw; x++) sub[y * sw + x] = px[o + x * 4];
-    }
-    const d = blurChannel(sub, sw, sh, s);
-    for (let y = 0; y < sh; y++) {
-      const o = ((y + y0) * rw + x0) * 4 + c;
-      for (let x = 0; x < sw; x++) out[o + x * 4] = d[y * sw + x];
+    for (const b of mergeBoxes(list, m)) {
+      const x0 = Math.max(0, Math.floor(b[0]));
+      const y0 = Math.max(0, Math.floor(b[1]));
+      const x1 = Math.min(rw, Math.ceil(b[2]));
+      const y1 = Math.min(rh, Math.ceil(b[3]));
+      const sw = x1 - x0;
+      const sh = y1 - y0;
+      if (sw <= 0 || sh <= 0) continue;
+      const sub = new Float32Array(sw * sh);
+      for (let y = 0; y < sh; y++) {
+        const o = ((y + y0) * rw + x0) * 4 + c;
+        for (let x = 0; x < sw; x++) sub[y * sw + x] = px[o + x * 4];
+      }
+      const d = blurChannel(sub, sw, sh, s);
+      for (let y = 0; y < sh; y++) {
+        const o = ((y + y0) * rw + x0) * 4 + c;
+        for (let x = 0; x < sw; x++) out[o + x * 4] = d[y * sw + x];
+      }
     }
   });
   lap('铺地模糊');
@@ -246,22 +316,15 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
 
   // ---- 地形 ----
   const hillNoise = createNoise2D(23);
-  const S = J.shou;
-  const axisDist = (x, z) => Math.hypot(x - J.x, z - Math.min(1210, Math.max(640, z)));
   const far = (x, z) => {
-    const f = smooth(300, 560, axisDist(x, z));
+    const f = smooth(Z.farR[0], Z.farR[1], Z.farDist(x, z));
     if (f <= 0) return 0;
     return f * (hillNoise.fbm(x * 0.004 + 1.7, z * 0.004 + 4.2, 256, 4, 0.5) * 0.5 + 0.5) * 15;
   };
-  const shou = (x, z) => {
-    const d = Math.hypot((x - S.x) / S.rx, (z - S.z) / S.rz);
-    if (d >= 1) return 0;
-    const k = 1 - d * d;
-    return S.h * k * k * (0.78 + 0.22 * hillNoise.fbm(x * 0.06 + 9, z * 0.06 + 3, 256, 3, 0.5));
-  };
+  const shou = Z.extra ? (x, z) => Z.extra(x, z, hillNoise) : () => 0;
   const hills = (x, z) => {
     let y = 0;
-    for (const H of J.hills) {
+    for (const H of Z.hills) {
       const d = Math.hypot((x - H.x) / H.rx, (z - H.z) / H.rz);
       if (d >= 1) continue;
       const k = 1 - d * d;
@@ -271,7 +334,7 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   };
   const groundY = (x, z) => {
     const a = landAt(x, z);
-    if (a < 0.999) return Math.min(0, J.bedY * (1 - smooth(0.12, 0.62, a)));
+    if (a < 0.999) return Math.min(0, Z.bedY * (1 - smooth(0.12, 0.62, a)));
     return Math.max(shou(x, z), hills(x, z), far(x, z));
   };
 
@@ -285,16 +348,11 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
     uGPave: { value: new THREE.Vector3(0.36, 0.365, 0.36) }, // 城砖墁地：青灰
     uGWater: { value: 1 },
   };
-  const ax = `vec2( ${J.x.toFixed(1)}, clamp( gp.y, 900.0, 1200.0 ) )`;
-  const material = groundMaterial(uniforms, {
-    wood: `float gAx = length( gp - ${ax} ) - 60.0;`,
-    dist: `float gDist = max( 0.0, length( ( gp - ${ax} ) * vec2( 0.55, 1.0 ) ) - 20.0 );`,
-    key: 'ymy-ground-jz',
-  });
+  const shaderOpts = { wood: Z.wood, dist: Z.dist, key: Z.key };
+  const material = groundMaterial(uniforms, shaderOpts);
 
   // 远处：粗网格，中间那一块让给细网格（压低一点，免得两层打架）
-  const cx = J.x;
-  const cz = 1050;
+  const [cx, cz] = Z.coarse;
   const coarse = new THREE.PlaneGeometry(2600, 2600, 150, 150).rotateX(-Math.PI / 2).translate(cx, 0, cz);
   const cp = coarse.attributes.position;
   for (let i = 0; i < cp.count; i++) {
@@ -325,21 +383,16 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   parent.add(patch);
 
   // 同一种地面、但不画湖床：盖在今天已经填平的河道上（月牙河），颜色和四周的地连成一片
-  const fillMaterial = () =>
-    groundMaterial({ ...uniforms, uGWater: { value: 0 } }, {
-      wood: `float gAx = length( gp - ${ax} ) - 60.0;`,
-      dist: `float gDist = max( 0.0, length( ( gp - ${ax} ) * vec2( 0.55, 1.0 ) ) - 20.0 );`,
-      key: 'ymy-ground-jz',
-    });
+  const fillMaterial = () => groundMaterial({ ...uniforms, uGWater: { value: 0 } }, shaderOpts);
   return { ground, patch, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial, ms };
 }
 
 /** 水面：一整片平面，湖床以外的部分压在地面底下看不见 */
-export function createJzWater(parent, waterMat) {
-  const P = J.patch;
+export function createJzWater(parent, waterMat, Z = J) {
+  const P = Z.patch;
   const g = new THREE.PlaneGeometry(P.x1 - P.x0, P.z1 - P.z0, 1, 1).rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(g, waterMat);
-  mesh.position.set((P.x0 + P.x1) / 2, J.waterY, (P.z0 + P.z1) / 2);
+  mesh.position.set((P.x0 + P.x1) / 2, Z.waterY, (P.z0 + P.z1) / 2);
   mesh.renderOrder = 2;
   mesh.receiveShadow = true;
   parent.add(mesh);

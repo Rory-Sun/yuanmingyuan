@@ -86,7 +86,9 @@ function storey(c, pieces, o) {
     : { colH: colH - 0.3, plinth: 0.75, out: 0.35, doors: all, backDoors: all, ...(upOpen ? { open: true, sideWalls: false } : {}) };
   const r = hall(c, pieces, {
     group, bays, deep, roof: last ? top : 'xieshan', porch: 'sn', over: 1.2, rows: last ? 6 : 5, tile: 0.46, paint: 'su', lattice,
-    ...(last ? { roofMat } : { rise: 1.5, shou: 2.4 }),
+    // 琉璃瓦的楼（roofMat）：腰檐也用同一种瓦；ridgeMat 给脊
+    ...(last ? { roofMat } : { rise: 1.5, shou: 2.4, ...(o.allMat && roofMat ? { roofMat } : {}) }),
+    ...(o.ridgeMat ? { ridgeMat: o.ridgeMat } : {}),
     ...base,
   });
   if (level > 0) c.at({ y: r.y0 }, (q) => balustrade(q, r.W + 0.5, r.D + 0.5, { group, h: 0.95 }));
@@ -258,8 +260,8 @@ function polyRoofGeometry(sides, rTop = 0) {
 /**
  * 多角亭（六角、八角）：一圈柱子、檐枋、攒尖顶、宝顶。sides 边数，r 柱圈半径；stories = 2 时下层多一圈腰檐、上层收进去
  */
-export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, group, region, plinth = 0.5, stories = 1, y = 0, walls = false } = {}) {
-  const o = { group, fate: 'rise', ...(region ? { region } : {}) };
+export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, group, region, plinth = 0.5, stories = 1, y = 0, walls = false, roofMat = 'tileGreyRoof', upper = 0.85, fate = 'rise', plinthMat = 'stone' } = {}) {
+  const o = { group, fate, ...(region ? { region } : {}) };
   const ro = { ...o, group: group + '-roof' };
   // 和殿座的柱子共用一份几何体（hall.js 里同名同形）
   const gCol = pieces.geo('jz-col-unit', () => new THREE.CylinderGeometry(0.94, 1, 1, 14, 1, true).translate(0, 0.5, 0));
@@ -280,11 +282,12 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
   b.at({ x, z, ...(region ? { region } : {}) }, (c) => {
     let yy = y;
     let rr = r;
-    c.add(base, { y: yy, sx: rr + 0.55, sy: plinth, sz: rr + 0.55, mat: 'stone', ...o });
+    c.add(base, { y: yy, sx: rr + 0.55, sy: plinth, sz: rr + 0.55, mat: plinthMat, ...o });
     yy += plinth;
     for (let s = 0; s < stories; s++) {
       const last = s === stories - 1;
-      const ch = s === 0 ? colH : colH * 0.85;
+      // upper：上面几层的柱高（按底层的几成）。0.85 是楼阁；重檐亭的上檐底下只露一圈矮柱，给 0.4 上下
+      const ch = s === 0 ? colH : colH * upper;
       // 柱子立在台基、屋顶的角上（几何体的角在 90° ± 180°/边数：正面朝南）
       for (let i = 0; i < sides; i++) {
         const a = Math.PI / 2 - Math.PI / sides + (i / sides) * Math.PI * 2;
@@ -306,13 +309,13 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
       if (last) {
         // 攒尖的高：按檐口到每一面正中的距离算，平均坡度五十度上下（四角亭不至于尖成一根锥子）
         const rh = R * Math.cos(Math.PI / sides) * 1.1 + 0.2;
-        c.add(roofTop, { y: y0, sx: R, sy: rh, sz: R, mat: 'tileGreyRoof', ...ro });
+        c.add(roofTop, { y: y0, sx: R, sy: rh, sz: R, mat: roofMat, ...ro });
         c.add(ball, { y: y0 + rh + 0.15, sx: 0.55, sy: 0.75, sz: 0.55, mat: 'gold', ...ro, noShadow: true });
         break;
       }
       // 下檐（腰檐）：坡度三十度上下，顶上接一圈红色的承椽枋，上层的柱子立在它上面、收进去一圈
       const hs = R * (1 - SKIRT_TOP) * Math.cos(Math.PI / sides) * 0.55;
-      c.add(roofSkirt, { y: y0, sx: R, sy: hs, sz: R, mat: 'tileGreyRoof', ...ro });
+      c.add(roofSkirt, { y: y0, sx: R, sy: hs, sz: R, mat: roofMat, ...ro });
       const rb = R * SKIRT_TOP + 0.02;
       c.add(base, { y: y0 + hs - 0.3, sx: rb, sy: 0.75, sz: rb, mat: 'wood', ...o });
       yy = y0 + hs + 0.45;

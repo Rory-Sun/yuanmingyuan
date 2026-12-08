@@ -1,0 +1,85 @@
+import * as THREE from 'three';
+import { Pieces } from '../pieces.js';
+import { F } from './layout.js';
+import { createZoneGround, createJzWater } from '../jz/ground.js';
+import { zoneLod, lodUpdate } from '../jz/index.js';
+import { makeSuhua } from '../jz/suhua.js';
+import { shared } from '../../core/shared.js';
+import { plantFu } from './plants.js';
+import { shore } from './shore.js';
+import { penglai } from './penglai.js';
+import { fanghu } from './fanghu.js';
+import { lotus } from './lotus.js';
+import { scenes } from './scenes.js';
+
+/**
+ * 福海景区（福海、蓬岛瑶台、方壶胜境和湖岸一圈）。和中轴一样，第一次切过来时才搭，所有东西挂在一个组底下。
+ */
+export function buildFu({ textures, materials, mainGround, vegetation, fountain }) {
+  const T = { t: performance.now() };
+  const lap = (k) => {
+    const n = performance.now();
+    T[k] = Math.round(n - T.t);
+    T.t = n;
+  };
+  if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
+  const group = new THREE.Group();
+  group.name = 'fu';
+  const builders = [shore, penglai, fanghu, scenes, lotus];
+  // 离湖心这一片（连湖岸各景）多远：远处的地形从这里往外起伏，地面画成成片的林子
+  const BX = { x: F.cx, z: 330, hx: 300, hz: 440 };
+  const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
+  const glslBox = `vec2( ${BX.x.toFixed(1)}, ${BX.z.toFixed(1)} )`;
+  const ground = createZoneGround(group, textures, mainGround.uniforms, (g) => {
+    for (const b of builders) b.pave?.(g);
+  }, {
+    patch: F.patch,
+    waters: F.waters,
+    lands: F.lands,
+    hills: F.hills,
+    bedY: F.bedY,
+    farDist: outside,
+    farR: [120, 380],
+    wood: `float gAx = length( max( abs( gp - ${glslBox} ) - vec2( ${BX.hx.toFixed(1)}, ${BX.hz.toFixed(1)} ), 0.0 ) ) + 40.0;`,
+    // 复原从湖心往四周漫开
+    dist: `float gDist = max( 0.0, length( gp - vec2( ${F.cx.toFixed(1)}, ${F.cz.toFixed(1)} ) ) - 40.0 );`,
+    key: 'ymy-ground-fu',
+    coarse: [BX.x, BX.z],
+  });
+  lap('地面');
+  T.地面细分 = ground.ms;
+  const water = createJzWater(group, fountain.makeWater(0x1d3d38, 0.9, true), F);
+  const pieces = new Pieces({ groundY: ground.groundY, seed: 41009 });
+  pieces.zone('default', { cx: F.cx, cz: F.cz, rx: 30, rz: 30 });
+  const bt = {};
+  for (const b of builders) {
+    const t = performance.now();
+    b.build?.(pieces, ground);
+    bt[b.name] = Math.round(performance.now() - t);
+  }
+  T.各组 = bt;
+  lap('搭建');
+  const stats = pieces.build(group, materials);
+  for (const b of builders) b.attach?.(group, ground);
+  lap('合批');
+  const trees = vegetation.plantZone((add) => plantFu(add, ground), group, 'fu');
+  lap('树');
+  delete T.t;
+  const lod = zoneLod(pieces, materials);
+  const small = pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5).map((b) => b.mesh);
+  return {
+    group,
+    ground,
+    water,
+    pieces,
+    small,
+    stats: { ...stats, trees: trees.length, ms: T },
+    setProgress(p) {
+      pieces.setProgress(p);
+      for (const b of builders) b.setProgress?.(p);
+    },
+    update(camera) {
+      lodUpdate(lod, camera);
+    },
+  };
+}

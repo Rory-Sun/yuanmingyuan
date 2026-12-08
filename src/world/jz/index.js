@@ -48,8 +48,31 @@ export function buildJz({ textures, materials, mainGround, vegetation, fountain 
   const trees = vegetation.plantZone((add) => plantJz(add, ground), group, 'jz');
   lap('树');
   delete T.t;
-  // 远处不画的细部：一组院子离镜头一百多米以外，棂格、金钉、斗栱和栏杆柱础这类小构件在画面上不到几个像素，
-  // 却占了这一片一半以上的绘制批次。按"镜头到这一组包围球的距离"整批开关
+  const lod = zoneLod(pieces, materials);
+  // 倒影里也不画不到一米的小构件（和西洋楼那边一样）；勤政亲贤四周没有做出来的水面，整组都不进倒影
+  const small = pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5 || String(b.mesh.userData.region).startsWith('qz')).map((b) => b.mesh);
+  return {
+    group,
+    ground,
+    water,
+    pieces,
+    small,
+    stats: { ...stats, trees: trees.length, ms: T },
+    setProgress(p) {
+      pieces.setProgress(p);
+      for (const b of builders) b.setProgress?.(p);
+    },
+    update(camera) {
+      lodUpdate(lod, camera);
+    },
+  };
+}
+
+/**
+ * 远处不画的细部：一组院子离镜头一百多米以外，棂格、金钉、斗栱和栏杆柱础这类小构件在画面上不到几个像素，
+ * 却占了这一片一半以上的绘制批次。按"镜头到这一组包围球的距离"整批开关。返回 [[mesh, 距离], ...]
+ */
+export function zoneLod(pieces, materials) {
   const lod = [];
   for (const b of pieces.batches) {
     const m = b.mesh.material;
@@ -67,25 +90,13 @@ export function buildJz({ textures, materials, mainGround, vegetation, fountain 
       : 0;
     if (r) lod.push([b.mesh, r]);
   }
-  // 倒影里也不画不到一米的小构件（和西洋楼那边一样）；勤政亲贤四周没有做出来的水面，整组都不进倒影
-  const small = pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5 || String(b.mesh.userData.region).startsWith('qz')).map((b) => b.mesh);
-  return {
-    group,
-    ground,
-    water,
-    pieces,
-    small,
-    stats: { ...stats, trees: trees.length, ms: T },
-    setProgress(p) {
-      pieces.setProgress(p);
-      for (const b of builders) b.setProgress?.(p);
-    },
-    update(camera) {
-      const p = camera.position;
-      for (const [mesh, r] of lod) {
-        const s = mesh.boundingSphere;
-        mesh.visible = p.distanceTo(s.center) - s.radius < r;
-      }
-    },
-  };
+  return lod;
+}
+
+export function lodUpdate(lod, camera) {
+  const p = camera.position;
+  for (const [mesh, r] of lod) {
+    const s = mesh.boundingSphere;
+    mesh.visible = p.distanceTo(s.center) - s.radius < r;
+  }
 }

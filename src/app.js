@@ -28,6 +28,8 @@ import { Fountain, setupFountain } from './world/fountain.js';
 import { createVegetation } from './world/vegetation.js';
 import { buildJz } from './world/jz/index.js';
 import { J, inBox } from './world/jz/layout.js';
+import { buildFu } from './world/fu/index.js';
+import { F } from './world/fu/layout.js';
 import { VIEWS } from './core/director.js';
 import { createUI, SPOT_FLIGHTS } from './ui.js';
 import { installDebug, installShot, installFlightTest } from './debug.js';
@@ -167,6 +169,7 @@ for (const o of [...scene.children]) if (!baseChildren.has(o)) zoneA.add(o);
 scene.add(zoneA);
 let zone = 'xyl';
 let jz = null; // 中轴景区：第一次切过去时才搭
+let fu = null; // 福海景区：同上
 console.info('[圆明园] 构件', JSON.stringify(stats), '喷泉', JSON.stringify(drops), '植被', JSON.stringify(vegetation.counts));
 
 // 画一帧：池里有水之后先画水面的倒影，再画主画面
@@ -176,8 +179,9 @@ function renderFrame(t, force = false) {
   const hy = Math.min(1, Math.max(0, (camera.position.y - 22) / 70));
   // 鸟瞰全景要退到六七百米外才收得下八百多米长的整段：再淡一档，否则全蒙在雾里
   const hy2 = Math.min(1, Math.max(0, (camera.position.y - 200) / 220));
-  scene.fog.density = env.state.fogDensity * (1 - 0.6 * hy * hy * (3 - 2 * hy)) * (1 - 0.6 * hy2) * (zone === 'jz' ? 0.45 : 1); // 中轴这一片隔着两三百米的湖面对望：雾再淡一档
+  scene.fog.density = env.state.fogDensity * (1 - 0.6 * hy * hy * (3 - 2 * hy)) * (1 - 0.6 * hy2) * (zone === 'xyl' ? 1 : 0.45); // 中轴、福海隔着两三百米的湖面对望：雾再淡一档
   if (zone === 'jz') reflection.render(camera, J.waterY, force); // 湖水今天也在
+  else if (zone === 'fu') reflection.render(camera, F.waterY, force);
   else if (fountain.fill > 0.001) reflection.render(camera, fountain.waterY, force);
   else reflection.off();
   pipeline.render(t);
@@ -198,6 +202,7 @@ function setProgress(p) {
   fountain.setProgress(p);
   vegetation.setProgress(p);
   if (jz) jz.setProgress(p);
+  if (fu) fu.setProgress(p);
   shadowDirty = true;
 }
 const refresh = (rebake = false) => {
@@ -252,6 +257,7 @@ function setQuality(name, remember = false) {
 // 镜头正看着哪一带：东院（大水法）、西院（海晏堂）、再往西（方外观、五竹亭、养雀笼）
 function regionOf() {
   if (zone === 'jz') return jzRegion(controls.target.x, controls.target.z);
+  if (zone === 'fu') return fuRegion(controls.target.x, controls.target.z);
   const x = controls.target.x;
   return x > 70 ? 'xf' : x < L.court.x0 - 5 ? 'far' : x < L.hytWest ? 'mid' : x < -58 ? 'west' : 'east';
 }
@@ -266,14 +272,46 @@ function jzRegion(x, z) {
   return z > 1085 ? 'jz1' : 'jz2';
 }
 
-// ---------- 两个景区之间：不飞，转场 ----------
+/** 福海景区：湖心的蓬岛瑶台、东北角的方壶胜境，其余算福海 */
+function fuRegion(x, z) {
+  if (inBox(F.pd, x, z)) return 'fupd';
+  if (inBox(F.fh, x, z)) return 'fufh';
+  return 'fu';
+}
+
+// ---------- 景区之间：不飞，转场 ----------
 const elCut = document.getElementById('cut');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function setZone(z) {
   zone = z;
   zoneA.visible = z === 'xyl';
   if (jz) jz.group.visible = z === 'jz';
+  if (fu) fu.group.visible = z === 'fu';
   shadowDirty = true;
+}
+/** 新出现的几种材质先交给显卡编译好，免得转场一结束卡一下 */
+async function precompile() {
+  try {
+    renderer.setRenderTarget(pipeline.sceneRT);
+    const job = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(null);
+    await job;
+  } catch (e) {
+    renderer.setRenderTarget(null);
+  }
+}
+async function ensureFu() {
+  if (fu) return;
+  const t0 = performance.now();
+  fu = buildFu({ textures, materials, mainGround: ground, vegetation, fountain });
+  scene.add(fu.group);
+  reflection.hide(fu.water, ...fu.small);
+  fu.setProgress(progress);
+  zoneA.visible = false;
+  if (jz) jz.group.visible = false;
+  const tc = performance.now();
+  await precompile();
+  console.info('[圆明园] 福海景区', JSON.stringify(fu.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
 }
 async function ensureJz() {
   if (jz) return;
@@ -284,15 +322,9 @@ async function ensureJz() {
   jz.setProgress(progress);
   // 新出现的几种材质先交给显卡编译好，免得转场一结束卡一下
   zoneA.visible = false;
+  if (fu) fu.group.visible = false;
   const tc = performance.now();
-  try {
-    renderer.setRenderTarget(pipeline.sceneRT);
-    const job = renderer.compileAsync(scene, camera);
-    renderer.setRenderTarget(null);
-    await job;
-  } catch (e) {
-    renderer.setRenderTarget(null);
-  }
+  await precompile();
   console.info('[圆明园] 中轴景区', JSON.stringify(jz.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
 }
 let cutting = false;
@@ -303,11 +335,12 @@ async function goView(id) {
   if (vz === zone) return director.goView(id, progress);
   cutting = true;
   if (elCut) {
-    elCut.textContent = vz === 'jz' && !jz ? '正在搭建 · 九州清晏' : '';
+    elCut.textContent = vz === 'jz' && !jz ? '正在搭建 · 九州清晏' : vz === 'fu' && !fu ? '正在搭建 · 福海' : '';
     elCut.classList.add('on');
     await wait(380);
   }
   if (vz === 'jz') await ensureJz();
+  if (vz === 'fu') await ensureFu();
   setZone(vz);
   director.goView(id, progress);
   director.finish();
@@ -490,7 +523,8 @@ function frame() {
   fountain.update(pipeline.height * pipeline.dpr);
   vegetation.update(camera);
   if (zone === 'jz' && jz) jz.update(camera);
-  ambience.update(progress, zone === 'jz' ? 0 : fountain.flow);
+  if (zone === 'fu' && fu) fu.update(camera);
+  ambience.update(progress, zone === 'xyl' ? fountain.flow : 0);
   // 1860 年前后：画面泛起火光
   const fire = Math.exp(-Math.pow((progress - 0.53) / 0.075, 2));
   pipeline.gradeUniforms.uFlash.value.set(1.0, 0.4, 0.1, fire * 0.34);
@@ -500,6 +534,8 @@ function frame() {
     const high = camera.position.y > 34;
     const mode = zone === 'jz'
       ? camera.position.y > 60 ? 'jzAll' : jzRegion(controls.target.x, controls.target.z)
+      : zone === 'fu'
+      ? camera.position.y > 60 ? 'fuAll' : fuRegion(controls.target.x, controls.target.z)
       : camera.position.y > 120
       ? 'all'
       : high
@@ -524,9 +560,12 @@ frame();
 
 // 调试入口
 window.__app = {
-  goView, ensureJz, setZone,
+  goView, ensureJz, ensureFu, setZone,
   get jz() {
     return jz;
+  },
+  get fu() {
+    return fu;
   },
   get zone() {
     return zone;
@@ -552,5 +591,10 @@ window.__app = {
 installDebug(window.__app);
 if (import.meta.env.DEV) {
   installShot(window.__app);
-  installFlightTest(window.__app, { VIEWS, SPOT_FLIGHTS, J, inBox });
+  installFlightTest(window.__app, {
+    VIEWS,
+    SPOT_FLIGHTS,
+    inBox,
+    zones: { jz: { patch: J.patch, ensure: ensureJz, get: () => jz }, fu: { patch: F.patch, ensure: ensureFu, get: () => fu } },
+  });
 }
