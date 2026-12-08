@@ -213,8 +213,11 @@ export function makeLotus() {
       if (inPoly(F.lake, x, z) && inPoly(F.lake, x + 3, z) && inPoly(F.lake, x - 3, z) && inPoly(F.lake, x, z + 3) && inPoly(F.lake, x, z - 3)) tryPut(x, z);
     }
   }
+  return lotusField(pts, F.waterY, rng);
+}
 
-  const y0 = F.waterY;
+/** 在给定的点位上铺一片深秋的荷（长春园也用）：pts = [[x, z], ...]，y0 = 水面高 */
+export function lotusField(pts, y0, rng) {
   const up = new THREE.Vector3(0, 1, 0);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();

@@ -200,6 +200,16 @@ export function createMaterials() {
   M.paintYellow = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe0b11e, roughness: 0.45 }), {
     detailScale: 0.5, bump: 0.02, mottle: 0.05, weather: 0, topDirt: 0.05, streak: 0,
   });
+  // 琉璃面砖（法慧寺多宝琉璃塔的塔身：绿、蓝、紫、黄几色琉璃砖）和毡帐的白毡
+  const glazePanel = (color) => patchSurface(new THREE.MeshStandardMaterial({ color, roughness: 0.32 }), {
+    detailScale: 0.5, bump: 0.05, mottle: 0.12, weather: 0.05, topDirt: 0.05, streak: 0.05,
+  });
+  M.paintGreen = glazePanel(0x2b6e45);
+  M.paintBlue = glazePanel(0x24488a);
+  M.paintPurple = glazePanel(0x5a3768);
+  M.felt = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe6dfcd, roughness: 0.97 }), {
+    detailScale: 1.2, bump: 0.15, mottle: 0.12, weather: 0.1, topDirt: 0.1, streak: 0.05,
+  });
 
   return M;
 }

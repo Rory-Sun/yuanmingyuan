@@ -30,6 +30,8 @@ import { buildJz } from './world/jz/index.js';
 import { J, inBox } from './world/jz/layout.js';
 import { buildFu } from './world/fu/index.js';
 import { F } from './world/fu/layout.js';
+import { buildCy } from './world/cy/index.js';
+import { C as CY } from './world/cy/layout.js';
 import { VIEWS } from './core/director.js';
 import { createUI, SPOT_FLIGHTS } from './ui.js';
 import { installDebug, installShot, installFlightTest } from './debug.js';
@@ -170,6 +172,7 @@ scene.add(zoneA);
 let zone = 'xyl';
 let jz = null; // 中轴景区：第一次切过去时才搭
 let fu = null; // 福海景区：同上
+let cy = null; // 长春园景区：同上
 console.info('[圆明园] 构件', JSON.stringify(stats), '喷泉', JSON.stringify(drops), '植被', JSON.stringify(vegetation.counts));
 
 // 画一帧：池里有水之后先画水面的倒影，再画主画面
@@ -182,6 +185,7 @@ function renderFrame(t, force = false) {
   scene.fog.density = env.state.fogDensity * (1 - 0.6 * hy * hy * (3 - 2 * hy)) * (1 - 0.6 * hy2) * (zone === 'xyl' ? 1 : 0.45); // 中轴、福海隔着两三百米的湖面对望：雾再淡一档
   if (zone === 'jz') reflection.render(camera, J.waterY, force); // 湖水今天也在
   else if (zone === 'fu') reflection.render(camera, F.waterY, force);
+  else if (zone === 'cy') reflection.render(camera, CY.waterY, force);
   else if (fountain.fill > 0.001) reflection.render(camera, fountain.waterY, force);
   else reflection.off();
   pipeline.render(t);
@@ -203,6 +207,7 @@ function setProgress(p) {
   vegetation.setProgress(p);
   if (jz) jz.setProgress(p);
   if (fu) fu.setProgress(p);
+  if (cy) cy.setProgress(p);
   shadowDirty = true;
 }
 const refresh = (rebake = false) => {
@@ -258,6 +263,7 @@ function setQuality(name, remember = false) {
 function regionOf() {
   if (zone === 'jz') return jzRegion(controls.target.x, controls.target.z);
   if (zone === 'fu') return fuRegion(controls.target.x, controls.target.z);
+  if (zone === 'cy') return cyRegion(controls.target.x, controls.target.z);
   const x = controls.target.x;
   return x > 70 ? 'xf' : x < L.court.x0 - 5 ? 'far' : x < L.hytWest ? 'mid' : x < -58 ? 'west' : 'east';
 }
@@ -279,6 +285,15 @@ function fuRegion(x, z) {
   return 'fu';
 }
 
+/** 长春园景区：含经堂、海岳开襟、宫门澹怀堂、法慧寺，其余算长春园 */
+function cyRegion(x, z) {
+  if (inBox(CY.hj, x, z)) return 'cyhj';
+  if (inBox(CY.hy, x, z)) return 'cyhy';
+  if (inBox(CY.gm, x, z)) return 'cygm';
+  if (inBox(CY.fh, x, z)) return 'cyfh';
+  return 'cy';
+}
+
 // ---------- 景区之间：不飞，转场 ----------
 const elCut = document.getElementById('cut');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -287,6 +302,7 @@ function setZone(z) {
   zoneA.visible = z === 'xyl';
   if (jz) jz.group.visible = z === 'jz';
   if (fu) fu.group.visible = z === 'fu';
+  if (cy) cy.group.visible = z === 'cy';
   shadowDirty = true;
 }
 /** 新出现的几种材质先交给显卡编译好，免得转场一结束卡一下 */
@@ -309,9 +325,24 @@ async function ensureFu() {
   fu.setProgress(progress);
   zoneA.visible = false;
   if (jz) jz.group.visible = false;
+  if (cy) cy.group.visible = false;
   const tc = performance.now();
   await precompile();
   console.info('[圆明园] 福海景区', JSON.stringify(fu.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
+}
+async function ensureCy() {
+  if (cy) return;
+  const t0 = performance.now();
+  cy = buildCy({ textures, materials, mainGround: ground, vegetation, fountain });
+  scene.add(cy.group);
+  reflection.hide(cy.water, ...cy.small, ...cy.inland);
+  cy.setProgress(progress);
+  zoneA.visible = false;
+  if (jz) jz.group.visible = false;
+  if (fu) fu.group.visible = false;
+  const tc = performance.now();
+  await precompile();
+  console.info('[圆明园] 长春园景区', JSON.stringify(cy.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
 }
 async function ensureJz() {
   if (jz) return;
@@ -323,6 +354,7 @@ async function ensureJz() {
   // 新出现的几种材质先交给显卡编译好，免得转场一结束卡一下
   zoneA.visible = false;
   if (fu) fu.group.visible = false;
+  if (cy) cy.group.visible = false;
   const tc = performance.now();
   await precompile();
   console.info('[圆明园] 中轴景区', JSON.stringify(jz.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
@@ -335,12 +367,13 @@ async function goView(id) {
   if (vz === zone) return director.goView(id, progress);
   cutting = true;
   if (elCut) {
-    elCut.textContent = vz === 'jz' && !jz ? '正在搭建 · 九州清晏' : vz === 'fu' && !fu ? '正在搭建 · 福海' : '';
+    elCut.textContent = vz === 'jz' && !jz ? '正在搭建 · 九州清晏' : vz === 'fu' && !fu ? '正在搭建 · 福海' : vz === 'cy' && !cy ? '正在搭建 · 长春园' : '';
     elCut.classList.add('on');
     await wait(380);
   }
   if (vz === 'jz') await ensureJz();
   if (vz === 'fu') await ensureFu();
+  if (vz === 'cy') await ensureCy();
   setZone(vz);
   director.goView(id, progress);
   director.finish();
@@ -524,6 +557,7 @@ function frame() {
   vegetation.update(camera);
   if (zone === 'jz' && jz) jz.update(camera);
   if (zone === 'fu' && fu) fu.update(camera);
+  if (zone === 'cy' && cy) cy.update(camera);
   ambience.update(progress, zone === 'xyl' ? fountain.flow : 0);
   // 1860 年前后：画面泛起火光
   const fire = Math.exp(-Math.pow((progress - 0.53) / 0.075, 2));
@@ -536,6 +570,8 @@ function frame() {
       ? camera.position.y > 60 ? 'jzAll' : jzRegion(controls.target.x, controls.target.z)
       : zone === 'fu'
       ? camera.position.y > 60 ? 'fuAll' : fuRegion(controls.target.x, controls.target.z)
+      : zone === 'cy'
+      ? camera.position.y > 60 ? 'cyAll' : cyRegion(controls.target.x, controls.target.z)
       : camera.position.y > 120
       ? 'all'
       : high
@@ -560,12 +596,15 @@ frame();
 
 // 调试入口
 window.__app = {
-  goView, ensureJz, ensureFu, setZone,
+  goView, ensureJz, ensureFu, ensureCy, setZone,
   get jz() {
     return jz;
   },
   get fu() {
     return fu;
+  },
+  get cy() {
+    return cy;
   },
   get zone() {
     return zone;
@@ -595,6 +634,6 @@ if (import.meta.env.DEV) {
     VIEWS,
     SPOT_FLIGHTS,
     inBox,
-    zones: { jz: { patch: J.patch, ensure: ensureJz, get: () => jz }, fu: { patch: F.patch, ensure: ensureFu, get: () => fu } },
+    zones: { jz: { patch: J.patch, ensure: ensureJz, get: () => jz }, fu: { patch: F.patch, ensure: ensureFu, get: () => fu }, cy: { patch: CY.patch, ensure: ensureCy, get: () => cy } },
   });
 }

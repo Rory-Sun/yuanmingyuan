@@ -34,10 +34,11 @@ export function hall(b, pieces, o) {
   const nz = zs.length;
   const colR = Math.max(0.16, Math.min(0.3, colH * 0.052));
   const y0 = plinth;
-  const opt = { group: o.group || 'jz', fate: 'rise' };
+  // fate：缺省 'rise'（今天不在）；今天还立着的（比如原址重建的长春园宫门）给 'survive'
+  const opt = { group: o.group || 'jz', fate: o.fate || 'rise' };
 
   // ---- 台基 ----
-  platform(b, pieces, { w: W + out * 2, d: D + out * 2, h: plinth, stairs, group: o.group });
+  platform(b, pieces, { w: W + out * 2, d: D + out * 2, h: plinth, stairs, group: o.group, fate: opt.fate });
 
   // ---- 柱 ----
   // 柱子、柱础、棂格窗都只做一份单位大小的几何体，按尺寸缩放（着色器按实例的缩放还原纹理尺度）：
@@ -226,8 +227,8 @@ function bayBand(xs, zs, h, off) {
  * 台基 / 月台：青砖台帮，四周压一圈阶条石；stairs 同 hall（at 是沿那条边的位置）。
  * 台阶朝外下行，两侧有垂带。
  */
-export function platform(b, pieces, { w, d, h, stairs = [], group = 'jz', y = 0 }) {
-  const opt = { group, fate: 'rise' };
+export function platform(b, pieces, { w, d, h, stairs = [], group = 'jz', y = 0, fate = 'rise' }) {
+  const opt = { group, fate };
   b.box(w, h - 0.16, d, { y, mat: 'brick', plain: true, ...opt, order: 0 });
   b.box(w + 0.06, 0.16, d + 0.06, { y: y + h - 0.16, mat: 'stone', ...opt, order: 0.02 });
   if (w > 3 && d > 3) b.box(w - 0.9, 0.02, d - 0.9, { y: y + h - 0.005, mat: 'paving', plain: true, ...opt, order: 0.04, noShadow: true }); // 台面墁砖，四周一圈阶条石
@@ -255,11 +256,11 @@ export function platform(b, pieces, { w, d, h, stairs = [], group = 'jz', y = 0 
 }
 
 /** 一段院墙：沿 (x0,z0)-(x1,z1)，高 h；白粉墙身、青砖下碱、灰瓦墙帽。mat 可换成虎皮石 */
-export function yardWall(b, pieces, x0, z0, x1, z1, { h = 2.6, mat = 'whitewash', group = 'jz', t = 0.42 } = {}) {
+export function yardWall(b, pieces, x0, z0, x1, z1, { h = 2.6, mat = 'whitewash', group = 'jz', t = 0.42, fate = 'rise' } = {}) {
   const len = Math.hypot(x1 - x0, z1 - z0);
   if (len < 0.2) return;
   const ry = -Math.atan2(z1 - z0, x1 - x0);
-  const opt = { group, fate: 'rise' };
+  const opt = { group, fate };
   b.at({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, ry }, (c) => {
     c.box(len, 0.7, t + 0.06, { mat: mat === 'rubbleWall' ? 'rubbleWall' : 'brick', plain: true, ...opt, order: 0.1 });
     c.box(len, h - 0.7, t, { y: 0.7, mat, plain: true, ...opt, order: 0.3 });

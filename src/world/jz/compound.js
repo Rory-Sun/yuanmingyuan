@@ -124,7 +124,7 @@ export function zigzagBridge(b, pts, { w = 2.2, y = 0.3, group, region } = {}) {
 }
 
 /** 重檐亭子下檐顶上那一圈的半径（按下檐角上的半径算） */
-const SKIRT_TOP = 0.57;
+export const SKIRT_TOP = 0.57;
 
 /**
  * 攒尖屋面（单位尺寸：角上半径 1、高 1，用的时候按实际半径、高缩放）。
@@ -132,7 +132,7 @@ const SKIRT_TOP = 0.57;
  * 屋面底下一层望板、檐口一圈封檐，四角的戗脊也在这一个几何体里（顶点色压暗、不画瓦）。
  * rTop = 0：攒尖到顶；rTop > 0：重檐的下檐，只做到 rTop 那一圈。
  */
-function polyRoofGeometry(sides, rTop = 0) {
+export function polyRoofGeometry(sides, rTop = 0) {
   const top = rTop === 0;
   const NS = 8;
   const NT = 10;

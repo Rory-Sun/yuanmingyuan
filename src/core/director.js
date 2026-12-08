@@ -91,8 +91,22 @@ const KEYS_FH = [
   { p: 0.7, pos: [-517, 15, 158], tgt: [-528, 7, 40] },
   { p: 1.0, pos: [-515, 26, 170], tgt: [-528, 7, 34] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH };
+// 长春园景区（西洋楼以南）。含经堂：从宫门前广场的低处北望宫门，往南退、升高，收进整组院落 —— 宫门前四座毡帐的基址夹在两边
+const KEYS_HJ = [
+  { p: 0.0, pos: [73.1, 2.4, 533.9], tgt: [66.9, 5, 454.1] },
+  { p: 0.35, pos: [75.0, 6, 545.8], tgt: [66.5, 5, 449.1] },
+  { p: 0.7, pos: [80.1, 20, 571.5], tgt: [65.7, 4, 439.2] },
+  { p: 1.0, pos: [86.7, 42, 605.0], tgt: [65.2, 2, 432.2] },
+];
+// 海岳开襟：从东面的湖上贴水看圆岛，慢慢退远升高
+const KEYS_HY = [
+  { p: 0.0, pos: [-138, 2.6, 392], tgt: [-207, 8, 361] },
+  { p: 0.35, pos: [-133, 6, 398], tgt: [-207, 8, 360] },
+  { p: 0.7, pos: [-125, 18, 410], tgt: [-208, 6, 360] },
+  { p: 1.0, pos: [-117, 34, 424], tgt: [-208, 4, 359] },
+];
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度, 院子]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -122,6 +136,20 @@ const OBSTACLES = [
   [-600, -458, -50, 41, 23, true], // 方壶胜境岸上两层台上的楼阁（台高三米，楼脊约十六米；今天台上的林子）
   [-580, -480, 41, 86, 16, true], // 方壶胜境水里三座重檐亭
   [-605, -465, 150, 200, 18, true], // 方壶胜境湖湾南口两岸的树（今天十几米高）：湖湾里的机位进出时直上直下
+  // 长春园景区
+  [-15, 152, 318, 548, 19, true], // 含经堂：三路院落（淳化轩脊高十五米上下）、东墙外的买卖街
+  [-14, 158, 548, 560, 12, true], // 含经堂门前广场的南口牌坊
+  [-254, -160, 315, 407, 27, true], // 海岳开襟：圆台上三层楼（脊高二十五米上下）
+  [-332, -230, 106, 152, 27, true], // 法慧寺、琉璃塔（塔高约二十三米半）
+  [-216, -176, 96, 172, 15, true], // 宝相寺两座阁
+  [150, 256, 660, 830, 16, true], // 宫门、澹怀堂、朝房
+  // 长春园几片成片的林子（今天十几米高）：机位之间低空横穿时抬高
+  [-128, -44, 336, 472, 18], // 西湖、含经堂之间的长堤和小岛
+  [-242, -104, 498, 646, 18], // 思永斋那座岛
+  [-302, -186, 148, 196, 18, true], // 西湖北岸（琉璃塔机位在林子边上，进出时直上直下）
+  [-22, 152, 560, 646, 18], // 含经堂南面到南湖
+  [258, 348, 322, 388, 18], // 东北湖和玉玲珑馆之间
+  [292, 472, 530, 606, 18], // 映清斋一带
   [HY.x - 10, HY.x + 7.5, HY.z - 27, HY.z + 27, 22], // 海晏堂正楼（屋脊约 18 米）
   [HY.x + 24, HY.x + 80, HY.z - 13, HY.z + 13, 17], // 蓄水楼（两头水车房的屋脊约 14.5 米）
   [L.court.x1 - 9, L.plaza.x0 + 3, -50, 82, 18], // 两院之间的树（最高的 13 米多）
@@ -180,6 +208,12 @@ export const VIEWS = [
   { id: 'fhsj', name: '方壶胜境', zone: 'fu' },
   { id: 'fuhai', name: '福海', zone: 'fu', pos: [-690, 12, 735], tgt: [-712, 3, 506] }, // 南岸上北望全湖（注视点在岛南的湖面上：标题是"福海"）
   { id: 'fuair', name: '鸟瞰福海', zone: 'fu', pos: [-700, 330, 980], tgt: [-705, 0, 400] },
+  // ---- 长春园景区 ----
+  { id: 'hjt', name: '含经堂', zone: 'cy' },
+  { id: 'hykj', name: '海岳开襟', zone: 'cy' },
+  { id: 'gmdh', name: '宫门 · 澹怀堂', zone: 'cy', pos: [210, 15, 830], tgt: [199, 6, 700] }, // 门外广场上北望：宫门（今天是原址重建的）、门里的澹怀堂
+  { id: 'lltz', name: '法慧寺琉璃塔', zone: 'cy', pos: [-283, 9, 168], tgt: [-313, 12.5, 129] }, // 塔院东南、西湖北岸上仰看
+  { id: 'cyair', name: '鸟瞰长春园', zone: 'cy', pos: [70, 430, 1080], tgt: [70, 0, 440] },
 ];
 
 /**
