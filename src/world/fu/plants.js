@@ -49,11 +49,32 @@ export function plantFu(add, ground) {
   const density = createNoise2D(6619);
   const clear = flightCorridors();
   let fixed = false;
-  // 沿岸各处的房子（连门前一片）不长树
-  const sceneRects = SCENES.flatMap((S) => S.houses.map((h) => houseRect(h, 2.5, 5)));
-  sceneRects.push([-556, 722, -540, 736], [-526, 742, -506, 762], [-981, 312, -966, 324]); // 夹镜鸣琴的桥头、广育宫、望瀛洲
+  // 沿岸各处的房子（连门前一片）、院子里、楼和亭子底下：盛时不长树（今天这些地方多是林子，照长）
+  const thenRects = SCENES.flatMap((S) => [...S.houses.map((h) => houseRect(h, 2.5, 5)), ...(S.yards || [])]);
+  thenRects.push(
+    [-943, 159, -929, 175], [-879, 162, -867, 174], // 平湖秋月的楼、方亭
+    [-983, 353, -971, 371], [-996, 375, -983, 389], // 澄虚榭前的石台、南头的楼
+    [-456, 524, -444, 536], [-469, 600, -459, 612], // 接秀山房两头的亭子
+    [-499, 240, -482, 260], [-489, 269, -476, 283], [-461, 231, -451, 241], // 涵虚朗鉴的石台、楼、亭
+  );
+  // 两个时代都不长：夹镜鸣琴的桥头、广育宫、望瀛洲（镜头要从这几处看出去）
+  const bothRects = [[-556, 722, -540, 736], [-526, 742, -506, 762], [-981, 312, -966, 324]];
+  const inR = (x, z) => ([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1;
+  // 介绍卡机位望主景的视线上，盛时不长树：夹镜鸣琴的机位望山上的广育宫
+  const sight = [[[-562, 688], [-516, 752], 6]];
+  const onSight = (x, z) =>
+    sight.some(([[ax, az], [bx, bz], r]) => {
+      const ux = bx - ax;
+      const uz = bz - az;
+      const t = ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz);
+      return t > 0.15 && t < 1 && Math.hypot(x - ax - ux * t, z - az - uz * t) < r;
+    });
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false) => {
-    if (sceneRects.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) return false;
+    if (bothRects.some(inR(x, z))) return false;
+    if (!inYard && (thenRects.some(inR(x, z)) || onSight(x, z))) {
+      if (!life[0]) return false;
+      life = [life[0], 0];
+    }
     if (ground.landAt(x, z) < 0.985) return false;
     if (!fixed && clear(x, z)) return false;
     if (!inYard && FU_YARDS.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) return false;
@@ -132,6 +153,9 @@ export function plantFu(add, ground) {
   }
   fixed = true;
   for (const [x, z] of [[-541, 6], [-517, 6], [-541, -24], [-517, -24], [-560, 12], [-498, 12]]) put('pine', x, z, r5.range(7, 10), [0, 1], r5, 0, false, true);
+  // 盛时沿岸各处院里的几株松
+  const r7 = new RNG(8007);
+  for (const S of SCENES) for (const [x, z] of S.pines || []) put('pine', x, z, r7.range(7, 10), [0, 1], r7, 0, false, true);
   // 盛时中岛院里的几株松（画上院里有树）
   const r4 = new RNG(8004);
   for (const [x, z] of [[-726, 460], [-706, 460], [-741, 427], [-691, 427]]) put('pine', x, z, r4.range(7, 9), [0, 1], r4);

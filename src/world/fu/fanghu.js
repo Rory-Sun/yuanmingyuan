@@ -22,7 +22,7 @@ const T2 = { x0: -574, x1: -489, z0: -46, z1: 1, y: 3.0 }; // 后台
 export const FH = { X, T1, T2 };
 // 水里三座台：[x0, z0, x1, z1]（中台另有北面的窄台和引桥）
 const PLAT = { top: 1.6 };
-const GLAZE = { roofMat: 'tileGreen', ridgeMat: 'glazeYellow', allMat: true };
+const GLAZE = { roofMat: 'tileGreenJ', ridgeMat: 'glazeYellow', allMat: true }; // 绿琉璃黄剪边（画上楼阁多是绿顶黄边）
 
 /** 一段汉白玉栏杆：沿 (ax,az)-(bx,bz)，脚下在 y */
 function marbleRail(b, ax, az, bx, bz, y, o) {
@@ -187,15 +187,15 @@ export const fanghu = {
     pieces.phase('fhp', 0.32, 0.66);
     pieces.phase('fhp-roof', 0.56, 0.88);
     // 迎薰亭（中）：黄琉璃
-    polyPavilion(bw, pieces, -527, 72.5, { sides: 4, r: 5.6, colH: 4.8, group: 'fhp', region: 'fuFhW', plinth: 0.5, y: PLAT.top, stories: 2, upper: 0.42, roofMat: 'tileYellow', plinthMat: 'marble', walls: true });
+    polyPavilion(bw, pieces, -527, 72.5, { sides: 4, r: 5.6, colH: 4.8, group: 'fhp', region: 'fuFhW', plinth: 0.5, y: PLAT.top, stories: 2, upper: 0.42, roofMat: 'tileYellow', plinthMat: 'marble', walls: 'lattice' });
     // 两侧：蓝琉璃（西方亭、东八角亭 —— 照遗址台基的方、圆）
-    polyPavilion(bw, pieces, -568.5, 61, { sides: 4, r: 4.2, colH: 4.2, group: 'fhp', region: 'fuFhW', plinth: 0.5, y: PLAT.top + 0.4, stories: 2, upper: 0.5, roofMat: 'tileBlue', plinthMat: 'marble', walls: true });
-    polyPavilion(bw, pieces, -492, 50, { sides: 8, r: 4.0, colH: 4.2, group: 'fhp', region: 'fuFhW', plinth: 0.5, y: PLAT.top + 0.4, stories: 2, upper: 0.5, roofMat: 'tileBlue', plinthMat: 'marble', walls: true });
+    polyPavilion(bw, pieces, -568.5, 61, { sides: 4, r: 4.2, colH: 4.2, group: 'fhp', region: 'fuFhW', plinth: 0.5, y: PLAT.top + 0.4, stories: 2, upper: 0.5, roofMat: 'tileBlueJ', plinthMat: 'marble', walls: 'lattice' });
+    polyPavilion(bw, pieces, -492, 50, { sides: 8, r: 4.0, colH: 4.2, group: 'fhp', region: 'fuFhW', plinth: 0.5, y: PLAT.top + 0.4, stories: 2, upper: 0.5, roofMat: 'tileBlueJ', plinthMat: 'marble', walls: 'lattice' });
 
     // ---- 陆上：前台、后台的楼阁 ----
     const houses = [
       // 东西配楼（三间，两层另搭）、牌坊、蕊珠宫、龙王庙、船坞、三潭印月
-      [{ bays: [3.2, 3.6, 3.2], deep: [1.3, 5.0, 1.3], colH: 3.8, roof: 'xieshan', porch: 'sn', doors: [1], backDoors: [1] }, -474, -12, 's', 2, { ...GLAZE, roofMat: 'tileBlue', plinth: 0.9 }, '蕊珠宫'],
+      [{ bays: [3.2, 3.6, 3.2], deep: [1.3, 5.0, 1.3], colH: 3.8, roof: 'xieshan', porch: 'sn', doors: [1], backDoors: [1] }, -474, -12, 's', 2, { ...GLAZE, roofMat: 'tileBlueJ', plinth: 0.9 }, '蕊珠宫'],
       ['B', -474, -32, 's', 0, { roof: 'xuanshan', plinth: 0.6 }, '龙王庙'],
       [{ bays: [3.6, 3.8, 3.6], deep: [4.2, 4.2], colH: 3.4, roof: 'xuanshan', open: true, sideWalls: false, doors: [0, 1, 2], backDoors: [] }, -470, 44, 'w', 0, { plinth: 0.2, stairs: [] }, '船坞'],
       ['D', -593, -8, 'e', 1, { plinth: 0.8 }, '三潭印月'],
@@ -214,7 +214,7 @@ export const fanghu = {
     });
     b.at({ y: T2.y, region: 'fuFh' }, (c) => {
       // 哕鸾殿：楼宇（两层五间），在中轴上
-      twoStorey(c, pieces, X, -9, { ...o, bays: [3.6, 3.9, 4.6, 3.9, 3.6], deep: [1.6, 6.8, 1.6], colH: 4.2, lattice: 2, ...GLAZE, roofMat: 'tileBlue', plinth: 0.8, stairs: [{ side: 's', at: 0, w: 5 }] });
+      twoStorey(c, pieces, X, -9, { ...o, bays: [3.6, 3.9, 4.6, 3.9, 3.6], deep: [1.6, 6.8, 1.6], colH: 4.2, lattice: 2, ...GLAZE, roofMat: 'tileBlueJ', plinth: 0.8, stairs: [{ side: 's', at: 0, w: 5 }] });
       // 东北、西北配楼：各三间，两层
       for (const s of [-1, 1]) twoStorey(c, pieces, X + s * 25, -11, { ...o, ry: s < 0 ? Math.PI / 2 : -Math.PI / 2, bays: [3.0, 3.4, 3.0], deep: [1.2, 4.6, 1.2], colH: 3.5, lattice: 1, ...GLAZE, plinth: 0.45, stairs: [{ side: 's', at: 0, w: 3 }] });
       // 琼华楼：五间，两层，最北

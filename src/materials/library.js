@@ -78,14 +78,24 @@ export function createMaterials() {
       { detailScale: 0.6, bump: 0.1, mottle: 0.22, weather: 0.35, streak: 0.6, topDirt: 0 },
     );
   // 瓦面：同样的釉，另按 uv 分出一块块瓦（见 patch.js 的 tile）。脊件、吻兽没有 uv，仍用上面的素釉
-  const tiles = (color) =>
-    patchSurface(
+  // edge：剪边的颜色（檐口几垄换成另一色琉璃，方壶胜境一带的楼阁、亭子画上是绿瓦黄边、蓝瓦黄边）
+  const tiles = (color, edge = null) => {
+    let tileEdge = null;
+    if (edge !== null) {
+      const a = new THREE.Color(color);
+      const e = new THREE.Color(edge);
+      tileEdge = [e.r / a.r, e.g / a.g, e.b / a.b, 0.75];
+    }
+    return patchSurface(
       new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0, clearcoat: 0.85, clearcoatRoughness: 0.32, vertexColors: true }),
-      { detailScale: 0.6, bump: 0.1, mottle: 0.22, weather: 0.35, streak: 0.6, topDirt: 0, uvMode: 'tile' },
+      { detailScale: 0.6, bump: 0.1, mottle: 0.22, weather: 0.35, streak: 0.6, topDirt: 0, uvMode: 'tile', tileEdge },
     );
+  };
   M.tileBlue = tiles(0x1f4f9a);
   M.tileYellow = tiles(0xd99a1a);
   M.tileGreen = tiles(0x2f7a4c);
+  M.tileGreenJ = tiles(0x2f7a4c, 0xd99a1a);
+  M.tileBlueJ = tiles(0x1f4f9a, 0xd99a1a);
   M.glazeBlue = glaze(0x1f4f9a);
   M.glazeYellow = glaze(0xd99a1a);
   M.glazeGreen = glaze(0x2f7a4c);

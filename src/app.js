@@ -305,7 +305,7 @@ async function ensureFu() {
   const t0 = performance.now();
   fu = buildFu({ textures, materials, mainGround: ground, vegetation, fountain });
   scene.add(fu.group);
-  reflection.hide(fu.water, ...fu.small);
+  reflection.hide(fu.water, ...fu.small, ...fu.inland);
   fu.setProgress(progress);
   zoneA.visible = false;
   if (jz) jz.group.visible = false;

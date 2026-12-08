@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { hall, yardWall, corridor, balustrade } from './hall.js';
 import { TYPES, FACE, taihuStone } from './jiuzhou.js';
+import { latticePanel } from '../../geo/croof.js';
 
 /**
  * 一组院落：按一张表搭（房子、院墙、游廊、假山），中轴两侧的勤政亲贤、长春仙馆都用它。
@@ -293,8 +294,40 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
         const a = Math.PI / 2 - Math.PI / sides + (i / sides) * Math.PI * 2;
         c.add(gCol, { x: Math.cos(a) * rr, y: yy, z: Math.sin(a) * rr, sx: 0.17, sy: ch, sz: 0.17, mat: 'wood', ...o });
       }
-      // walls：柱间砌红墙（钟楼一类的楼阁），每面当中一扇窗（暗色）
-      if (walls) {
+      // walls = 'lattice'：柱间装隔扇、槛窗（方壶胜境的三座亭，画上下层一圈红柱、通身棂格门窗）。
+      // 一面宽过五米半的分成三间（加两根柱子）；底层正面（朝南）当中一间是隔扇门，其余是槛窗（下面一道砖槛墙）；上层一圈矮窗
+      if (walls === 'lattice') {
+        const side = 2 * rr * Math.sin(Math.PI / sides);
+        const nb = side > 5.5 ? 3 : 1;
+        const d = rr * Math.cos(Math.PI / sides);
+        const top = ch - 0.5;
+        const sill = s === 0 ? 0.9 : 0.25;
+        for (let i = 0; i < sides; i++) {
+          const a = Math.PI / 2 + (i / sides) * Math.PI * 2;
+          c.at({ x: Math.cos(a) * d, z: Math.sin(a) * d, ry: Math.PI / 2 - a }, (q) => {
+            for (let k = 1; k < nb; k++) q.add(gCol, { x: -side / 2 + (k * side) / nb, y: yy, sx: 0.15, sy: ch, sz: 0.15, mat: 'wood', ...o });
+            for (let k = 0; k < nb; k++) {
+              const u = -side / 2 + ((k + 0.5) * side) / nb;
+              const w = side / nb - 0.3;
+              const door = s === 0 && i === 0 && k === (nb - 1) / 2;
+              const y1 = door ? 0.1 : sill + 0.07;
+              const kind = door ? 0 : 1;
+              const ph = top - y1;
+              const leaves = Math.max(2, Math.round(w / 1.15));
+              const hq = Math.max(0.5, Math.round(ph * 4) / 4);
+              const pg = pieces.geo(`jz-lat-${leaves}-${hq}-${kind}-1`, () => latticePanel(1, hq, leaves, kind, 1));
+              if (!door) {
+                q.box(w, sill, 0.3, { x: u, y: yy, mat: s === 0 ? 'brick' : 'wood', plain: true, ...o });
+                q.box(w + 0.1, 0.07, 0.38, { x: u, y: yy + sill, mat: 'stone', plain: true, ...o, noShadow: true });
+              } else q.box(w, 0.1, 0.16, { x: u, y: yy, mat: 'wood', plain: true, ...o });
+              q.add(pg, { x: u, y: yy + y1, z: 0.02, sx: w, sy: ph / hq, mat: 'lattice', ...o, noShadow: true });
+              q.box(w, ph, 0.04, { x: u, y: yy + y1, z: -0.06, mat: 'glass', plain: true, ...o, noShadow: true });
+              q.box(side / nb - 0.2, 0.5, 0.14, { x: u, y: yy + top, mat: 'wood', plain: true, ...o, noShadow: true }); // 上槛与横披
+            }
+          });
+        }
+      } else if (walls) {
+      // walls = true：柱间砌红墙（钟楼一类的楼阁），每面当中一扇窗（暗色）
         c.add(base, { y: yy, sx: rr * 0.93, sy: ch - 0.45, sz: rr * 0.93, mat: 'redwall', ...o });
         for (let i = 0; i < sides; i++) {
           const a = Math.PI / 2 + (i / sides) * Math.PI * 2;

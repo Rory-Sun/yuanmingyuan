@@ -119,6 +119,15 @@ export class Fountain {
             vec4 wRc = uReflMatrix * vec4( vWW, 1.0 );
             vec2 wRuv = wRc.xy / wRc.w + wSlope * vec2( 0.006, 0.02 ); // 涟漪让倒影轻轻晃动，竖向拉得更长
             vec4 wRefl = texture2D( uRefl, clamp( wRuv, 0.002, 0.998 ) );
+            ${lake ? `// 湖面：倒影贴图分辨率只有画面的一半上下，远处树叶的镂空在里面是一个个方块，单点取样在水面上碎成一片方格。
+            // 取五点平均（横向窄、竖向宽，越远越宽）：水里的倒影本来就是被波纹竖向拉糊的
+            {
+              float wFar = 1.0 - 1.0 / ( 1.0 + length( vViewPosition ) * 0.01 );
+              vec2 wB = vec2( 0.0012, 0.0035 ) * ( 0.35 + 0.65 * wFar );
+              vec4 wS = texture2D( uRefl, clamp( wRuv + vec2( wB.x, 0.0 ), 0.002, 0.998 ) ) + texture2D( uRefl, clamp( wRuv - vec2( wB.x, 0.0 ), 0.002, 0.998 ) )
+                + texture2D( uRefl, clamp( wRuv + vec2( 0.0, wB.y ), 0.002, 0.998 ) ) + texture2D( uRefl, clamp( wRuv - vec2( 0.0, wB.y ), 0.002, 0.998 ) );
+              wRefl = wRefl * 0.32 + wS * 0.17;
+            }` : ''}
             // 菲涅耳按近乎平整的水面算：用带涟漪的法线会让反射率逐像素乱跳，倒影碎成一片白点
             float wCos = saturate( dot( normalize( mix( wFlat, normal, 0.2 ) ), normalize( vViewPosition ) ) );
             float wF = 0.02 + 0.98 * pow( 1.0 - wCos, 5.0 );
@@ -128,7 +137,7 @@ export class Fountain {
           #include <opaque_fragment>`,
         );
     };
-    mat.customProgramCacheKey = () => (lake ? 'ymy-water-lake-3' : 'ymy-water-4');
+    mat.customProgramCacheKey = () => (lake ? 'ymy-water-lake-4' : 'ymy-water-4');
     return mat;
     };
     this.waterMat = this.makeWater();

@@ -11,6 +11,7 @@ import { penglai } from './penglai.js';
 import { fanghu } from './fanghu.js';
 import { lotus } from './lotus.js';
 import { scenes } from './scenes.js';
+import { boats } from './boats.js';
 
 /**
  * 福海景区（福海、蓬岛瑶台、方壶胜境和湖岸一圈）。和中轴一样，第一次切过来时才搭，所有东西挂在一个组底下。
@@ -25,7 +26,7 @@ export function buildFu({ textures, materials, mainGround, vegetation, fountain 
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'fu';
-  const builders = [shore, penglai, fanghu, scenes, lotus];
+  const builders = [shore, penglai, fanghu, scenes, boats, lotus];
   // 离湖心这一片（连湖岸各景）多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: F.cx, z: 330, hx: 300, hz: 440 };
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
@@ -67,12 +68,15 @@ export function buildFu({ textures, materials, mainGround, vegetation, fountain 
   delete T.t;
   const lod = zoneLod(pieces, materials);
   const small = pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5).map((b) => b.mesh);
+  // 离湖远、隔着树林的几片院子：湖面上映不出来，倒影那一遍不画（省一半的绘制批次）
+  const inland = pieces.batches.filter((b) => ['fuSiyi', 'fuTykm', 'fuBydt'].includes(b.mesh.userData.region)).map((b) => b.mesh);
   return {
     group,
     ground,
     water,
     pieces,
     small,
+    inland,
     stats: { ...stats, trees: trees.length, ms: T },
     setProgress(p) {
       pieces.setProgress(p);

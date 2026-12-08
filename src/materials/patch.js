@@ -102,6 +102,9 @@ uniform vec2 uYFloor;     // 两层地面的标高：广场、高台 —— 墙�
 #ifdef Y_ASHLAR
 uniform vec2 uYAshlar;    // x: 一皮石的高度  y: 一块石的长度（米）
 #endif
+#ifdef Y_TILE_EDGE
+uniform vec4 uYTileEdge;  // rgb: 剪边色 / 本色  w: 剪边沿坡的宽（米）
+#endif
 // 一组平行的细线：t 每过一个整数一道，线宽 hw（以一格为 1）；远了线细过一个像素时由调用处换成平均色
 float yLine( float t, float hw ) {
   float w = fwidth( t );
@@ -273,6 +276,10 @@ yGloss = 0.0;
   float tTrough = 1.0 - smoothstep( 0.02, 0.3, min( tA, 1.0 - tA ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.46, 0.44, 0.38 ), tTrough * ( 0.3 + 0.6 * yMac ) );
   yGloss = - ( tH - 0.5 ) * 0.3 - tTrough * 0.3;
+#ifdef Y_TILE_EDGE
+  // 剪边：檐口几垄换一种颜色的琉璃（绿瓦黄边、蓝瓦黄边）。uYTileEdge.rgb = 边色 / 本色，w = 沿坡多宽
+  diffuseColor.rgb *= mix( vec3( 1.0 ), uYTileEdge.rgb, step( -0.5, vYUv2.y ) * ( 1.0 - step( uYTileEdge.w, vYUv2.y ) ) ); // 连檐口的滴水、瓦当（v < 0）
+#endif
 }
 #endif
 #ifdef Y_SOFFIT
@@ -473,6 +480,7 @@ export function patchSurface(mat, opts = {}) {
     lived: null, // 落成之后的样子：{ tone 整体深浅, tint 本色, cloud 云纹, grime 使用痕迹, block 块间色差, floors 两层地面标高 }
     ashlar: null, // [一皮石高, 一块石长]：给整件的大构件划出错缝的石块
     bronze: null, // { verdigris 铜绿的多少, patina 包浆的深浅, red 红铜, fur 錾刻的毛发细纹 }：几何体需带 aBake（Blender 雕像才有）
+    tileEdge: null, // [r, g, b, 宽]：瓦面的剪边（边色 / 本色，线性空间），只配 uvMode 'tile'
     uvMode: null, // 'tile' 屋瓦 | 'soffit' 檐底的椽子 | 'paint' 额枋彩画：几何体需带 uv（见 geo/roof.js）
     ...opts,
   };
@@ -505,6 +513,10 @@ export function patchSurface(mat, opts = {}) {
     mat.defines = { ...(mat.defines || {}), Y_BRONZE: 1 };
     uniforms.uYBronze = { value: new THREE.Vector4(br.verdigris, br.patina, br.red || 0, br.fur || 0) };
   }
+  if (o.tileEdge) {
+    mat.defines = { ...(mat.defines || {}), Y_TILE_EDGE: 1 };
+    uniforms.uYTileEdge = { value: new THREE.Vector4(...o.tileEdge) };
+  }
   if (o.ashlar) {
     mat.defines = { ...(mat.defines || {}), Y_ASHLAR: 1 };
     uniforms.uYAshlar = { value: new THREE.Vector2(...o.ashlar) };
@@ -530,7 +542,7 @@ export function patchSurface(mat, opts = {}) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
   };
-  mat.customProgramCacheKey = () => 'ymy-surface-3' + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '');
+  mat.customProgramCacheKey = () => 'ymy-surface-3' + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '') + (o.tileEdge ? '-edge' : '');
   return mat;
 }
 
