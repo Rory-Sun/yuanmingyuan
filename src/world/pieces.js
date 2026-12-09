@@ -18,6 +18,10 @@ import { getRevealDepthMaterial } from '../materials/patch.js';
  */
 
 const FATE = { survive: 0, debris: 1, rise: 2, pop: 3, rubble: 4 };
+// Windows 上 Chrome、Edge、Firefox 都把 WebGL 翻成 Direct3D 11：标成"静态"的顶点缓冲区头一次画时要另建一份（一个零点二毫秒上下），
+// 一个景区几百种构件、上千个缓冲区，头一帧光这一项就要多卡零点几秒；标成"动态"就没有这一步，实测每帧照样快（Iris Xe 上同一组机位前后差在误差以内）。
+// 别的平台不一定是这样翻的，"动态"也可能让驱动把数据放到慢一点的地方 —— 那边照旧用"静态"
+const DYN_GEO = typeof navigator !== 'undefined' && /Windows/.test(navigator.userAgent);
 
 // 几个区各自的包围球（含散落的碎石和飞行途中的石块）
 const REGIONS = {
@@ -155,6 +159,10 @@ export class Pieces {
     for (let i = 0; i < pos.count; i++) aH[i] = (pos.getY(i) + hy) / (2 * hy);
     g.setAttribute('aH', new THREE.BufferAttribute(aH, 1));
     g.computeBoundingSphere();
+    if (DYN_GEO) {
+      for (const a of Object.values(g.attributes)) a.setUsage(THREE.DynamicDrawUsage);
+      g.index?.setUsage(THREE.DynamicDrawUsage);
+    }
     ref = { key, geometry: g, center, half, tris: triCount(g), ms: [Math.round(t1 - t0), Math.round(t2 - t1)] };
     this.geos.set(key, ref);
     return ref;
@@ -371,6 +379,8 @@ export class Pieces {
         if (it.tint) color.multiply(it.tint);
         mesh.setColorAt(i, color);
       }
+      // 每实例颜色标成"动态"（同 instanceMatrix、aFx）：Windows 上"静态"缓冲区头一次画时要另建一份，几百批就是几百毫秒（见 vegetation.js 的 emit）
+      mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       mesh.instanceColor.needsUpdate = true;
       totalTris += ref.tris * n;
       scene.add(mesh);

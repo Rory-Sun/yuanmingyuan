@@ -1411,8 +1411,11 @@ export function createVegetation(scene, ground, groundUniforms) {
         tint.set(it.tint, i * 3);
         life.set(it.life, i * 2);
       });
-      geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3));
-      geo.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 2));
+      // 每批的实例数据都标成"动态"：Windows 上 Chrome 把 WebGL 翻成 Direct3D，标成"静态"的缓冲区头一次画时要另建一份，
+      // 一个要零点二毫秒上下 —— 一个景区上千批树、每批三个，光这一项头一帧就多卡半秒多。数据只有几十个数，标成动态画起来一样快
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3).setUsage(THREE.DynamicDrawUsage));
+      geo.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 2).setUsage(THREE.DynamicDrawUsage));
       mesh.computeBoundingSphere();
       mesh.boundingSphere.radius += 2; // 风里枝叶会摆
       mesh.castShadow = true;

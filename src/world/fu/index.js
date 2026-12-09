@@ -16,7 +16,7 @@ import { boats } from './boats.js';
 /**
  * 福海景区（福海、蓬岛瑶台、方壶胜境和湖岸一圈）。和中轴一样，第一次切过来时才搭，所有东西挂在一个组底下。
  */
-export function buildFu({ textures, materials, mainGround, vegetation, fountain }) {
+export function buildFu({ textures, materials, mainGround, vegetation, fountain, hooks = {} }) {
   const T = { t: performance.now() };
   const lap = (k) => {
     const n = performance.now();
@@ -50,6 +50,7 @@ export function buildFu({ textures, materials, mainGround, vegetation, fountain 
   lap('地面');
   T.地面细分 = ground.ms;
   const water = createJzWater(group, fountain.makeWater(0x1d3d38, 0.9, true), F);
+  hooks.ground?.(group); // 地面、水面的着色器先开始编译（和下面搭房子同时进行，见 app.js 的 ensureZone）
   const pieces = new Pieces({ groundY: ground.groundY, seed: 41009 });
   pieces.zone('default', { cx: F.cx, cz: F.cz, rx: 30, rz: 30 });
   const bt = {};
@@ -63,6 +64,8 @@ export function buildFu({ textures, materials, mainGround, vegetation, fountain 
   const stats = pieces.build(group, materials);
   for (const b of builders) b.attach?.(group, ground);
   lap('合批');
+  hooks.batches?.(group); // 剩下的着色器（荷塘之类）也先开始编译，和下面种树同时进行
+  lap('交编译');
   const trees = vegetation.plantZone((add) => plantFu(add, ground), group, 'fu');
   lap('树');
   delete T.t;

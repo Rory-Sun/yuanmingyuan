@@ -46,7 +46,7 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
     t = Math.max(0, Math.min(1, t));
     let k = 0;
     if (hip) {
-      const a = Math.max(0, 1 - Math.hypot(ex, ez) / Lc);
+      const a = Math.max(0, 1 - Math.sqrt(ex * ex + ez * ez) / Lc); // 不用 Math.hypot：它慢好几倍，屋面每个顶点都要算一次
       k = a * a * (1 - t) * (1 - t);
     }
     const fl = FLARE * k;
@@ -131,30 +131,49 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
     const nOut = axis === 0 ? [0, 0, sgn] : [sgn, 0, 0];
     const cap = { pos: new Float32Array(nCols * 21), nrm: new Float32Array(nCols * 21), col: new Float32Array(nCols * 21).fill(0.95), uv: new Float32Array(nCols * 14), idx: new Uint32Array(nCols * 18) };
     let ci = 0;
+    const R = tileW * 0.25;
+    const cy = TILE_H * 0.3 - lip * 0.5;
+    // 一圈六个点相对圆心的偏移（沿檐口方向、竖直方向）
+    const ringDa = [0];
+    const ringDy = [cy];
+    for (let k = 0; k < 6; k++) {
+      const a0 = (k / 6) * Math.PI * 2;
+      ringDa.push(Math.cos(a0) * R);
+      ringDy.push(cy + Math.sin(a0) * R);
+    }
+    const q = new Float64Array(21); // 这一枚的七个点（未取整的坐标，判断朝向用）
     for (let c = 0; c < nCols; c++) {
       const cc = -half + (c + 0.5) * tileW;
       const p = axis === 0 ? surf(cc, sgn * hd) : surf(sgn * hw, cc);
-      const e = [p.x, p.y, p.z];
-      const R = tileW * 0.25;
-      const cy = TILE_H * 0.3 - lip * 0.5;
-      const at = (da, dy) => (axis === 0 ? [e[0] + da, e[1] + dy, e[2] + sgn * 0.03] : [e[0] + sgn * 0.03, e[1] + dy, e[2] + da]);
-      const ring = [at(0, cy)];
-      for (let k = 0; k < 6; k++) {
-        const a0 = (k / 6) * Math.PI * 2;
-        ring.push(at(Math.cos(a0) * R, cy + Math.sin(a0) * R));
-      }
+      const ex = p.x;
+      const ey = p.y;
+      const ez = p.z;
       const v0 = c * 7;
-      ring.forEach((q, k) => {
-        cap.pos.set(q, (v0 + k) * 3);
-        cap.nrm.set([nOut[0], 0, nOut[2]], (v0 + k) * 3);
-        cap.uv.set([c + 0.5, -0.3], (v0 + k) * 2);
-      });
-      const ctr = ring[0];
+      for (let k = 0; k < 7; k++) {
+        const o = k * 3;
+        if (axis === 0) {
+          q[o] = ex + ringDa[k];
+          q[o + 1] = ey + ringDy[k];
+          q[o + 2] = ez + sgn * 0.03;
+        } else {
+          q[o] = ex + sgn * 0.03;
+          q[o + 1] = ey + ringDy[k];
+          q[o + 2] = ez + ringDa[k];
+        }
+        const w3 = (v0 + k) * 3;
+        cap.pos[w3] = q[o];
+        cap.pos[w3 + 1] = q[o + 1];
+        cap.pos[w3 + 2] = q[o + 2];
+        cap.nrm[w3] = nOut[0];
+        cap.nrm[w3 + 2] = nOut[2];
+        cap.uv[(v0 + k) * 2] = c + 0.5;
+        cap.uv[(v0 + k) * 2 + 1] = -0.3;
+      }
       for (let k = 0; k < 6; k++) {
-        const q0 = ring[1 + k];
-        const q1 = ring[1 + ((k + 1) % 6)];
-        const nx = (q0[1] - ctr[1]) * (q1[2] - ctr[2]) - (q0[2] - ctr[2]) * (q1[1] - ctr[1]);
-        const nz = (q0[0] - ctr[0]) * (q1[1] - ctr[1]) - (q0[1] - ctr[1]) * (q1[0] - ctr[0]);
+        const a = 3 * (1 + k);
+        const b = 3 * (1 + ((k + 1) % 6));
+        const nx = (q[a + 1] - q[1]) * (q[b + 2] - q[2]) - (q[a + 2] - q[2]) * (q[b + 1] - q[1]);
+        const nz = (q[a] - q[0]) * (q[b + 1] - q[1]) - (q[a + 1] - q[1]) * (q[b] - q[0]);
         const out = nx * nOut[0] + nz * nOut[2] >= 0;
         cap.idx[ci++] = v0;
         cap.idx[ci++] = v0 + 1 + (out ? k : (k + 1) % 6);
@@ -173,12 +192,8 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
 
   // ---- 脊 ----
   const ridgeParts = [];
-  const tube = (pts, r, seg = 12) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, r, 6, false);
-  const ball = (p, r) => {
-    const s = new THREE.SphereGeometry(r, 7, 5);
-    s.translate(p.x, p.y, p.z);
-    return s;
-  };
+  const tube = (pts, r, seg = 12, curve = new THREE.CatmullRomCurve3(pts)) => new THREE.TubeGeometry(curve, seg, r, 6, false);
+  const ball = (p, r) => copies(baseGeo(`ball-${r}`, () => new THREE.SphereGeometry(r, 7, 5)), [p.x, p.y, p.z]);
   const gx = hw - g; // 山花所在的 x（歇山）；硬山、悬山就是屋面的两头
   // 脊顶：卷棚是一道圆的"罗锅"过垄脊，否则是正脊加两头的吻
   if (juanpeng) {
@@ -222,10 +237,10 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
           const p = surf(sx * (hw - e), sz * (hd - e));
           pts.push(new THREE.Vector3(p.x, p.y + 0.1, p.z));
         }
-        ridgeParts.push(tube(pts, 0.13));
-        ridgeParts.push(ball(pts[0].clone().add(new THREE.Vector3(0, 0.1, 0)), hd < 3.5 ? 0.09 : 0.12));
-        // 几只小兽
+        // 几只小兽站在同一条曲线上：和脊共用一条曲线，弧长表只算一次
         const curve = new THREE.CatmullRomCurve3(pts);
+        ridgeParts.push(tube(pts, 0.13, 12, curve));
+        ridgeParts.push(ball(pts[0].clone().add(new THREE.Vector3(0, 0.1, 0)), hd < 3.5 ? 0.09 : 0.12));
         const len = curve.getLength();
         for (let k = 0; k < (hd < 3.5 ? 0 : 3); k++) {
           const u = (0.5 + k * 0.45) / len;
@@ -284,16 +299,14 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
       const xs2 = sx * (gx + (hip ? -0.1 : 0.04) + sx * 0.015);
       const len = z0 * 2;
       const nc = Math.max(2, Math.round(len / 1.15));
+      const at = [];
       for (let k = 0; k <= nc; k++) {
         const zc = -z0 + 0.35 + (k / nc) * (len - 0.7);
         const yc = H((hd - Math.abs(zc)) / hd) - 0.02 - 0.21;
-        for (const [dz, dy] of [[0, 0], [0.075, 0.075], [-0.075, 0.075], [0.075, -0.075], [-0.075, -0.075]]) {
-          const st = new THREE.SphereGeometry(0.032, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2);
-          st.rotateZ(-sx * Math.PI / 2); // 半球朝外
-          st.translate(xs2, yc + dy, zc + dz);
-          goldParts.push(st);
-        }
+        for (const [dz, dy] of [[0, 0], [0.075, 0.075], [-0.075, 0.075], [0.075, -0.075], [-0.075, -0.075]]) at.push(xs2, yc + dy, zc + dz);
       }
+      const stud = baseGeo(`stud-${sx}`, () => new THREE.SphereGeometry(0.032, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-sx * Math.PI / 2)); // 半球朝外
+      goldParts.push(copies(stud, at));
       // 山花当中一个金色的绶带：一枚圆盘、两条垂带（只有歇山、山花够大才做）
       if (hip && rise - y0 > 1.2) {
         const xh = sx * (gx - 0.22 + 0.025);
@@ -451,4 +464,46 @@ function mergeIndexed(list) {
   if (parts.some((g) => !g.index || !g.attributes.normal)) return merge(parts);
   for (const g of parts) for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
   return parts.length === 1 ? parts[0] : mergeGeometries(parts, false);
+}
+
+// 屋顶上重复的小件（梅花钉、脊头的圆球）每种只造一份，按位置平移复制：
+// 每一枚都现造一个球体再平移，一座殿光梅花钉就有一百多枚，要好几毫秒
+const BASES = new Map();
+function baseGeo(key, make) {
+  let b = BASES.get(key);
+  if (!b) {
+    const g = make();
+    b = { pos: g.attributes.position.array, nrm: g.attributes.normal.array, idx: g.index.array };
+    BASES.set(key, b);
+  }
+  return b;
+}
+/** 把 base 平移到 at（[x, y, z, x, y, z, …]）的每一处，拼成一份带索引的几何体（只有位置和法线） */
+function copies(base, at) {
+  const n = at.length / 3;
+  const np = base.pos.length;
+  const ni = base.idx.length;
+  const nv = np / 3;
+  const pos = new Float32Array(n * np);
+  const nrm = new Float32Array(n * np);
+  const idx = new Uint32Array(n * ni);
+  for (let k = 0; k < n; k++) {
+    const x = at[k * 3];
+    const y = at[k * 3 + 1];
+    const z = at[k * 3 + 2];
+    const o = k * np;
+    for (let j = 0; j < np; j += 3) {
+      pos[o + j] = base.pos[j] + x;
+      pos[o + j + 1] = base.pos[j + 1] + y;
+      pos[o + j + 2] = base.pos[j + 2] + z;
+    }
+    nrm.set(base.nrm, o);
+    const io = k * ni;
+    for (let j = 0; j < ni; j++) idx[io + j] = base.idx[j] + k * nv;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
 }

@@ -27,7 +27,7 @@ import { buildXianfa } from './world/xianfa.js';
 import { Fountain, setupFountain } from './world/fountain.js';
 import { createVegetation } from './world/vegetation.js';
 import { buildJz } from './world/jz/index.js';
-import { warmMaskWorker } from './world/jz/ground.js';
+import { warmMaskWorker, prefetchLand } from './world/jz/ground.js';
 import { J, inBox } from './world/jz/layout.js';
 import { buildFu } from './world/fu/index.js';
 import { F } from './world/fu/layout.js';
@@ -306,17 +306,82 @@ function setZone(z) {
   if (cy) cy.group.visible = z === 'cy';
   shadowDirty = true;
 }
-/** 新出现的几种材质先交给显卡编译好，免得转场一结束卡一下 */
-async function precompile() {
-  try {
-    renderer.setRenderTarget(pipeline.sceneRT);
-    const job = renderer.compileAsync(scene, camera);
-    renderer.setRenderTarget(null);
-    await job;
-  } catch (e) {
-    renderer.setRenderTarget(null);
-  }
+// ---------- 中式景区：着色器提前准备 ----------
+// 第一次切到一个中式景区，除了搭建，还要编译这一片用到的着色器（第一次打开、没有缓存时要一秒上下）。尽量挪到用户看不见、
+// 或者主线程正忙着别的时候去：
+//   · 页面空闲时，先把构件系统的每种材质编译好（prewarmShaders）—— 三个中式景区共用
+//   · 搭建途中，地面、水面一搭好就开始编译它们的着色器；构件合批完，剩下的（荷塘之类）也开始编译，和种树同时进行
+
+/** 编译 group 里各物体的着色器（并行，不等）：按它们将来所在的主场景的灯光、往场景渲染目标上画的设置编译 */
+function compileGroup(group) {
+  renderer.setRenderTarget(pipeline.sceneRT);
+  const job = renderer.compileAsync(group, camera, scene).catch(() => {});
+  renderer.setRenderTarget(null);
+  return job;
 }
+/**
+ * 等显卡上所有着色器程序都编译完，再把各程序的变量位置先问好：每个程序头一次用时要向显卡进程同步问一次，
+ * 同步就得等前面排着的活都干完 —— 趁现在队列空着问，别夹在头一帧几千个缓冲区的上传当中一问一等
+ */
+async function programsReady(limitMs = 15000) {
+  const t0 = performance.now();
+  while (renderer.info.programs.some((p) => !p.isReady()) && performance.now() - t0 < limitMs) await wait(10);
+  for (const p of renderer.info.programs) if (p.isReady()) p.getUniforms();
+}
+/** group 里有没有物体的材质还没编译过（那就得整组再编译一遍） */
+function uncompiled(group) {
+  let miss = false;
+  group.traverse((o) => {
+    if (!miss && o.isMesh && o.material && !renderer.properties.get(o.material).currentProgram) miss = true;
+  });
+  return miss;
+}
+
+const shaderWarm = { started: false, done: false, ms: 0 };
+/**
+ * 页面空闲时编译构件系统每种材质的着色器：每种材质一个最小的实例化网格（和构件系统里的一批一样：实例化、带每实例颜色、
+ * 接收阴影），几种一批交给显卡并行编译，编完一批再交下一批（不和西洋楼这边的画面抢显卡）。都编完以后把各程序的变量位置问好
+ * —— 切到中式景区时这些就都不用再等了。西洋楼已经用着的材质不会重编（实测第一次切到长春园时要现编的着色器程序从九个减到五个，剩下的是地面、水面、荷塘这些各景区自己的）
+ */
+function prewarmShaders() {
+  if (shaderWarm.started) return;
+  shaderWarm.started = true;
+  const t0 = performance.now();
+  const geo = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+  geo.setAttribute('aH', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count), 1));
+  geo.setAttribute('aFx', new THREE.InstancedBufferAttribute(new Float32Array(4), 4));
+  const group = new THREE.Group();
+  const meshes = Object.values(materials)
+    .filter((m) => m && m.isMaterial)
+    .map((m) => {
+      const im = new THREE.InstancedMesh(geo, m, 1);
+      im.setColorAt(0, new THREE.Color(1, 1, 1));
+      im.receiveShadow = true;
+      group.add(im);
+      return im;
+    });
+  const chunks = [];
+  for (let k = 0; k < meshes.length; k += 6) chunks.push(meshes.slice(k, k + 6));
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 100));
+  const next = () => {
+    const part = chunks.shift();
+    if (!part) {
+      for (const m of meshes) renderer.properties.get(m.material).currentProgram?.getUniforms();
+      geo.dispose();
+      shaderWarm.done = true;
+      shaderWarm.ms = Math.round(performance.now() - t0);
+      return;
+    }
+    const sub = new THREE.Group();
+    for (const m of part) sub.add(m);
+    compileGroup(sub).then(() => {
+      for (const m of part) group.add(m);
+      idle(next, { timeout: 1500 });
+    });
+  };
+  idle(next, { timeout: 1500 });
+}
+
 // 三个中式景区第一次切过去时才搭。搭的时候地面遮罩在后台线程里同时拼（见 world/jz/maskwork.js），
 // 拼好了才把整组放进场景；同一个景区同时被要了两次（比如转场途中又点了一下），等的是同一份
 const building = {};
@@ -324,18 +389,25 @@ function ensureZone(key, label, build, hide) {
   if (building[key]) return building[key];
   building[key] = (async () => {
     const t0 = performance.now();
-    const z = build({ textures, materials, mainGround: ground, vegetation, fountain });
+    // 搭建途中的两个节点（见各景区的 index.js）：地面、水面搭好 → 先编译它们；构件合批完 → 剩下的也先编译（和种树同时进行）
+    const hooks = { ground: compileGroup, batches: compileGroup };
+    const z = build({ textures, materials, mainGround: ground, vegetation, fountain, hooks });
     const tw = performance.now();
+    z.stats.ms.搭建合计 = Math.round(tw - t0);
     await z.ready;
     z.stats.ms.等地面 = Math.round(performance.now() - tw);
+    renderer.initTexture(z.ground.uniforms.uGMask.value); // 地面遮罩先交给显卡（等编译的这一会儿它在后台上传、做 mipmap）
     scene.add(z.group);
     reflection.hide(z.water, ...z.small, ...(z.inland || []));
     z.setProgress(progress);
     zoneA.visible = false;
     for (const other of hide()) if (other) other.group.visible = false;
     const tc = performance.now();
-    await precompile();
+    // 只编译这一组（以前是整个场景再过一遍，西洋楼那几千个物体每次都要重新算一遍参数）
+    if (uncompiled(z.group)) compileGroup(z.group);
+    await programsReady();
     z.setProgress(progress); // 编译的这一会儿复原进度可能动过
+    z.stats.ms.着色器预热 = shaderWarm.done ? shaderWarm.ms : '未完';
     console.info(`[圆明园] ${label}`, JSON.stringify(z.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
     return z;
   })();
@@ -364,6 +436,7 @@ async function goView(id) {
   const vz = v.zone || 'xyl';
   if (vz === zone) return director.goView(id, progress);
   cutting = true;
+  const fresh = (vz === 'jz' && !jz) || (vz === 'fu' && !fu) || (vz === 'cy' && !cy); // 这一片还没搭过
   if (elCut) {
     elCut.textContent = vz === 'jz' && !jz ? '正在搭建 · 九州清晏' : vz === 'fu' && !fu ? '正在搭建 · 福海' : vz === 'cy' && !cy ? '正在搭建 · 长春园' : '';
     elCut.classList.add('on');
@@ -382,10 +455,10 @@ async function goView(id) {
   director.finish();
   controls.update();
   renderer.shadowMap.needsUpdate = true;
-  if (cutHide) {
-    // 黑幕撤掉之前先在幕后画一帧，并等显卡画完：新景区的头一帧显卡那边还要上传几百批几何体、地面遮罩，
-    // 驱动再把着色器编一遍（要一秒上下）。不等浏览器给帧 —— 页面被遮住时浏览器给帧给得很慢，那一卡会漏到黑幕撤掉以后
-    cutHide = false;
+  cutHide = false;
+  if (fresh && elCut) {
+    // 黑幕撤掉之前先在幕后画一帧，并等显卡画完：新景区的头一帧显卡那边还要上传几百批几何体、地面遮罩，头一回画阴影
+    // （这台机器上零点几秒）。不等浏览器给帧 —— 页面被遮住时浏览器给帧给得很慢，那一卡会漏到黑幕撤掉以后。搭过的景区不用
     step();
     const gl = renderer.getContext();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPixel);
@@ -466,6 +539,21 @@ console.info('[圆明园] 启动耗时', JSON.stringify(boot.stages), '合计', 
 // 中式景区地面遮罩的后台线程先开好（第一次切景区时用）
 warmMaskWorker();
 
+// 西洋楼的天色、着色器都预热好以后，空闲时先把三个中式景区的岸线图交给后台线程算好（主线程上每片只是画一张画布）：
+// 第一次切过去时省掉这一步。用户已经切过去的景区不用再算
+function prefetchZones() {
+  const zones = [[J, () => jz], [F, () => fu], [CY, () => cy]];
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+  const next = () => {
+    const z = zones.shift();
+    if (!z) return;
+    const [Z, built] = z;
+    if (!built()) prefetchLand({ patch: Z.patch, waters: Z.waters, lands: Z.lands });
+    idle(next, { timeout: 2000 });
+  };
+  idle(next, { timeout: 2000 });
+}
+
 // 后台预热：每帧补烘一档天色；都烘完后，把盛世状态离屏画一帧，让水面、喷泉的着色器提前编译好，复原途中就不会卡。
 // 顺便量一下这台机器画一帧盛世要多久：够快就升到"精细"。
 const warm = { done: false, frameMs: 0 };
@@ -487,6 +575,8 @@ function warmUp() {
   }
   setProgress(p);
   warm.done = true;
+  prefetchZones();
+  prewarmShaders();
   boot.warm = Math.round(performance.now() - t0);
   if (upgrade) {
     console.info(`[圆明园] 盛世每帧 ${warm.frameMs.toFixed(1)}ms，画质升为：${QUALITY.high.label}`);
@@ -614,7 +704,7 @@ frame();
 
 // 调试入口
 window.__app = {
-  goView, ensureJz, ensureFu, ensureCy, setZone,
+  goView, ensureJz, ensureFu, ensureCy, setZone, prefetchZones, prewarmShaders, shaderWarm,
   get jz() {
     return jz;
   },

@@ -2,17 +2,11 @@ import * as THREE from 'three';
 import { createNoise2D } from '../../lib/noise.js';
 import { groundMaterial } from '../ground.js';
 import { J } from './layout.js';
-import { blurChannel, composeMask } from './maskwork.js';
+import { maskKernel, composeMask, landBlur } from './maskwork.js';
 import { vertexNormals } from '../../geo/normals.js';
-import MaskWorker from './maskworker.js?worker&inline';
 
 const K = 4; // 遮罩每米几个像素
-/** 取 RGBA 里的一个通道 */
-const channel = (rgba, n) => {
-  const out = new Uint8Array(n);
-  for (let i = 0; i < n; i++) out[i] = rgba[i * 4];
-  return out;
-};
+const KL = K / 2; // 岸线图每米几个像素：岸线本来就要模糊开一米多，用一半的分辨率算就够了，模糊的开销少四分之三
 
 const smooth = (a, b, t) => {
   const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -48,6 +42,65 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
     dist: `float gDist = max( 0.0, length( ( gp - ${ax} ) * vec2( 0.55, 1.0 ) ) - 20.0 );`,
     key: 'ymy-ground-jz',
     coarse: [J.x, 1050],
+  });
+}
+
+/** 岸线图（模糊之前）：水画成黑、陆地（含湖里的岛）画成白，每米 KL 个像素。返回 { rgba, lw, lh } */
+function drawLand(Z) {
+  const P = Z.patch;
+  const lw = Math.round((P.x1 - P.x0) * KL);
+  const lh = Math.round((P.z1 - P.z0) * KL);
+  const cA = document.createElement('canvas');
+  cA.width = lw;
+  cA.height = lh;
+  const gA = cA.getContext('2d', { willReadFrequently: true });
+  gA.fillStyle = '#fff';
+  gA.fillRect(0, 0, lw, lh);
+  gA.fillStyle = '#000';
+  gA.strokeStyle = '#000';
+  gA.lineCap = 'round';
+  gA.lineJoin = 'round';
+  const LX = (x) => (x - P.x0) * KL;
+  const LZ = (z) => (z - P.z0) * KL;
+  const shape = (wt) => {
+    gA.beginPath();
+    if (Array.isArray(wt)) {
+      const [x0, z0, x1, z1, r] = wt;
+      gA.roundRect(LX(x0), LZ(z0), (x1 - x0) * KL, (z1 - z0) * KL, r * KL);
+      gA.fill();
+    } else if (wt.poly) {
+      wt.poly.forEach((p, i) => (i ? gA.lineTo(LX(p[0]), LZ(p[1])) : gA.moveTo(LX(p[0]), LZ(p[1]))));
+      gA.closePath();
+      gA.fill();
+    } else {
+      // 一条河：沿折线、宽 w
+      gA.lineWidth = wt.w * KL;
+      wt.line.forEach((p, i) => (i ? gA.lineTo(LX(p[0]), LZ(p[1])) : gA.moveTo(LX(p[0]), LZ(p[1]))));
+      gA.stroke();
+    }
+  };
+  for (const wt of Z.waters) shape(wt);
+  // 湖里的岛：在水上再画回陆地
+  gA.fillStyle = '#fff';
+  gA.strokeStyle = '#fff';
+  for (const wt of Z.lands || []) shape(wt);
+  return { rgba: gA.getImageData(0, 0, lw, lh).data, lw, lh };
+}
+
+// 预先算好的岸线图：按 waters 数组认（同一个景区每次传进来的都是 layout.js 里同一个数组），patch、lands 也得是同一份才算数
+const landPre = new Map();
+/**
+ * 打开页面以后、空闲的时候先把一个景区的岸线图交给后台线程算好：切过去时主线程上省掉这一步（长春园三百毫秒上下）。
+ * Z 只用 { patch, waters, lands }，和传给 createZoneGround 的是同一份
+ */
+export function prefetchLand(Z) {
+  if (landPre.has(Z.waters)) return;
+  const entry = { patch: Z.patch, lands: Z.lands, land: null, lw: 0, lh: 0 };
+  landPre.set(Z.waters, entry);
+  const d = drawLand(Z);
+  const job = { kind: 'land', rgba: d.rgba, lw: d.lw, lh: d.lh, sigma: 1.6 * KL };
+  inWorker(job, [d.rgba.buffer], (sent) => landBlur(sent ? { ...job, rgba: drawLand(Z).rgba } : job)).then((land) => {
+    Object.assign(entry, { land, lw: d.lw, lh: d.lh });
   });
 }
 
@@ -135,46 +188,21 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   });
 
   // ---- 陆地（白）/ 水（黑） ----
-  // 岸线本来就要模糊开一米多，用一半的分辨率（每米两个像素）算就够了：模糊的开销少四分之三
-  const KL = K / 2;
-  const lw = Math.round(w * KL);
-  const lh = Math.round(h * KL);
-  const cA = document.createElement('canvas');
-  cA.width = lw;
-  cA.height = lh;
-  const gA = cA.getContext('2d', { willReadFrequently: true });
-  gA.fillStyle = '#fff';
-  gA.fillRect(0, 0, lw, lh);
-  gA.fillStyle = '#000';
-  gA.strokeStyle = '#000';
-  gA.lineCap = 'round';
-  gA.lineJoin = 'round';
-  const LX = (x) => (x - P.x0) * KL;
-  const LZ = (z) => (z - P.z0) * KL;
-  const shape = (wt) => {
-    gA.beginPath();
-    if (Array.isArray(wt)) {
-      const [x0, z0, x1, z1, r] = wt;
-      gA.roundRect(LX(x0), LZ(z0), (x1 - x0) * KL, (z1 - z0) * KL, r * KL);
-      gA.fill();
-    } else if (wt.poly) {
-      wt.poly.forEach((p, i) => (i ? gA.lineTo(LX(p[0]), LZ(p[1])) : gA.moveTo(LX(p[0]), LZ(p[1]))));
-      gA.closePath();
-      gA.fill();
-    } else {
-      // 一条河：沿折线、宽 w
-      gA.lineWidth = wt.w * KL;
-      wt.line.forEach((p, i) => (i ? gA.lineTo(LX(p[0]), LZ(p[1])) : gA.moveTo(LX(p[0]), LZ(p[1]))));
-      gA.stroke();
-    }
-  };
-  for (const wt of Z.waters) shape(wt);
-  // 湖里的岛：在水上再画回陆地
-  gA.fillStyle = '#fff';
-  gA.strokeStyle = '#fff';
-  for (const wt of Z.lands || []) shape(wt);
-  lap('水面');
-  const land = blurChannel(channel(gA.getImageData(0, 0, lw, lh).data, lw * lh), lw, lh, 1.6 * KL);
+  // 打开页面以后空闲时已经在后台线程里算好的（见 prefetchLand），直接拿来用；还没算好就当场算
+  const pre = landPre.get(Z.waters);
+  let land;
+  let lw;
+  let lh;
+  if (pre && pre.land && pre.patch === Z.patch && pre.lands === Z.lands) {
+    ({ land, lw, lh } = pre);
+    ms.岸线预算 = 1;
+  } else {
+    const d = drawLand(Z);
+    lw = d.lw;
+    lh = d.lh;
+    lap('水面');
+    land = landBlur({ rgba: d.rgba, lw, lh, sigma: 1.6 * KL });
+  }
   lap('水岸模糊');
   /** 0 = 水里，1 = 岸上；岸线附近三四米内平滑过渡 */
   const landAt = (x, z) => {
@@ -199,14 +227,15 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   ['R', 'G', 'B'].forEach((key, c) => {
     if (box.has(key)) chans.push({ c, list: box.get(key), s: sig.get(key) || 0 });
   });
-  const fresh = () => ({ px: gP.getImageData(0, 0, rw, rh).data, land: land.slice() });
   const mask = new THREE.DataTexture(null, rw, rh, THREE.RGBAFormat);
   mask.magFilter = THREE.LinearFilter;
   mask.minFilter = THREE.LinearMipmapLinearFilter;
   mask.generateMipmaps = true;
   mask.anisotropy = 4;
   const tw = performance.now();
-  const ready = composeAsync({ ...fresh(), rw, rh, lw, lh, chans }, fresh).then((res) => {
+  const job = { px: gP.getImageData(0, 0, rw, rh).data, land: land.slice(), rw, rh, lw, lh, chans };
+  // 交出去的像素缓冲区转交给了后台线程；后台线程半路出错时要在主线程上照算，就得从画布上重新取一份
+  const ready = inWorker(job, [job.px.buffer, job.land.buffer], (sent) => composeMask(sent ? { ...job, px: gP.getImageData(0, 0, rw, rh).data, land: land.slice() } : job)).then((res) => {
     mask.image.data = res.out;
     mask.needsUpdate = true;
     const t0 = performance.timeOrigin + tw;
@@ -280,12 +309,33 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   return { ground, patch, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial, ms, ready };
 }
 
-// 常驻的后台线程（见 maskworker.js）。开不了（浏览器不让）或者出过错，就一直在主线程上算
+// 常驻的后台线程：代码就是 maskKernel 的源码（见 maskwork.js），外加收发消息的几行。
+// 开不了（浏览器不让，比如某些本地打开方式）或者出过错，就一直在主线程上算
+const WORKER_MAIN = `
+const K = (${maskKernel})();
+self.onmessage = (e) => {
+  const { id, job } = e.data;
+  if (job.kind === 'land') {
+    const land = K.landBlur(job);
+    self.postMessage({ id, res: land }, [land.buffer]);
+    return;
+  }
+  const t0 = performance.timeOrigin + performance.now();
+  const res = K.composeMask(job);
+  // 收到和算完的时刻（绝对时间）：主线程拿来看后台线程是不是被耽搁了
+  res.at = [t0, performance.timeOrigin + performance.now()];
+  self.postMessage({ id, res }, [res.out.buffer]);
+};
+`;
 const pool = { w: null, failed: false, next: 1, wait: new Map() };
 function maskWorker() {
   if (pool.w || pool.failed) return pool.w;
   try {
-    pool.w = new MaskWorker();
+    try {
+      pool.w = new Worker(URL.createObjectURL(new Blob([WORKER_MAIN], { type: 'text/javascript' })));
+    } catch {
+      pool.w = new Worker('data:text/javascript;charset=utf-8,' + encodeURIComponent(WORKER_MAIN));
+    }
   } catch {
     pool.failed = true;
     return null;
@@ -293,7 +343,7 @@ function maskWorker() {
   pool.w.onmessage = (e) => {
     const cb = pool.wait.get(e.data.id);
     pool.wait.delete(e.data.id);
-    cb?.ok(e.data);
+    cb?.ok(e.data.res);
   };
   const broken = (e) => {
     e?.preventDefault?.();
@@ -313,12 +363,12 @@ export function warmMaskWorker() {
 }
 
 /**
- * 在后台线程里拼地面遮罩（maskwork.js 的 composeMask）。后台线程用不了、或者中途出了错，就在主线程上照算一遍：
- * 交给后台线程的像素和岸线图缓冲区已经转交出去了，所以要 fresh() 重新取一份
+ * 交给后台线程算一件事（transfer：转交过去、不复制的缓冲区）。后台线程用不了、或者中途出了错，就在主线程上照算：
+ * local(sent) —— sent 为 true 时缓冲区已经转交出去了，要重新取一份
  */
-function composeAsync(job, fresh) {
+function inWorker(job, transfer, local) {
   const w = maskWorker();
-  if (!w) return Promise.resolve(composeMask(job));
+  if (!w) return Promise.resolve(local(false));
   return new Promise((resolve) => {
     const id = pool.next++;
     let settled = false;
@@ -330,15 +380,15 @@ function composeAsync(job, fresh) {
       pool.wait.delete(id);
       resolve(res);
     };
-    const local = () => {
-      if (!settled) settle(composeMask({ ...job, ...fresh() }));
+    const fallback = () => {
+      if (!settled) settle(local(true));
     };
-    pool.wait.set(id, { ok: settle, fail: local });
-    timer = setTimeout(local, 30000); // 后台线程迟迟不回话（不该发生）：别让景区一直搭不完
+    pool.wait.set(id, { ok: settle, fail: fallback });
+    timer = setTimeout(fallback, 30000); // 后台线程迟迟不回话（不该发生）：别让景区一直搭不完
     try {
-      w.postMessage({ id, job }, [job.px.buffer, job.land.buffer]);
+      w.postMessage({ id, job }, transfer);
     } catch {
-      local();
+      fallback();
     }
   });
 }
