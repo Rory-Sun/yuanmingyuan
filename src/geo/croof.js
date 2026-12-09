@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { merge } from './kit.js';
+import { vertexNormals } from './normals.js';
 
 /**
  * 中式建筑的屋顶：歇山（xieshan）、硬山 / 悬山（gable），可做卷棚（脊是圆的，没有正脊和吻）。
@@ -60,10 +62,9 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
     return rs / 2147483647;
   };
 
-  const P = [];
-  const N = [];
-  const C = [];
-  const U = [];
+  // 瓦面：每一坡一张带索引的网格（顶点按"垄 × 排"排开），檐口每垄一枚勾头；最后拼成一份带索引的几何体。
+  // 不拆成一个个散的三角形 —— 拆开以后构件系统还得把重复的顶点再焊回去，一座殿的屋顶光这一来一回就要几十毫秒
+  const parts = [];
   const pushFace = (axis, sgn) => {
     const half = axis === 0 ? hw : hd;
     const nCols = Math.max(2, Math.round((half * 2) / tile));
@@ -99,33 +100,37 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
         uvs[(i * nR + r) * 2 + 1] = r === 0 ? -0.12 : e * 1.12;
       }
     }
-    const idx = [];
+    const idx = new Uint32Array((nA - 1) * (nR - 1) * 6);
+    let w = 0;
     for (let i = 0; i < nA - 1; i++) {
       for (let r = 0; r < nR - 1; r++) {
         const a = i * nR + r;
         const b = (i + 1) * nR + r;
-        idx.push(a, b, b + 1, a, b + 1, a + 1);
+        idx[w++] = a;
+        idx[w++] = b;
+        idx[w++] = b + 1;
+        idx[w++] = a;
+        idx[w++] = b + 1;
+        idx[w++] = a + 1;
       }
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    const nrm = geo.attributes.normal;
+    const nrm = vertexNormals(pos, idx);
     let sy = 0;
-    for (let i = 0; i < nrm.count; i++) sy += nrm.getY(i); // 全部加起来：隔几个取一个会正好只取到檐口那一排竖着的面
-    const flip = sy < 0;
-    for (let i = 0; i < idx.length; i += 3) {
-      const tri = flip ? [idx[i], idx[i + 2], idx[i + 1]] : [idx[i], idx[i + 1], idx[i + 2]];
-      for (const v of tri) {
-        P.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]);
-        N.push(nrm.getX(v) * (flip ? -1 : 1), nrm.getY(v) * (flip ? -1 : 1), nrm.getZ(v) * (flip ? -1 : 1));
-        C.push(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]);
-        U.push(uvs[v * 2], uvs[v * 2 + 1]);
+    for (let i = 1; i < nrm.length; i += 3) sy += nrm[i]; // 全部加起来：隔几个取一个会正好只取到檐口那一排竖着的面
+    if (sy < 0) {
+      // 翻过来：法线取反、三角形换绕向
+      for (let i = 0; i < nrm.length; i++) nrm[i] = -nrm[i];
+      for (let i = 0; i < idx.length; i += 3) {
+        const t = idx[i + 1];
+        idx[i + 1] = idx[i + 2];
+        idx[i + 2] = t;
       }
     }
-    // 檐口的勾头（每垄筒瓦檐端一枚圆瓦当）
+    parts.push({ pos, nrm, col, uv: uvs, idx });
+    // 檐口的勾头（每垄筒瓦檐端一枚圆瓦当）：一个圆心、一圈六个点，六个三角形
     const nOut = axis === 0 ? [0, 0, sgn] : [sgn, 0, 0];
+    const cap = { pos: new Float32Array(nCols * 21), nrm: new Float32Array(nCols * 21), col: new Float32Array(nCols * 21).fill(0.95), uv: new Float32Array(nCols * 14), idx: new Uint32Array(nCols * 18) };
+    let ci = 0;
     for (let c = 0; c < nCols; c++) {
       const cc = -half + (c + 0.5) * tileW;
       const p = axis === 0 ? surf(cc, sgn * hd) : surf(sgn * hw, cc);
@@ -133,22 +138,30 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
       const R = tileW * 0.25;
       const cy = TILE_H * 0.3 - lip * 0.5;
       const at = (da, dy) => (axis === 0 ? [e[0] + da, e[1] + dy, e[2] + sgn * 0.03] : [e[0] + sgn * 0.03, e[1] + dy, e[2] + da]);
-      const ctr = at(0, cy);
+      const ring = [at(0, cy)];
       for (let k = 0; k < 6; k++) {
         const a0 = (k / 6) * Math.PI * 2;
-        const a1 = ((k + 1) / 6) * Math.PI * 2;
-        const q0 = at(Math.cos(a0) * R, cy + Math.sin(a0) * R);
-        const q1 = at(Math.cos(a1) * R, cy + Math.sin(a1) * R);
+        ring.push(at(Math.cos(a0) * R, cy + Math.sin(a0) * R));
+      }
+      const v0 = c * 7;
+      ring.forEach((q, k) => {
+        cap.pos.set(q, (v0 + k) * 3);
+        cap.nrm.set([nOut[0], 0, nOut[2]], (v0 + k) * 3);
+        cap.uv.set([c + 0.5, -0.3], (v0 + k) * 2);
+      });
+      const ctr = ring[0];
+      for (let k = 0; k < 6; k++) {
+        const q0 = ring[1 + k];
+        const q1 = ring[1 + ((k + 1) % 6)];
         const nx = (q0[1] - ctr[1]) * (q1[2] - ctr[2]) - (q0[2] - ctr[2]) * (q1[1] - ctr[1]);
         const nz = (q0[0] - ctr[0]) * (q1[1] - ctr[1]) - (q0[1] - ctr[1]) * (q1[0] - ctr[0]);
-        for (const q of nx * nOut[0] + nz * nOut[2] >= 0 ? [ctr, q0, q1] : [ctr, q1, q0]) {
-          P.push(q[0], q[1], q[2]);
-          N.push(nOut[0], 0, nOut[2]);
-          C.push(0.95, 0.95, 0.95);
-          U.push(c + 0.5, -0.3);
-        }
+        const out = nx * nOut[0] + nz * nOut[2] >= 0;
+        cap.idx[ci++] = v0;
+        cap.idx[ci++] = v0 + 1 + (out ? k : (k + 1) % 6);
+        cap.idx[ci++] = v0 + 1 + (out ? (k + 1) % 6 : k);
       }
     }
+    parts.push(cap);
   };
   pushFace(0, 1);
   pushFace(0, -1);
@@ -156,11 +169,7 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
     pushFace(1, 1);
     pushFace(1, -1);
   }
-  const tiles = new THREE.BufferGeometry();
-  tiles.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  tiles.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  tiles.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  tiles.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  const tiles = joinIndexed(parts);
 
   // ---- 脊 ----
   const ridgeParts = [];
@@ -234,7 +243,7 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
       ridgeParts.push(tube([new THREE.Vector3(sx * (gx + 0.02), y, -(hd - g)), new THREE.Vector3(sx * (gx + 0.02), y, 0), new THREE.Vector3(sx * (gx + 0.02), y, hd - g)], 0.12, 4));
     }
   }
-  const ridges = merge(ridgeParts);
+  const ridges = mergeIndexed(ridgeParts);
 
   // ---- 山花板与博风板（歇山、悬山）----
   const gableParts = [];
@@ -316,7 +325,7 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
     }
   }
   const gable = gableParts.length ? merge(gableParts) : null;
-  const gold = goldParts.length ? merge(goldParts.map((g) => (g.deleteAttribute('uv'), g.index ? g.toNonIndexed() : g))) : null;
+  const gold = goldParts.length ? mergeIndexed(goldParts) : null;
 
   // ---- 檐底 ----
   const over = Math.min(hd * 0.5, 1.5);
@@ -399,4 +408,47 @@ export function latticePanel(w, h, leaves, kind = 0, pattern = 0) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   return g;
+}
+
+/** 几份带索引的网格（{ pos, nrm, col, uv, idx }）拼成一份 BufferGeometry：顶点不到六万五时用 16 位索引 */
+function joinIndexed(parts) {
+  let nv = 0;
+  let ni = 0;
+  for (const p of parts) {
+    nv += p.pos.length / 3;
+    ni += p.idx.length;
+  }
+  const pos = new Float32Array(nv * 3);
+  const nrm = new Float32Array(nv * 3);
+  const col = new Float32Array(nv * 3);
+  const uv = new Float32Array(nv * 2);
+  const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  let v = 0;
+  let w = 0;
+  for (const p of parts) {
+    pos.set(p.pos, v * 3);
+    nrm.set(p.nrm, v * 3);
+    col.set(p.col, v * 3);
+    uv.set(p.uv, v * 2);
+    for (let i = 0; i < p.idx.length; i++) idx[w++] = p.idx[i] + v;
+    v += p.pos.length / 3;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
+/**
+ * 几份带索引的几何体合成一份，只留位置和法线，索引留着（脊、梅花钉都是管子、球、锥这些自带索引的）。
+ * kit.js 的 merge 会先拆成散三角形，构件系统再焊回去；这里省掉这一来一回。有不带索引的就照旧走 merge
+ */
+function mergeIndexed(list) {
+  const parts = list.filter(Boolean);
+  if (parts.some((g) => !g.index || !g.attributes.normal)) return merge(parts);
+  for (const g of parts) for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
+  return parts.length === 1 ? parts[0] : mergeGeometries(parts, false);
 }

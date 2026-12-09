@@ -27,6 +27,7 @@ import { buildXianfa } from './world/xianfa.js';
 import { Fountain, setupFountain } from './world/fountain.js';
 import { createVegetation } from './world/vegetation.js';
 import { buildJz } from './world/jz/index.js';
+import { warmMaskWorker } from './world/jz/ground.js';
 import { J, inBox } from './world/jz/layout.js';
 import { buildFu } from './world/fu/index.js';
 import { F } from './world/fu/layout.js';
@@ -316,50 +317,47 @@ async function precompile() {
     renderer.setRenderTarget(null);
   }
 }
+// 三个中式景区第一次切过去时才搭。搭的时候地面遮罩在后台线程里同时拼（见 world/jz/maskwork.js），
+// 拼好了才把整组放进场景；同一个景区同时被要了两次（比如转场途中又点了一下），等的是同一份
+const building = {};
+function ensureZone(key, label, build, hide) {
+  if (building[key]) return building[key];
+  building[key] = (async () => {
+    const t0 = performance.now();
+    const z = build({ textures, materials, mainGround: ground, vegetation, fountain });
+    const tw = performance.now();
+    await z.ready;
+    z.stats.ms.等地面 = Math.round(performance.now() - tw);
+    scene.add(z.group);
+    reflection.hide(z.water, ...z.small, ...(z.inland || []));
+    z.setProgress(progress);
+    zoneA.visible = false;
+    for (const other of hide()) if (other) other.group.visible = false;
+    const tc = performance.now();
+    await precompile();
+    z.setProgress(progress); // 编译的这一会儿复原进度可能动过
+    console.info(`[圆明园] ${label}`, JSON.stringify(z.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
+    return z;
+  })();
+  return building[key];
+}
 async function ensureFu() {
-  if (fu) return;
-  const t0 = performance.now();
-  fu = buildFu({ textures, materials, mainGround: ground, vegetation, fountain });
-  scene.add(fu.group);
-  reflection.hide(fu.water, ...fu.small, ...fu.inland);
-  fu.setProgress(progress);
-  zoneA.visible = false;
-  if (jz) jz.group.visible = false;
-  if (cy) cy.group.visible = false;
-  const tc = performance.now();
-  await precompile();
-  console.info('[圆明园] 福海景区', JSON.stringify(fu.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
+  if (!fu) fu = await ensureZone('fu', '福海景区', buildFu, () => [jz, cy]);
 }
 async function ensureCy() {
-  if (cy) return;
-  const t0 = performance.now();
-  cy = buildCy({ textures, materials, mainGround: ground, vegetation, fountain });
-  scene.add(cy.group);
-  reflection.hide(cy.water, ...cy.small, ...cy.inland);
-  cy.setProgress(progress);
-  zoneA.visible = false;
-  if (jz) jz.group.visible = false;
-  if (fu) fu.group.visible = false;
-  const tc = performance.now();
-  await precompile();
-  console.info('[圆明园] 长春园景区', JSON.stringify(cy.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
+  if (!cy) cy = await ensureZone('cy', '长春园景区', buildCy, () => [jz, fu]);
 }
 async function ensureJz() {
-  if (jz) return;
-  const t0 = performance.now();
-  jz = buildJz({ textures, materials, mainGround: ground, vegetation, fountain });
-  scene.add(jz.group);
-  reflection.hide(jz.water, ...jz.small);
-  jz.setProgress(progress);
-  // 新出现的几种材质先交给显卡编译好，免得转场一结束卡一下
-  zoneA.visible = false;
-  if (fu) fu.group.visible = false;
-  if (cy) cy.group.visible = false;
-  const tc = performance.now();
-  await precompile();
-  console.info('[圆明园] 中轴景区', JSON.stringify(jz.stats), '编译', Math.round(performance.now() - tc), 'ms 合计', Math.round(performance.now() - t0), 'ms');
+  if (!jz) jz = await ensureZone('jz', '中轴景区', buildJz, () => [fu, cy]);
 }
 let cutting = false;
+// 转场的黑幕全盖住画面时不画（见 frame）：画了也看不见，省下来的工夫给搭景区、编译着色器
+let cutHide = false;
+// 等下一帧画完；页面在后台时浏览器不给帧，最多等四分之一秒
+const nextFrame = () => new Promise((r) => {
+  requestAnimationFrame(() => r());
+  setTimeout(r, 250);
+});
 async function goView(id) {
   const v = VIEWS.find((x) => x.id === id);
   if (!v || cutting) return;
@@ -369,7 +367,12 @@ async function goView(id) {
   if (elCut) {
     elCut.textContent = vz === 'jz' && !jz ? '正在搭建 · 九州清晏' : vz === 'fu' && !fu ? '正在搭建 · 福海' : vz === 'cy' && !cy ? '正在搭建 · 长春园' : '';
     elCut.classList.add('on');
-    await wait(380);
+    // 要现搭的景区：黑幕的淡入一开始就动手搭（淡入是浏览器合成线程上的动画，主线程忙着它照样走完）；已经搭好的照常等黑幕盖严
+    if (elCut.textContent) {
+      await nextFrame();
+      await nextFrame();
+    } else await wait(380);
+    cutHide = true;
   }
   if (vz === 'jz') await ensureJz();
   if (vz === 'fu') await ensureFu();
@@ -379,6 +382,14 @@ async function goView(id) {
   director.finish();
   controls.update();
   renderer.shadowMap.needsUpdate = true;
+  if (cutHide) {
+    // 黑幕撤掉之前先在幕后画一帧，并等显卡画完：新景区的头一帧显卡那边还要上传几百批几何体、地面遮罩，
+    // 驱动再把着色器编一遍（要一秒上下）。不等浏览器给帧 —— 页面被遮住时浏览器给帧给得很慢，那一卡会漏到黑幕撤掉以后
+    cutHide = false;
+    step();
+    const gl = renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPixel);
+  }
   if (elCut) elCut.classList.remove('on');
   cutting = false;
 }
@@ -452,6 +463,8 @@ stage('第一帧');
 boot.total = Math.round(performance.now() - boot.t0);
 boot.threadedTextures = textures.threaded;
 console.info('[圆明园] 启动耗时', JSON.stringify(boot.stages), '合计', boot.total, 'ms');
+// 中式景区地面遮罩的后台线程先开好（第一次切景区时用）
+warmMaskWorker();
 
 // 后台预热：每帧补烘一档天色；都烘完后，把盛世状态离屏画一帧，让水面、喷泉的着色器提前编译好，复原途中就不会卡。
 // 顺便量一下这台机器画一帧盛世要多久：够快就升到"精细"。
@@ -487,6 +500,12 @@ let frameNo = 0;
 let shadowMode = 'east';
 const sharp = { n: 0, sum: 0 };
 function frame() {
+  if (cutHide) lastT = performance.now();
+  else step();
+  requestAnimationFrame(frame);
+}
+/** 一帧：推进时间、运镜、阴影，画一帧 */
+function step() {
   const now = performance.now();
   const rawMs = now - lastT;
   const dt = Math.min(rawMs / 1000, 0.1);
@@ -590,7 +609,6 @@ function frame() {
   renderFrame(elapsed);
   ui.update(camera, pipeline.width, pipeline.height);
   if (frameNo === 3) ui.ready();
-  requestAnimationFrame(frame);
 }
 frame();
 

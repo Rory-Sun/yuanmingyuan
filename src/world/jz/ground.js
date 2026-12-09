@@ -2,50 +2,11 @@ import * as THREE from 'three';
 import { createNoise2D } from '../../lib/noise.js';
 import { groundMaterial } from '../ground.js';
 import { J } from './layout.js';
+import { blurChannel, composeMask } from './maskwork.js';
+import { vertexNormals } from '../../geo/normals.js';
+import MaskWorker from './maskworker.js?worker&inline';
 
 const K = 4; // 遮罩每米几个像素
-/**
- * 单通道快速模糊：三遍盒式模糊近似高斯（σ 以像素计）。每遍的开销和半径无关。
- * 画布自带的 blur 滤镜是每画一个形状模糊一次、还在 CPU 上算，几十个形状下来要好几秒
- */
-function blurChannel(src, w, h, sigma) {
-  if (sigma < 0.5) return src;
-  const r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2));
-  const a = new Float32Array(src);
-  const b = new Float32Array(w * h);
-  const inv = 1 / (2 * r + 1);
-  const col = new Float32Array(w);
-  for (let pass = 0; pass < 3; pass++) {
-    // 横向：a → b
-    for (let y = 0; y < h; y++) {
-      const o = y * w;
-      let acc = a[o] * (r + 1);
-      for (let x = 1; x <= r; x++) acc += a[o + Math.min(x, w - 1)];
-      for (let x = 0; x < w; x++) {
-        b[o + x] = acc * inv;
-        acc += a[o + Math.min(x + r + 1, w - 1)] - a[o + Math.max(x - r, 0)];
-      }
-    }
-    // 纵向：b → a。一整行一起往下推（每列一个累加器），内存是顺着读的
-    for (let x = 0; x < w; x++) col[x] = b[x] * (r + 1);
-    for (let y = 1; y <= r; y++) {
-      const o = Math.min(y, h - 1) * w;
-      for (let x = 0; x < w; x++) col[x] += b[o + x];
-    }
-    for (let y = 0; y < h; y++) {
-      const o = y * w;
-      const add = Math.min(y + r + 1, h - 1) * w;
-      const sub = Math.max(y - r, 0) * w;
-      for (let x = 0; x < w; x++) {
-        a[o + x] = col[x] * inv;
-        col[x] += b[add + x] - b[sub + x];
-      }
-    }
-  }
-  const out = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) out[i] = a[i] + 0.5;
-  return out;
-}
 /** 取 RGBA 里的一个通道 */
 const channel = (rgba, n) => {
   const out = new Uint8Array(n);
@@ -135,26 +96,6 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   const grow = (key, x0, y0, x1, y1) => {
     if (!box.has(key)) box.set(key, []);
     box.get(key).push([Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]);
-  };
-  /** 各块往外扩 m，挨得近的（隔不到 m）并成一块：分开模糊时互相影响不到 */
-  const mergeBoxes = (list, m) => {
-    let bs = list.map((b) => [b[0] - m, b[1] - m, b[2] + m, b[3] + m]);
-    for (let changed = true; changed; ) {
-      changed = false;
-      const out = [];
-      for (const b of bs) {
-        const o = out.find((a) => a[0] <= b[2] + m && b[0] <= a[2] + m && a[1] <= b[3] + m && b[1] <= a[3] + m);
-        if (o) {
-          o[0] = Math.min(o[0], b[0]);
-          o[1] = Math.min(o[1], b[1]);
-          o[2] = Math.max(o[2], b[2]);
-          o[3] = Math.max(o[3], b[3]);
-          changed = true;
-        } else out.push([...b]);
-      }
-      bs = out;
-    }
-    return bs;
   };
   const tools = (g, key = g, color = '#fff') => ({
     rect: (x0, z0, x1, z1) => {
@@ -253,66 +194,26 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   gP.globalCompositeOperation = 'lighter';
   if (pave) pave({ R: tools(gP, 'R', '#f00'), G: tools(gP, 'G', '#0f0'), B: tools(gP, 'B', '#00f') });
   lap('铺地');
-  const px = gP.getImageData(0, 0, rw, rh).data;
-  const out = new Uint8Array(rw * rh * 4);
+  // 铺地三张图的模糊、和水陆透明通道的拼合交给后台线程（见 maskwork.js）：主线程接着搭房子、种树，景区搭完时等它一下
+  const chans = [];
   ['R', 'G', 'B'].forEach((key, c) => {
-    const list = box.get(key);
-    if (!list) return;
-    // 只在画过的范围（加上模糊能扩散到的边）里模糊；范围以外本来就是 0
-    const s = sig.get(key) || 0;
-    const m = Math.ceil(s * 3) + 3;
-    for (const b of mergeBoxes(list, m)) {
-      const x0 = Math.max(0, Math.floor(b[0]));
-      const y0 = Math.max(0, Math.floor(b[1]));
-      const x1 = Math.min(rw, Math.ceil(b[2]));
-      const y1 = Math.min(rh, Math.ceil(b[3]));
-      const sw = x1 - x0;
-      const sh = y1 - y0;
-      if (sw <= 0 || sh <= 0) continue;
-      const sub = new Float32Array(sw * sh);
-      for (let y = 0; y < sh; y++) {
-        const o = ((y + y0) * rw + x0) * 4 + c;
-        for (let x = 0; x < sw; x++) sub[y * sw + x] = px[o + x * 4];
-      }
-      const d = blurChannel(sub, sw, sh, s);
-      for (let y = 0; y < sh; y++) {
-        const o = ((y + y0) * rw + x0) * 4 + c;
-        for (let x = 0; x < sw; x++) out[o + x * 4] = d[y * sw + x];
-      }
-    }
+    if (box.has(key)) chans.push({ c, list: box.get(key), s: sig.get(key) || 0 });
   });
-  lap('铺地模糊');
-  // 透明通道 = 水陆：从半分辨率的岸线图双线性插上来（先按行混合上下两行，再按列插值；水陆到透明度查表）
-  const alphaLut = new Uint8Array(256);
-  for (let v = 0; v < 256; v++) alphaLut[v] = v > 150 ? 255 : v < 90 ? 0 : Math.round(((v - 90) / 60) * 255);
-  const colIx = new Int32Array(rw);
-  const colTx = new Float32Array(rw);
-  for (let x = 0; x < rw; x++) {
-    const fx = Math.min(lw - 1.001, Math.max(0, (x + 0.5) * 0.5 - 0.5));
-    colIx[x] = Math.floor(fx);
-    colTx[x] = fx - colIx[x];
-  }
-  const rowMix = new Float32Array(lw);
-  for (let y = 0; y < rh; y++) {
-    const fz = Math.min(lh - 1.001, Math.max(0, (y + 0.5) * 0.5 - 0.5));
-    const iz = Math.floor(fz);
-    const tz = fz - iz;
-    const oa = iz * lw;
-    const ob = oa + lw;
-    for (let i = 0; i < lw; i++) rowMix[i] = land[oa + i] + (land[ob + i] - land[oa + i]) * tz;
-    const o = y * rw * 4 + 3;
-    for (let x = 0; x < rw; x++) {
-      const ix = colIx[x];
-      out[o + x * 4] = alphaLut[(rowMix[ix] + (rowMix[ix + 1] - rowMix[ix]) * colTx[x] + 0.5) | 0];
-    }
-  }
-  const mask = new THREE.DataTexture(out, rw, rh, THREE.RGBAFormat);
+  const fresh = () => ({ px: gP.getImageData(0, 0, rw, rh).data, land: land.slice() });
+  const mask = new THREE.DataTexture(null, rw, rh, THREE.RGBAFormat);
   mask.magFilter = THREE.LinearFilter;
   mask.minFilter = THREE.LinearMipmapLinearFilter;
   mask.generateMipmaps = true;
   mask.anisotropy = 4;
-  mask.needsUpdate = true;
-  lap('拼图');
+  const tw = performance.now();
+  const ready = composeAsync({ ...fresh(), rw, rh, lw, lh, chans }, fresh).then((res) => {
+    mask.image.data = res.out;
+    mask.needsUpdate = true;
+    const t0 = performance.timeOrigin + tw;
+    // 后台：交出去到主线程拿到结果；后台起、后台完：后台线程收到、算完的时刻（主线程忙着的时候结果要等它空下来才拿得到）
+    Object.assign(ms, res.ms, { 后台: Math.round(performance.now() - tw), 区: res.area }, res.at && { 后台起: Math.round(res.at[0] - t0), 后台完: Math.round(res.at[1] - t0) });
+  });
+  lap('交后台');
 
   // ---- 地形 ----
   const hillNoise = createNoise2D(23);
@@ -353,16 +254,11 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
 
   // 远处：粗网格，中间那一块让给细网格（压低一点，免得两层打架）
   const [cx, cz] = Z.coarse;
-  const coarse = new THREE.PlaneGeometry(2600, 2600, 150, 150).rotateX(-Math.PI / 2).translate(cx, 0, cz);
-  const cp = coarse.attributes.position;
-  for (let i = 0; i < cp.count; i++) {
-    const x = cp.getX(i);
-    const z = cp.getZ(i);
+  const coarse = gridGeometry(cx - 1300, cz - 1300, 2600, 2600, 150, 150, (x, z) => {
     const inside = x > P.x0 && x < P.x1 && z > P.z0 && z < P.z1;
     const deep = x > P.x0 + 20 && x < P.x1 - 20 && z > P.z0 + 20 && z < P.z1 - 20;
-    cp.setY(i, deep ? -6 : inside ? -0.4 : far(x, z));
-  }
-  coarse.computeVertexNormals();
+    return deep ? -6 : inside ? -0.4 : far(x, z);
+  });
   const ground = new THREE.Mesh(coarse, material);
   ground.receiveShadow = true;
   ground.matrixAutoUpdate = false;
@@ -371,10 +267,7 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   const STEP = 2;
   const nx = Math.round(w / STEP);
   const nz = Math.round(h / STEP);
-  const fine = new THREE.PlaneGeometry(w, h, nx, nz).rotateX(-Math.PI / 2).translate((P.x0 + P.x1) / 2, 0, (P.z0 + P.z1) / 2);
-  const fp = fine.attributes.position;
-  for (let i = 0; i < fp.count; i++) fp.setY(i, groundY(fp.getX(i), fp.getZ(i)));
-  fine.computeVertexNormals();
+  const fine = gridGeometry(P.x0, P.z0, w, h, nx, nz, groundY);
   lap('地形');
   const patch = new THREE.Mesh(fine, material);
   patch.receiveShadow = true;
@@ -384,7 +277,117 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
 
   // 同一种地面、但不画湖床：盖在今天已经填平的河道上（月牙河），颜色和四周的地连成一片
   const fillMaterial = () => groundMaterial({ ...uniforms, uGWater: { value: 0 } }, shaderOpts);
-  return { ground, patch, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial, ms };
+  return { ground, patch, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial, ms, ready };
+}
+
+// 常驻的后台线程（见 maskworker.js）。开不了（浏览器不让）或者出过错，就一直在主线程上算
+const pool = { w: null, failed: false, next: 1, wait: new Map() };
+function maskWorker() {
+  if (pool.w || pool.failed) return pool.w;
+  try {
+    pool.w = new MaskWorker();
+  } catch {
+    pool.failed = true;
+    return null;
+  }
+  pool.w.onmessage = (e) => {
+    const cb = pool.wait.get(e.data.id);
+    pool.wait.delete(e.data.id);
+    cb?.ok(e.data);
+  };
+  const broken = (e) => {
+    e?.preventDefault?.();
+    pool.failed = true;
+    pool.w?.terminate();
+    pool.w = null;
+    for (const cb of pool.wait.values()) cb.fail();
+    pool.wait.clear();
+  };
+  pool.w.onerror = broken;
+  pool.w.onmessageerror = broken;
+  return pool.w;
+}
+/** 页面打开、西洋楼搭好以后先把后台线程开好：第一次切景区时不用再等它起来 */
+export function warmMaskWorker() {
+  maskWorker();
+}
+
+/**
+ * 在后台线程里拼地面遮罩（maskwork.js 的 composeMask）。后台线程用不了、或者中途出了错，就在主线程上照算一遍：
+ * 交给后台线程的像素和岸线图缓冲区已经转交出去了，所以要 fresh() 重新取一份
+ */
+function composeAsync(job, fresh) {
+  const w = maskWorker();
+  if (!w) return Promise.resolve(composeMask(job));
+  return new Promise((resolve) => {
+    const id = pool.next++;
+    let settled = false;
+    let timer = 0;
+    const settle = (res) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      pool.wait.delete(id);
+      resolve(res);
+    };
+    const local = () => {
+      if (!settled) settle(composeMask({ ...job, ...fresh() }));
+    };
+    pool.wait.set(id, { ok: settle, fail: local });
+    timer = setTimeout(local, 30000); // 后台线程迟迟不回话（不该发生）：别让景区一直搭不完
+    try {
+      w.postMessage({ id, job }, [job.px.buffer, job.land.buffer]);
+    } catch {
+      local();
+    }
+  });
+}
+
+/**
+ * 一张规则网格的地面：左上角 (x0, z0)，w × h 米，分成 nx × nz 格；heightAt(x, z) 给每个顶点的高度。
+ * 顶点、三角形的排法和 uv 都和 three 的 PlaneGeometry 转平（rotateX(-π/2)）以后一样，法线同 computeVertexNormals。
+ * 直接写进类型化数组：PlaneGeometry 先建平面、再转平、再平移、再算法线，十几万个顶点光这几步就要三百毫秒
+ */
+function gridGeometry(x0, z0, w, h, nx, nz, heightAt) {
+  const gx = nx + 1;
+  const gz = nz + 1;
+  const n = gx * gz;
+  const pos = new Float32Array(n * 3);
+  const uv = new Float32Array(n * 2);
+  const sw = w / nx;
+  const sh = h / nz;
+  for (let iz = 0, o = 0, u = 0; iz < gz; iz++) {
+    const z = z0 + iz * sh;
+    for (let ix = 0; ix < gx; ix++, o += 3, u += 2) {
+      const x = x0 + ix * sw;
+      pos[o] = x;
+      pos[o + 1] = heightAt(x, z);
+      pos[o + 2] = z;
+      uv[u] = ix / nx;
+      uv[u + 1] = 1 - iz / nz;
+    }
+  }
+  const idx = n > 65535 ? new Uint32Array(nx * nz * 6) : new Uint16Array(nx * nz * 6);
+  for (let iz = 0, k = 0; iz < nz; iz++) {
+    for (let ix = 0; ix < nx; ix++) {
+      const a = ix + gx * iz;
+      const b = ix + gx * (iz + 1);
+      const c = ix + 1 + gx * (iz + 1);
+      const d = ix + 1 + gx * iz;
+      idx[k++] = a;
+      idx[k++] = b;
+      idx[k++] = d;
+      idx[k++] = b;
+      idx[k++] = c;
+      idx[k++] = d;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(vertexNormals(pos, idx), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
 }
 
 /** 水面：一整片平面，湖床以外的部分压在地面底下看不见 */

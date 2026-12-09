@@ -1,5 +1,6 @@
 import { RNG } from '../../lib/rng.js';
 import { createNoise2D } from '../../lib/noise.js';
+import { capsuleTest } from '../../lib/capsules.js';
 import { J, inBox } from './layout.js';
 import { JZ } from './jiuzhou.js';
 import { changchun, CC } from './changchun.js';
@@ -35,14 +36,7 @@ function flightCorridors() {
       caps.push([a, [a[0] + dx * t, 0, a[2] + dz * t], 5]);
     }
   }
-  return (x, z) =>
-    caps.some(([a, b, r]) => {
-      const ux = b[0] - a[0];
-      const uz = b[2] - a[2];
-      const l2 = ux * ux + uz * uz;
-      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[2]) * uz) / l2)) : 0;
-      return Math.hypot(x - a[0] - ux * t, z - a[2] - uz * t) < r;
-    });
+  return capsuleTest(caps);
 }
 
 /**

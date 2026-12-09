@@ -71,6 +71,8 @@ export function buildCy({ textures, materials, mainGround, vegetation, fountain 
   return {
     group,
     ground,
+    // 地面遮罩在后台线程里拼，拼好了这个景区才算搭完
+    ready: ground.ready,
     water,
     pieces,
     small,
