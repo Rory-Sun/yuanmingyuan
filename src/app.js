@@ -33,6 +33,8 @@ import { buildFu } from './world/fu/index.js';
 import { F } from './world/fu/layout.js';
 import { buildCy } from './world/cy/index.js';
 import { C as CY } from './world/cy/layout.js';
+import { buildXb } from './world/xb/index.js';
+import { X as XB } from './world/xb/layout.js';
 import { VIEWS } from './core/director.js';
 import { createUI, SPOT_FLIGHTS } from './ui.js';
 import { installDebug, installShot, installFlightTest } from './debug.js';
@@ -174,6 +176,7 @@ let zone = 'xyl';
 let jz = null; // 中轴景区：第一次切过去时才搭
 let fu = null; // 福海景区：同上
 let cy = null; // 长春园景区：同上
+let xb = null; // 圆明园西部景区：同上
 console.info('[圆明园] 构件', JSON.stringify(stats), '喷泉', JSON.stringify(drops), '植被', JSON.stringify(vegetation.counts));
 
 // 画一帧：池里有水之后先画水面的倒影，再画主画面
@@ -187,6 +190,7 @@ function renderFrame(t, force = false) {
   if (zone === 'jz') reflection.render(camera, J.waterY, force); // 湖水今天也在
   else if (zone === 'fu') reflection.render(camera, F.waterY, force);
   else if (zone === 'cy') reflection.render(camera, CY.waterY, force);
+  else if (zone === 'xb') reflection.render(camera, XB.waterY, force);
   else if (fountain.fill > 0.001) reflection.render(camera, fountain.waterY, force);
   else reflection.off();
   pipeline.render(t);
@@ -209,6 +213,7 @@ function setProgress(p) {
   if (jz) jz.setProgress(p);
   if (fu) fu.setProgress(p);
   if (cy) cy.setProgress(p);
+  if (xb) xb.setProgress(p);
   shadowDirty = true;
 }
 const refresh = (rebake = false) => {
@@ -265,6 +270,7 @@ function regionOf() {
   if (zone === 'jz') return jzRegion(controls.target.x, controls.target.z);
   if (zone === 'fu') return fuRegion(controls.target.x, controls.target.z);
   if (zone === 'cy') return cyRegion(controls.target.x, controls.target.z);
+  if (zone === 'xb') return xbRegion(controls.target.x, controls.target.z);
   const x = controls.target.x;
   return x > 70 ? 'xf' : x < L.court.x0 - 5 ? 'far' : x < L.hytWest ? 'mid' : x < -58 ? 'west' : 'east';
 }
@@ -295,6 +301,14 @@ function cyRegion(x, z) {
   return 'cy';
 }
 
+// 西部各处的阴影范围：照各自的框算（框的中心、半个对角线再放宽一点）
+env.addShadowFocus(Object.fromEntries(Object.entries(XB.boxes).map(([k, b]) => [k, [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.max(70, Math.hypot(b.x1 - b.x0, b.z1 - b.z0) * 0.55)]])));
+/** 圆明园西部景区：镜头注视点落在哪一处的框里（XB.boxes），都不在就算"西部" */
+function xbRegion(x, z) {
+  for (const [key, b] of Object.entries(XB.boxes)) if (inBox(b, x, z)) return key;
+  return 'xb';
+}
+
 // ---------- 景区之间：不飞，转场 ----------
 const elCut = document.getElementById('cut');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -304,6 +318,7 @@ function setZone(z) {
   if (jz) jz.group.visible = z === 'jz';
   if (fu) fu.group.visible = z === 'fu';
   if (cy) cy.group.visible = z === 'cy';
+  if (xb) xb.group.visible = z === 'xb';
   shadowDirty = true;
 }
 // ---------- 中式景区：着色器提前准备 ----------
@@ -420,14 +435,18 @@ function ensureZone(key, label, build, hide) {
   })();
   return building[key];
 }
+const others = () => [jz, fu, cy, xb]; // 新搭好的一片出场时，别的几片都藏起来
 async function ensureFu() {
-  if (!fu) fu = await ensureZone('fu', '福海景区', buildFu, () => [jz, cy]);
+  if (!fu) fu = await ensureZone('fu', '福海景区', buildFu, others);
 }
 async function ensureCy() {
-  if (!cy) cy = await ensureZone('cy', '长春园景区', buildCy, () => [jz, fu]);
+  if (!cy) cy = await ensureZone('cy', '长春园景区', buildCy, others);
 }
 async function ensureJz() {
-  if (!jz) jz = await ensureZone('jz', '中轴景区', buildJz, () => [fu, cy]);
+  if (!jz) jz = await ensureZone('jz', '中轴景区', buildJz, others);
+}
+async function ensureXb() {
+  if (!xb) xb = await ensureZone('xb', '圆明园西部景区', buildXb, others);
 }
 let cutting = false;
 // 转场的黑幕全盖住画面时不画（见 frame）：画了也看不见，省下来的工夫给搭景区、编译着色器
@@ -443,9 +462,9 @@ async function goView(id) {
   const vz = v.zone || 'xyl';
   if (vz === zone) return director.goView(id, progress);
   cutting = true;
-  const fresh = (vz === 'jz' && !jz) || (vz === 'fu' && !fu) || (vz === 'cy' && !cy); // 这一片还没搭过
+  const fresh = (vz === 'jz' && !jz) || (vz === 'fu' && !fu) || (vz === 'cy' && !cy) || (vz === 'xb' && !xb); // 这一片还没搭过
   if (elCut) {
-    elCut.textContent = vz === 'jz' && !jz ? '正在搭建 · 九州清晏' : vz === 'fu' && !fu ? '正在搭建 · 福海' : vz === 'cy' && !cy ? '正在搭建 · 长春园' : '';
+    elCut.textContent = vz === 'jz' && !jz ? '正在搭建 · 九州清晏' : vz === 'fu' && !fu ? '正在搭建 · 福海' : vz === 'cy' && !cy ? '正在搭建 · 长春园' : vz === 'xb' && !xb ? '正在搭建 · 圆明园西部' : '';
     elCut.classList.add('on');
     // 要现搭的景区：黑幕的淡入一开始就动手搭（淡入是浏览器合成线程上的动画，主线程忙着它照样走完）；已经搭好的照常等黑幕盖严
     if (elCut.textContent) {
@@ -457,6 +476,7 @@ async function goView(id) {
   if (vz === 'jz') await ensureJz();
   if (vz === 'fu') await ensureFu();
   if (vz === 'cy') await ensureCy();
+  if (vz === 'xb') await ensureXb();
   setZone(vz);
   director.goView(id, progress);
   director.finish();
@@ -549,7 +569,7 @@ warmMaskWorker();
 // 西洋楼的天色、着色器都预热好以后，空闲时先把三个中式景区的岸线图交给后台线程算好（主线程上每片只是画一张画布）：
 // 第一次切过去时省掉这一步。用户已经切过去的景区不用再算
 function prefetchZones() {
-  const zones = [[J, () => jz], [F, () => fu], [CY, () => cy]];
+  const zones = [[J, () => jz], [F, () => fu], [CY, () => cy], [XB, () => xb]];
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
   const next = () => {
     const z = zones.shift();
@@ -674,6 +694,7 @@ function step() {
   if (zone === 'jz' && jz) jz.update(camera);
   if (zone === 'fu' && fu) fu.update(camera);
   if (zone === 'cy' && cy) cy.update(camera);
+  if (zone === 'xb' && xb) xb.update(camera);
   ambience.update(progress, zone === 'xyl' ? fountain.flow : 0);
   // 1860 年前后：画面泛起火光
   const fire = Math.exp(-Math.pow((progress - 0.53) / 0.075, 2));
@@ -688,6 +709,8 @@ function step() {
       ? camera.position.y > 60 ? 'fuAll' : fuRegion(controls.target.x, controls.target.z)
       : zone === 'cy'
       ? camera.position.y > 60 ? 'cyAll' : cyRegion(controls.target.x, controls.target.z)
+      : zone === 'xb'
+      ? camera.position.y > 60 ? 'xbAll' : xbRegion(controls.target.x, controls.target.z)
       : camera.position.y > 120
       ? 'all'
       : high
@@ -711,7 +734,7 @@ frame();
 
 // 调试入口
 window.__app = {
-  goView, ensureJz, ensureFu, ensureCy, setZone, prefetchZones, prewarmShaders, shaderWarm,
+  goView, ensureJz, ensureFu, ensureCy, ensureXb, setZone, prefetchZones, prewarmShaders, shaderWarm,
   get jz() {
     return jz;
   },
@@ -720,6 +743,9 @@ window.__app = {
   },
   get cy() {
     return cy;
+  },
+  get xb() {
+    return xb;
   },
   get zone() {
     return zone;
@@ -749,6 +775,6 @@ if (import.meta.env.DEV) {
     VIEWS,
     SPOT_FLIGHTS,
     inBox,
-    zones: { jz: { patch: J.patch, ensure: ensureJz, get: () => jz }, fu: { patch: F.patch, ensure: ensureFu, get: () => fu }, cy: { patch: CY.patch, ensure: ensureCy, get: () => cy } },
+    zones: { jz: { patch: J.patch, ensure: ensureJz, get: () => jz }, fu: { patch: F.patch, ensure: ensureFu, get: () => fu }, cy: { patch: CY.patch, ensure: ensureCy, get: () => cy }, xb: { patch: XB.patch, ensure: ensureXb, get: () => xb } },
   });
 }

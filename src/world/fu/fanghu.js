@@ -56,7 +56,7 @@ const PL_ROOFS = new Map(); // 牌楼的小屋顶（按宽度缓存）
 /**
  * 一座四柱三间的牌楼（坊座）：汉白玉柱、额枋、当中一块匾，三座小琉璃顶（明间的高一截）。局部原点在明间正中、柱脚下，正面朝 +z
  */
-function pailou(c, pieces, { mid = 3.4, side = 2.4, h = 5.6, group, fate = 'rise', roofMat = 'tileYellow', ridgeMat = 'glazeGreen' }) {
+export function pailou(c, pieces, { mid = 3.4, side = 2.4, h = 5.6, group, fate = 'rise', roofMat = 'tileYellow', ridgeMat = 'glazeGreen' }) {
   const o = { group, fate };
   const ro = { group: group + '-roof', fate };
   const xs = [-mid / 2 - side, -mid / 2, mid / 2, mid / 2 + side];

@@ -256,7 +256,7 @@ export function platform(b, pieces, { w, d, h, stairs = [], group = 'jz', y = 0,
 }
 
 /** 一段院墙：沿 (x0,z0)-(x1,z1)，高 h；白粉墙身、青砖下碱、灰瓦墙帽。mat 可换成虎皮石 */
-export function yardWall(b, pieces, x0, z0, x1, z1, { h = 2.6, mat = 'whitewash', group = 'jz', t = 0.42, fate = 'rise' } = {}) {
+export function yardWall(b, pieces, x0, z0, x1, z1, { h = 2.6, mat = 'whitewash', group = 'jz', t = 0.42, fate = 'rise', capMat = 'tileGrey' } = {}) {
   const len = Math.hypot(x1 - x0, z1 - z0);
   if (len < 0.2) return;
   const ry = -Math.atan2(z1 - z0, x1 - x0);
@@ -274,7 +274,7 @@ export function yardWall(b, pieces, x0, z0, x1, z1, { h = 2.6, mat = 'whitewash'
       m.translate(0, -m.boundingBox.min.y, 0);
       return m;
     });
-    c.add(cap, { y: h, sx: len, mat: 'tileGrey', ...opt, order: 0.9 });
+    c.add(cap, { y: h, sx: len, sz: Math.max(1, t / 0.42), mat: capMat, ...opt, order: 0.9 });
   });
 }
 

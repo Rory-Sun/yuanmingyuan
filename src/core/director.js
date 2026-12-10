@@ -105,8 +105,58 @@ const KEYS_HY = [
   { p: 0.7, pos: [-125, 18, 410], tgt: [-208, 6, 360] },
   { p: 1.0, pos: [-117, 34, 424], tgt: [-208, 4, 359] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY };
+// ---- 圆明园西部景区 ----
+// 万方安和：从湖东南的水面上贴水看卍字殿，慢慢退远升高
+const KEYS_WF = [
+  { p: 0.0, pos: [-1677, 2.2, 792], tgt: [-1696, 2.5, 728] },
+  { p: 0.35, pos: [-1675, 6, 802], tgt: [-1696, 2.5, 728] },
+  { p: 0.7, pos: [-1671, 16, 820], tgt: [-1696.5, 3, 728] },
+  { p: 1.0, pos: [-1668, 26, 838], tgt: [-1697, 3, 728] },
+];
+// 鸿慈永祜：从月河桥南的草地上北望，退到东南的半空
+const KEYS_AY = [
+  { p: 0.0, pos: [-1953, 2.2, 398], tgt: [-1966, 6, 280] },
+  { p: 0.35, pos: [-1949, 7, 403], tgt: [-1966, 6, 282] },
+  { p: 0.7, pos: [-1935, 25, 415], tgt: [-1966, 5.5, 288] },
+  { p: 1.0, pos: [-1918, 44, 428], tgt: [-1966, 5, 292] },
+];
+// 日天琳宇：从岛南头的台基前看过去，退到河对岸的半空
+const KEYS_RT = [
+  { p: 0.0, pos: [-1813, 2.2, 447], tgt: [-1801, 4.5, 402] },
+  { p: 0.35, pos: [-1817, 6, 455], tgt: [-1801, 4.5, 402] },
+  { p: 0.7, pos: [-1827, 18, 473], tgt: [-1800.5, 4, 402] },
+  { p: 1.0, pos: [-1838, 30, 492], tgt: [-1800, 4, 402] },
+];
+// 月地云居：从月牙池北岸看过去，退到池南的半空
+const KEYS_YD = [
+  { p: 0.0, pos: [-1864, 2.2, 672], tgt: [-1870, 5, 606] },
+  { p: 0.35, pos: [-1862, 6, 680], tgt: [-1870, 5, 606] },
+  { p: 0.7, pos: [-1856, 17, 698], tgt: [-1870, 4.5, 606] },
+  { p: 1.0, pos: [-1850, 28, 716], tgt: [-1870, 4, 606] },
+];
+// 山高水长：站在空场上东望，慢慢退远
+const KEYS_SG = [
+  { p: 0.0, pos: [-1790, 2.2, 1003], tgt: [-1737, 5, 988] },
+  { p: 0.35, pos: [-1798, 5, 1005], tgt: [-1737, 5, 988] },
+  { p: 0.7, pos: [-1817, 13, 1011], tgt: [-1737, 5, 988] },
+  { p: 1.0, pos: [-1835, 22, 1016], tgt: [-1737, 5, 988] },
+];
+// 武陵春色：从全璧堂南面看进山坳，退到万方安和北岸的半空
+const KEYS_WL = [
+  { p: 0.0, pos: [-1689, 2.4, 672], tgt: [-1700, 3, 600] },
+  { p: 0.35, pos: [-1686, 7, 678], tgt: [-1700, 3, 600] },
+  { p: 0.7, pos: [-1675, 20, 695], tgt: [-1700, 3, 598] },
+  { p: 1.0, pos: [-1664, 34, 712], tgt: [-1700, 3, 596] },
+];
+// 汇芳书院：从宫门南面看过去，退到东南的半空
+const KEYS_HF = [
+  { p: 0.0, pos: [-1772, 2.2, 298], tgt: [-1784, 3.5, 244] },
+  { p: 0.35, pos: [-1768, 7, 302], tgt: [-1782, 3.5, 245] },
+  { p: 0.7, pos: [-1753, 22, 314], tgt: [-1773, 3, 246] },
+  { p: 1.0, pos: [-1738, 36, 326], tgt: [-1768, 3, 246] },
+];
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度, 院子]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -148,6 +198,16 @@ const OBSTACLES = [
   [-242, -104, 498, 646, 18], // 思永斋那座岛
   [-302, -186, 148, 196, 18, true], // 西湖北岸（琉璃塔机位在林子边上，进出时直上直下）
   [-22, 152, 560, 646, 18], // 含经堂南面到南湖
+  // 圆明园西部景区
+  [-2032, -1902, 242, 362, 25, true], // 安佑宫：宫墙里（大殿脊高二十米上下）
+  [-2000, -1905, 362, 462, 17, true], // 安佑宫门前：牌楼、琉璃坊门、华表、土山上的松树
+  [-1852, -1744, 374, 446, 20, true], // 日天琳宇：几座两层的佛楼、旗杆
+  [-1906, -1782, 548, 668, 19, true], // 月地云居：方殿、后楼
+  [-1722, -1668, 700, 754, 12, true], // 万方安和卍字殿
+  [-1752, -1684, 952, 1046, 16, true], // 山高水长楼和楼后的值房
+  [-1728, -1652, 540, 684, 14, true], // 武陵春色几组小院、土山
+  [-1820, -1716, 206, 300, 16, true], // 汇芳书院
+  [-2105, -1618, 135, 1095, 19, true], // 西部整片都是林子（今天十五六米高），贴地的机位都在林子里：进出直上直下，中途从树顶上过
   [258, 348, 322, 388, 18], // 东北湖和玉玲珑馆之间
   [292, 472, 530, 606, 18], // 映清斋一带
   [HY.x - 10, HY.x + 7.5, HY.z - 27, HY.z + 27, 22], // 海晏堂正楼（屋脊约 18 米）
@@ -214,6 +274,15 @@ export const VIEWS = [
   { id: 'gmdh', name: '宫门 · 澹怀堂', zone: 'cy', pos: [210, 15, 830], tgt: [199, 6, 700] }, // 门外广场上北望：宫门（今天是原址重建的）、门里的澹怀堂
   { id: 'lltz', name: '法慧寺琉璃塔', zone: 'cy', pos: [-283, 9, 168], tgt: [-313, 12.5, 129] }, // 塔院东南、西湖北岸上仰看
   { id: 'cyair', name: '鸟瞰长春园', zone: 'cy', pos: [70, 430, 1080], tgt: [70, 0, 440] },
+  // ---- 圆明园西部景区 ----
+  { id: 'wfah', name: '万方安和', zone: 'xb', pos: [-1668, 26, 838], tgt: [-1697, 3, 728] }, // 湖东南岸上北望卍字殿
+  { id: 'ayg', name: '鸿慈永祜', zone: 'xb', pos: [-1918, 44, 428], tgt: [-1966, 5, 292] }, // 月河东南的半空北望安佑宫
+  { id: 'rtly', name: '日天琳宇', zone: 'xb', pos: [-1838, 30, 492], tgt: [-1800, 4, 402] }, // 岛南岸外的半空北望佛楼
+  { id: 'ydyj', name: '月地云居', zone: 'xb', pos: [-1850, 28, 716], tgt: [-1870, 4, 606] }, // 月牙池南岸北望
+  { id: 'sgsc', name: '山高水长', zone: 'xb', pos: [-1835, 22, 1016], tgt: [-1737, 5, 988] }, // 空场上东望长楼
+  { id: 'wlcs', name: '武陵春色', zone: 'xb', pos: [-1664, 34, 712], tgt: [-1700, 3, 596] }, // 万方安和北岸上北望山坳
+  { id: 'hfsy', name: '汇芳书院', zone: 'xb', pos: [-1738, 36, 326], tgt: [-1768, 3, 246] }, // 书院东南的半空西北望
+  { id: 'xbair', name: '鸟瞰西部', zone: 'xb', pos: [-1862, 470, 1330], tgt: [-1862, 0, 600] },
 ];
 
 /**

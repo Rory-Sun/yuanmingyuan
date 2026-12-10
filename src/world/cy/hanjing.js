@@ -41,7 +41,7 @@ CY_THEN.push([at(-66, -110), at(-50, -110), at(-50, -90), at(-66, -90)], [at(66,
 for (const [u, v] of [[-8, -30], [8, -30], [-9, -68], [9, -68], [-32, -112], [32, -150 + 8], [-30, -36], [30, -36]]) CY_PINES.push(at(u, v));
 
 /** 一座琉璃牌坊：白石须弥座上的砖砌牌坊，三个券洞，墙面贴绿、黄琉璃，顶上一排琉璃瓦小顶。局部原点在牌坊正中地面，正面朝 +z */
-function glazedArch(c, pieces, o) {
+export function glazedArch(c, pieces, o) {
   const w = 15;
   const h = 8.2;
   const d = 2.2;

@@ -56,6 +56,10 @@ export function createMaterials() {
   M.earth = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5a4c3b, roughness: 1 }), {
     detailScale: 0.6, bump: 0.6, mottle: 0.4, weather: 0,
   });
+  // 填平的旧河道上长的枯草：颜色照着今天的草地配，盖在水面上（复原时沉下去）
+  M.meadow = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7c6c45, roughness: 1 }), {
+    detailScale: 0.25, bump: 0.3, mottle: 0.9, weather: 0,
+  });
 
   // 三合土（石灰、黄土、砂石）夯的高台：比素土浅，灰黄色；层理和顶上的草色写在顶点色里
   M.rammed = patchSurface(new THREE.MeshStandardMaterial({ color: 0x9c8c70, roughness: 1, vertexColors: true }), {
