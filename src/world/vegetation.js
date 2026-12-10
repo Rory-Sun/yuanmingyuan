@@ -685,10 +685,13 @@ tLeafK = 1.0 - vKind;
   if ( tLeafK > 0.5 && tCov <= 0.0 ) discard;
   diffuseColor.a = mix( 1.0, tCov, tLeafK );
 }
+float tBloom = step( 2.0, vTint.z ); // 色相偏移给到 3：一树桃花（只有盛时）
+float tHue = vTint.z * ( 1.0 - tBloom );
 vec3 tBase = mix( mix( uSummer, uAutumn, vTint.y ), uSummer, uSeason ) * vTint.x;
-tBase.r *= 1.0 + vTint.z * 0.42;
-tBase.g *= 1.0 + vTint.z * 0.1;
-tBase.b *= 1.0 - vTint.z * 0.3;
+tBase.r *= 1.0 + tHue * 0.42;
+tBase.g *= 1.0 + tHue * 0.1;
+tBase.b *= 1.0 - tHue * 0.3;
+tBase = mix( tBase, vec3( 0.80, 0.42, 0.50 ) * vTint.x, tBloom * 0.82 );
 // 亮的叶片偏黄绿，暗的偏青
 tLeaf = tBase * ( 0.22 + 1.2 * tTex.r ) * mix( vec3( 0.86, 0.96, 1.12 ), vec3( 1.2, 1.08, 0.7 ), tTex.r );
 vec3 tBark = uBark * ( 0.4 + 1.0 * tTex.r );
@@ -1524,9 +1527,11 @@ export function createVegetation(scene, ground, groundUniforms) {
      */
     plantZone(plant, parent, tag, cell = 80) {
       const lz = { broadleaf: [[], [], []], pine: [[], [], []], cypress: [[], [], []] };
-      plant((kind, x, y, z, h, life, rng, autumn, far = false) => {
+      plant((kind, x, y, z, h, life, rng, autumn, far = false, bloom = false) => {
         const v = far ? 2 : rng.int(0, 1);
-        lz[kind][v].push({ x, y, z, s: h / (kind === 'cypress' ? 9 : 10), rot: rng.range(0, Math.PI * 2), life, tint: [rng.range(0.78, 1.18), autumn, rng.range(-1, 1)] });
+        const tint = [rng.range(0.78, 1.18), autumn, rng.range(-1, 1)];
+        if (bloom) tint[2] = 3;
+        lz[kind][v].push({ x, y, z, s: h / (kind === 'cypress' ? 9 : 10), rot: rng.range(0, Math.PI * 2), life, tint });
       });
       const n0 = meshes.length;
       const keyOf = (it) => Math.floor(it.x / cell) * 1000 + Math.floor(it.z / cell);

@@ -28,7 +28,7 @@ import { ringWall } from './kit.js';
  *   这一圈里面是一大片草地（x -2060…-1890，z 180…545），地面上看不出台基和月河的痕迹；没有找到这一处的考古报告。
  * 【推定】整组在这片地上的位置：中轴取在草地正中（原点 -1960, 360，偏角同万方安和的 4.5°），南砖城门放在 v = -6 ——
  *   各进之间的距离是样式雷的，绝对位置不是量出来的。各殿的柱高、台基高，配殿、朝房、致孚殿的开间，碑亭、井亭、牌楼、麒麟的大小，
- *   月河的宽窄和弯法，夹道两旁土山的大小。牌楼只做了三个顶（不是九楼）。月河今天没有水，模型里"今天"用一层枯草把它盖上。
+ *   月河的宽窄和弯法，夹道两旁土山的大小。三座牌楼做成九楼（明楼、次楼、夹楼、边楼一级级跌下去），各楼的大小是示意。月河今天没有水，模型里"今天"用一层枯草把它盖上。
  */
 export const AY = { x: -1960, z: 360 };
 const at = (u, v) => grid(AY.x, AY.z, u, v);
@@ -170,7 +170,7 @@ export const anyou = {
       // ---- 门前：石麒麟、三座牌楼、外月河三桥（两旁各一座木桥）、致孚殿 ----
       c.at({ region: 'xbAyS' }, (s) => {
         for (const e of [-1, 1]) s.at({ x: e * 11, z: G + 5 }, (q) => qilin(q, g));
-        const PL = { mid: 5.4, side: 4.4, h: 7.6, group: 'xbay' };
+        const PL = { mid: 5.4, side: 4.4, h: 7.6, group: 'xbay', lou: 9, ridgeMat: 'glazeYellow' }; // 三间四柱九楼（样式雷图样）
         s.at({ z: G + 16 }, (q) => pailou(q, pieces, PL));
         for (const e of [-1, 1]) s.at({ x: e * 27, z: G + 8, ry: Math.PI / 2 }, (q) => pailou(q, pieces, PL));
         for (const [u, w] of [[0, 4.4], [-9, 3.2], [9, 3.2]]) flatBridge(s, u, G + 33, { ry: Math.PI / 2, len: 10, w, kind: 'stone', group: 'xbay' });

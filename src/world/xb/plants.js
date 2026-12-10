@@ -50,14 +50,14 @@ export function plantXb(add, ground) {
   const clear = flightCorridors();
   let fixed = false;
   const inR = (x, z) => (r) => (typeof r[0] === 'number' ? x > r[0] && x < r[2] && z > r[1] && z < r[3] : inPoly(r, x, z));
-  const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false) => {
+  const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false, bloom = false) => {
     if (XB_BOTH.some(inR(x, z))) return false;
     if (!inYard && XB_THEN.some(inR(x, z))) life = [life[0], 0];
     if (!inYard && XB_NOW.some(inR(x, z))) life = [0, life[1]];
     if (!life[0] && !life[1]) return false;
     if (ground.landAt(x, z) < 0.985) return false;
     if (!fixed && clear(x, z)) return false;
-    add(kind, x, ground.groundY(x, z) - 0.12, z, h, life, rng, autumn, far);
+    add(kind, x, ground.groundY(x, z) - 0.12, z, h, life, rng, autumn, far, bloom);
     return true;
   };
   const mixed = (x, z, rng, life, lo = 8, hi = 15, far = false) => {
@@ -107,4 +107,13 @@ export function plantXb(add, ground) {
   // ---- 盛时按位置种的松柏 ----
   const r4 = new RNG(9104);
   for (const [x, z, kind] of XB_PINES) put(kind || 'pine', x, z, r4.range(7, 10), [0, 1], r4, 0, false, true);
+  // ---- 武陵春色的山桃（"複谷環抱，山桃萬株，參錯林麓間"）：盛时山坳里、溪边、土山脚下一片矮矮的桃树，照《四十景图》画成开着花的 ----
+  const r5 = new RNG(9105);
+  const B = X.boxes.xbwl;
+  for (let i = 0, k = 0; i < 2600 && k < 230; i++) {
+    const x = r5.range(B.x0 + 4, B.x1 - 4);
+    const z = r5.range(B.z0 + 60, B.z1 - 2);
+    if (r5.next() > 0.6) continue;
+    if (put('broadleaf', x, z, r5.range(3.2, 5.4), [0, 1], r5, 0, false, false, true)) k++;
+  }
 }

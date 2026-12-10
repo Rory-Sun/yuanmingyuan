@@ -13,7 +13,7 @@ import { yard, ringWall, quad } from './kit.js';
  * 【图】《四十景图》：四面红墙，灰瓦绿剪边；三个门洞的山门，门里左右钟鼓楼，重檐攒尖的方殿，五间正殿，殿后院里左右各一座重檐小亭，
  *   七间两层的后楼；东边一个跨院；西面满是松树，左前方溪上一座红桥。
  * 【推定】寺院放在月牙池北岸的草地上、面池（"背山临流"）—— 是照地形定的，不是量出来的；中轴原点（-1870, 605）。
- *   各进的间距、开间、方殿和钟鼓楼的大小、法源楼和静室的位置，都是照画上的比例配的。屋面做的是灰瓦，没有做绿剪边。
+ *   各进的间距、开间、方殿和钟鼓楼的大小、法源楼和静室的位置，都是照画上的比例配的。屋面照画做灰瓦、绿琉璃剪边和屋脊；方殿四面各装五间隔扇。
  *   刘猛将军庙在河西，没有做。
  */
 export const YD = { x: -1870, z: 605 };
@@ -47,11 +47,12 @@ export const yuedi = {
         ['B', 68, -16, 's', 0],
       ],
       pavs: [
-        [0, 11, { sides: 4, r: 9.2, colH: 4.4, plinth: 0.9, stories: 2, upper: 0.42, walls: true }], // 方形前殿：重檐攒尖
+        [0, 11, { sides: 4, r: 9.2, colH: 4.4, plinth: 0.9, stories: 2, upper: 0.42, walls: 'lattice', wallBays: 5 }], // 方形前殿：重檐攒尖
         [-19, -26, { sides: 4, r: 2.4, colH: 2.9, plinth: 0.5, stories: 2, upper: 0.45 }], [19, -26, { sides: 4, r: 2.4, colH: 2.9, plinth: 0.5, stories: 2, upper: 0.45 }],
       ],
       walls: [...ringWall(-30, -50, 30, 42, [['s', 0, 11], ['e', -22, 3]]), ...ringWall(34, -34, 60, -6, [['w', -22, 3]])],
       wall: { mat: 'redwall', h: 3.2 },
+      tiles: { roofMat: 'tileGreyGJ', ridgeMat: 'glazeGreen' }, // 灰瓦、绿琉璃剪边和屋脊（照画）
       extra(c) {
         // 山门前的四柱牌楼（一说夹杆石还在）
         c.at({ z: 53 }, (q) => pailou(q, pieces, { mid: 4.2, side: 3.2, h: 6.2, group: 'xbyd', roofMat: 'tileGreyRoof', ridgeMat: 'tileGrey' }));

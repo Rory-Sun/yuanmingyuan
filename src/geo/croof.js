@@ -259,6 +259,8 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
     }
   }
   const ridges = mergeIndexed(ridgeParts);
+  // 脊件没有逐片的颜色，但琉璃脊用的釉料材质要读顶点色（缺了这一项显卡按黑色算，琉璃脊就成了黑的）：补一份全白的
+  ridges.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ridges.attributes.position.count * 3).fill(1), 3));
 
   // ---- 山花板与博风板（歇山、悬山）----
   const gableParts = [];

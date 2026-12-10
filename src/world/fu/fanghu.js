@@ -54,9 +54,10 @@ function railRect(b, x0, z0, x1, z1, y, o, gaps = []) {
 }
 const PL_ROOFS = new Map(); // 牌楼的小屋顶（按宽度缓存）
 /**
- * 一座四柱三间的牌楼（坊座）：汉白玉柱、额枋、当中一块匾，三座小琉璃顶（明间的高一截）。局部原点在明间正中、柱脚下，正面朝 +z
+ * 一座四柱三间的牌楼（坊座）：汉白玉柱、额枋、当中一块匾，三座小琉璃顶（明间的高一截）。局部原点在明间正中、柱脚下，正面朝 +z。
+ * lou = 9：九楼 —— 明楼、两座次楼之外，四根柱子顶上各一座夹楼，两头各挑出一座边楼，一级级跌下去
  */
-export function pailou(c, pieces, { mid = 3.4, side = 2.4, h = 5.6, group, fate = 'rise', roofMat = 'tileYellow', ridgeMat = 'glazeGreen' }) {
+export function pailou(c, pieces, { mid = 3.4, side = 2.4, h = 5.6, group, fate = 'rise', roofMat = 'tileYellow', ridgeMat = 'glazeGreen', lou = 3 }) {
   const o = { group, fate };
   const ro = { group: group + '-roof', fate };
   const xs = [-mid / 2 - side, -mid / 2, mid / 2, mid / 2 + side];
@@ -79,8 +80,21 @@ export function pailou(c, pieces, { mid = 3.4, side = 2.4, h = 5.6, group, fate 
     c.add(pieces.geo(`fh-pl-g-${k}`, () => R(w).ridges), { x, y, mat: ridgeMat, ...ro });
     c.add(pieces.geo(`fh-pl-s-${k}`, () => R(w).soffit), { x, y, mat: 'soffit', ...ro, noShadow: true });
   };
-  roof(0, h + 0.2, mid + 1.0);
-  for (const s of [-1, 1]) roof(s * (mid / 2 + side / 2), h - 0.55, side + 0.8);
+  if (lou < 7) {
+    roof(0, h + 0.2, mid + 1.0);
+    for (const s of [-1, 1]) roof(s * (mid / 2 + side / 2), h - 0.55, side + 0.8);
+    return;
+  }
+  roof(0, h + 0.45, mid - 0.5);
+  for (const s of [-1, 1]) {
+    roof(s * (mid / 2 + side / 2), h - 0.45, side - 0.7);
+    roof((s * mid) / 2, h - 0.1, 2.0); // 夹楼（明楼、次楼之间）
+    roof(s * (mid / 2 + side), h - 1.0, 2.0); // 夹楼（次楼、边楼之间）
+    roof(s * (mid / 2 + side + 1.5), h - 1.5, 2.0); // 边楼
+    // 夹楼、边楼底下的垫板
+    c.box(1.5, 0.5, 0.36, { x: (s * mid) / 2, y: h - 0.6, mat: 'caihua', ...o, plain: true, noShadow: true });
+    c.box(2.6, 0.5, 0.36, { x: s * (mid / 2 + side + 0.7), y: h - 2.0, mat: 'caihua', ...o, plain: true, noShadow: true });
+  }
 }
 
 /** 一段石台阶：从 y1 降到 y0，朝 dir（'s' 往 +z 下行）；x, z 是台阶顶边的中点 */

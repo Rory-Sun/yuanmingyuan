@@ -1,4 +1,6 @@
+import { taihuStone } from '../jz/jiuzhou.js';
 import { yardWall } from '../jz/hall.js';
+import { flatBridge } from '../jz/compound.js';
 import { X, grid } from './layout.js';
 import { XB_THEN, XB_NOW } from './yards.js';
 import { yard, ringWall, quad } from './kit.js';
@@ -15,12 +17,13 @@ import { yard, ringWall, quad } from './kit.js';
  * 【图】《四十景图》（从西南看）：背后紧贴着虎皮石的园墙；一组灰瓦的殿和廊，当中一座两层的楼，一道很长的南北向直廊；
  *   东边月牙形的眉月轩是平顶，顶上一圈红栏杆，鼓的一面朝东边的水；北头一座方亭，东南角水边一座小亭。
  * 【推定】原点（-1790, 235）取在空地当中；各进的间距，翠照楼、倬云楼的开间，眉月轩的弯度和位置，问津和亭子的位置 —— 都是照画配的。
- *   抒藻轩的后抱厦、倬云楼的"丁"字形、太湖石叠的假山、断桥残雪的石坊（在河东）没有做。
+ *   院里和东南水边的几堆太湖石、断桥残雪的石桥和石坊：有这些东西是照文字，位置、样子是示意。
+ *   抒藻轩的后抱厦、倬云楼的"丁"字形没有做。
  */
 export const HF = { x: -1790, z: 235 };
 const at = (u, v) => grid(HF.x, HF.z, u, v);
 X.boxes.xbhf = { x0: -1865, x1: -1700, z0: 140, z1: 336 };
-XB_THEN.push(quad(at, -30, -30, 70, 62));
+XB_THEN.push(quad(at, -30, -30, 70, 62), [-1724, 286, -1709, 300]);
 XB_NOW.push([-1850, 165, -1735, 300]);
 
 // 眉月轩：一段圆弧，鼓的一面朝东
@@ -34,7 +37,6 @@ export const huifang = {
   pave({ R }) {
     R.blur(1.2);
     R.poly(quad(at, -24, -24, 24, 44));
-    R.poly(quad(at, 24, -10, 46, 30));
     R.blur(0);
   },
   build(pieces) {
@@ -55,6 +57,17 @@ export const huifang = {
       lang: [[24, -24, 24, 44], [24, 12, 30, 12]],
       pavs: [[64, 44, { sides: 4, r: 1.9, colH: 2.7, plinth: 0.4, stories: 2, upper: 0.45 }]], // 东南角水边的小亭
       extra(c) {
+        // 叠石（太湖石）：院里抒藻轩前后各一堆，东南水边、去断桥的路口一堆（今天那一带还留着书院的太湖石）。位置、多少是示意
+        const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
+        const rr = c.rng;
+        for (const [u, v, n, r] of [[-11, 13, 5, 2.2], [11, 12, 4, 2.0], [50, 42, 9, 3.6]]) {
+          for (let i = 0; i < n; i++) {
+            const a = rr.range(0, 6.28);
+            const d = rr.range(0, r);
+            const sc = rr.range(0.6, 1.3) * (i === 0 ? 1.5 : 1);
+            c.add(stones[i % 3], { x: u + Math.cos(a) * d, y: -0.45, z: v + Math.sin(a) * d * 0.7, sx: sc * rr.range(0.9, 1.3), sy: sc * rr.range(0.9, 1.5), sz: sc, ry: rr.range(0, 6.28), mat: 'taihu', group: 'xbhf' });
+          }
+        }
         // 眉月轩：月牙形的平台房九间，平顶，顶上一圈红栏杆
         const o = { group: 'xbhf', plain: true };
         for (let i = 0; i < ARC.length - 1; i++) {
@@ -75,6 +88,22 @@ export const huifang = {
           });
         }
       },
+    });
+    // 断桥残雪：书院东南过溪的一座石桥，桥东头一座石坊（乾隆题"断桥残雪"，背面刻诗）。
+    // 桥跨在哪一段溪上没有记载，这里放在问津东面溪水往西南拐的一段；桥和坊的样子、大小是示意
+    const DQ = { x: -1726, z: 286, dx: 0.77, dz: 0.63 };
+    flatBridge(b, DQ.x, DQ.z, { ry: -Math.atan2(DQ.dz, DQ.dx), len: 17, w: 3, kind: 'stone', group: 'xbhf', region: 'xbHf' });
+    b.at({ x: DQ.x + DQ.dx * 11.5, z: DQ.z + DQ.dz * 11.5, ry: Math.atan2(DQ.dx, DQ.dz), region: 'xbHf' }, (q) => {
+      const o = { group: 'xbhf', plain: true };
+      for (const e of [-1, 1]) {
+        q.box(0.46, 4.3, 0.46, { x: e * 1.9, mat: 'marble', ...o });
+        q.box(0.9, 0.7, 1.5, { x: e * 1.9, mat: 'stone', ...o }); // 抱鼓石
+        q.box(0.62, 0.3, 0.62, { x: e * 1.9, y: 4.3, mat: 'stone', ...o });
+      }
+      q.box(4.6, 0.42, 0.4, { y: 3.5, mat: 'marble', ...o });
+      q.box(2.2, 0.8, 0.26, { y: 2.66, mat: 'marble', ...o }); // 匾
+      q.box(4.2, 0.26, 0.36, { y: 2.38, mat: 'marble', ...o });
+      q.box(5.2, 0.16, 0.7, { y: 3.92, mat: 'stone', ...o }); // 坊顶的石檐
     });
     // 背后的园墙：虎皮石墙（今天这条线上也有墙；位置照影像，z≈142）
     yardWall(b, pieces, -1990, 143, -1700, 141, { group: 'xbhf-base', h: 3.4, mat: 'rubbleWall', t: 0.6, fate: 'survive' });

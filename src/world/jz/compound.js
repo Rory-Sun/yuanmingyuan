@@ -261,7 +261,7 @@ export function polyRoofGeometry(sides, rTop = 0) {
 /**
  * 多角亭（六角、八角）：一圈柱子、檐枋、攒尖顶、宝顶。sides 边数，r 柱圈半径；stories = 2 时下层多一圈腰檐、上层收进去
  */
-export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, group, region, plinth = 0.5, stories = 1, y = 0, walls = false, roofMat = 'tileGreyRoof', upper = 0.85, fate = 'rise', plinthMat = 'stone' } = {}) {
+export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, group, region, plinth = 0.5, stories = 1, y = 0, walls = false, roofMat = 'tileGreyRoof', upper = 0.85, fate = 'rise', plinthMat = 'stone', wallBays = 0 } = {}) {
   const o = { group, fate, ...(region ? { region } : {}) };
   const ro = { ...o, group: group + '-roof' };
   // 和殿座的柱子共用一份几何体（hall.js 里同名同形）
@@ -298,7 +298,7 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
       // 一面宽过五米半的分成三间（加两根柱子）；底层正面（朝南）当中一间是隔扇门，其余是槛窗（下面一道砖槛墙）；上层一圈矮窗
       if (walls === 'lattice') {
         const side = 2 * rr * Math.sin(Math.PI / sides);
-        const nb = side > 5.5 ? 3 : 1;
+        const nb = wallBays || (side > 5.5 ? 3 : 1);
         const d = rr * Math.cos(Math.PI / sides);
         const top = ch - 0.5;
         const sill = s === 0 ? 0.9 : 0.25;

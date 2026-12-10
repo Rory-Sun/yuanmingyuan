@@ -117,6 +117,10 @@ export function createMaterials() {
   M.tileGreyRoof = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5d6163, roughness: 0.86, vertexColors: true }), {
     detailScale: 0.8, bump: 0.3, mottle: 0.26, weather: 0.3, streak: 0.5, topDirt: 0.2, uvMode: 'tile',
   });
+  // 灰瓦绿剪边（月地云居：《四十景图》上屋面是灰的，檐口一道深绿）
+  M.tileGreyGJ = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5d6163, roughness: 0.86, vertexColors: true }), {
+    detailScale: 0.8, bump: 0.3, mottle: 0.26, weather: 0.3, streak: 0.5, topDirt: 0.2, uvMode: 'tile', tileEdge: [0.36, 1.05, 0.62, 0.75],
+  });
   // 苏式彩画：中间一个"包袱"，两头箍头。贴图要到切去中轴时才画（见 world/jz/suhua.js）
   M.caihuaSu = patchSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.66 }), {
     detailScale: 1.4, bump: 0.08, mottle: 0.1, weather: 0.3, topDirt: 0, streak: 0, uvMode: 'paint', paintTex: shared.uPaintSu,
@@ -124,6 +128,13 @@ export function createMaterials() {
   // 隔扇门窗
   M.lattice = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7a2318, roughness: 0.6 }), {
     detailScale: 1.4, bump: 0.1, mottle: 0.1, weather: 0.4, topDirt: 0, streak: 0, uvMode: 'lattice',
+  });
+  // 不上油彩的木构（山高水长楼：昭梿说"不加丹垩"）：柱子、枋子、门窗都是本色的旧木头
+  M.woodBare = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7b6348, roughness: 0.78 }), {
+    detailScale: 1.4, bump: 0.18, mottle: 0.2, weather: 0.5, topDirt: 0,
+  });
+  M.latticeBare = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7b6348, roughness: 0.78 }), {
+    detailScale: 1.4, bump: 0.1, mottle: 0.14, weather: 0.5, topDirt: 0, streak: 0, uvMode: 'lattice',
   });
   // 白粉墙（《四十景图》上山墙、院墙都是白的）
   M.whitewash = patchSurface(new THREE.MeshStandardMaterial({ color: 0xd9d5c8, roughness: 0.9 }), {
