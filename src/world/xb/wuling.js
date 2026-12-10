@@ -1,5 +1,6 @@
 import { Builder } from '../pieces.js';
 import { flatBridge } from '../jz/compound.js';
+import { taihuStone } from '../jz/jiuzhou.js';
 import { X, grid } from './layout.js';
 import { XB_THEN, XB_NOW } from './yards.js';
 import { yard, ringWall, quad } from './kit.js';
@@ -77,6 +78,25 @@ export const wuling = {
     });
     // 溪上的红栏木桥
     flatBridge(b, -1648, 602, { ry: 0.1, len: 15, w: 2.6, kind: 'wood', group: 'xbwl', region: 'xbWlN' });
+
+    // ---- 桃花洞：溪上一座叠石的水洞，船可以穿过去（高 3.5 米、宽 3 米、深 8 米，出自天津大学的激光扫描，转引）。
+    // 今天还在（"survive"）。放在东边那条溪往南的尽头：洞南面通到池子的那一段水，开放地图上没有，这里也没有做
+    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
+    const bc = new Builder(pieces, { mat: 'taihu', group: 'xbwl-base', fate: 'survive', region: 'xbWl', seed: 7605 });
+    bc.at({ x: -1633.2, z: 647.4, ry: 0.356 }, (c) => {
+      const rr = c.rng;
+      const st = (x, y, z, sc) => c.add(stones[rr.int(0, 2)], { x, y, z, sx: sc * rr.range(0.9, 1.3), sy: sc * rr.range(0.8, 1.2), sz: sc * rr.range(0.9, 1.3), ry: rr.range(0, 6.28), mat: 'taihu' });
+      c.box(3, 3.5, 7.4, { y: -0.4, mat: 'glass', plain: true, noShadow: true }); // 洞里（暗）
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < 6; k++) for (let j = 0; j < 3; j++) st(s * (2.5 + rr.range(0, 0.9) + j * 0.25), -0.5 + j * 1.35, -4.2 + k * 1.7 + rr.range(-0.3, 0.3), rr.range(1.5, 2.1));
+        for (let k = 0; k < 7; k++) st(s * (4.6 + rr.range(0, 2.2)), -0.6, -5 + k * 1.7, rr.range(1.2, 2.0)); // 两边的石脚
+      }
+      for (let k = 0; k < 6; k++) for (let i = -1; i <= 1; i++) st(i * 2.1 + rr.range(-0.4, 0.4), 3.2 + (i === 0 ? 0.7 : 0) + rr.range(0, 0.5), -4.2 + k * 1.7, rr.range(1.6, 2.3)); // 洞顶
+      for (const z of [-4.1, 4.1]) {
+        c.box(4.4, 0.4, 1.3, { y: 3.1, z, mat: 'stone', plain: true }); // 洞口的条石
+        for (const x of [-1.5, 0, 1.5]) st(x, 3.35, z, 1.7); // 压在条石上的一排
+      }
+    });
 
     // ---- 今天：北头露着的一片台基（嘉庆年间的恒春堂？1783 年还没有 → 复原时沉下去）----
     pieces.phase('xbwl-now', 0.02, 0.2);

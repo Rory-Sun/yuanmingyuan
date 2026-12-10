@@ -1,4 +1,5 @@
 import { pailou } from '../fu/fanghu.js';
+import { flatBridge } from '../jz/compound.js';
 import { X, grid } from './layout.js';
 import { XB_THEN, XB_NOW } from './yards.js';
 import { yard, ringWall, quad } from './kit.js';
@@ -18,7 +19,10 @@ import { yard, ringWall, quad } from './kit.js';
  */
 export const YD = { x: -1870, z: 605 };
 const at = (u, v) => grid(YD.x, YD.z, u, v);
-X.boxes.xbyd = { x0: -1952, x1: -1772, z0: 540, z1: 724 };
+X.boxes.xbyd = { x0: -2040, x1: -1772, z0: 548, z1: 724 };
+// 刘猛将军庙（祀驱蝗的神）：只知道"由寺西过桥往北"、三间。放在西面那条河的西岸，位置、院墙、木桥都是示意
+const LM = { x: -2012, z: 566 };
+XB_THEN.push([LM.x - 13, LM.z - 12, LM.x + 13, LM.z + 16], [-1992, 592, -1966, 604]);
 XB_THEN.push(quad(at, -36, -54, 80, 46), quad(at, -16, 44, 16, 64));
 XB_NOW.push([-1945, 548, -1808, 652]);
 // 背后的土山
@@ -35,6 +39,13 @@ export const yuedi = {
     R.blur(0);
   },
   build(pieces) {
+    const bl = yard(pieces, {
+      name: 'xbyd', seed: 7402, origin: [LM.x, LM.z], region: 'xbYdW', phase: [0.25, 0.63],
+      houses: [['B', 0, -2, 's', 1]],
+      walls: ringWall(-8, -9, 8, 9, [['s', 0, 2.6]]),
+      wall: { mat: 'redwall', h: 2.6 },
+    });
+    flatBridge(bl, -1980, 598, { ry: 0, len: 19, w: 2.6, kind: 'wood', group: 'xbyd', region: 'xbYdW' });
     yard(pieces, {
       name: 'xbyd', seed: 7401, origin: [YD.x, YD.z], region: 'xbYd', phase: [0.25, 0.63],
       houses: [

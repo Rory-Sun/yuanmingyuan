@@ -17,7 +17,7 @@ import { yard, ringWall, quad } from './kit.js';
  * 【图】《四十景图》（从东南偏南看）：两层的楼，灰瓦卷棚歇山，长轴南北向，敞的一面朝西边的空场，楼前地上一片灰砖的月台；
  *   楼南头一道墙往西南去，沿墙四座小房；楼后（东）一个院子，几座矮房；颜色素淡，没有红墙。
  * 【推定】楼放在空场东沿（原点 -1735, 985）；开间、柱高、楼后值房院落、土墙的位置和长短、现代房子的大小 —— 都是示意。
- *   楼照昭梿的话做成不上油彩的素木色（颜色是我定的）；左首一间前立一块横碣（《日下旧闻考》按语："左楹横碣上恭刊乾隆十七年上谕"），大小是示意。马道没有做。
+ *   楼照昭梿的话做成不上油彩的素木色（颜色是我定的）；左首一间前立一块横碣（《日下旧闻考》按语："左楹横碣上恭刊乾隆十七年上谕"），大小是示意。楼前一条斜着的马道（土道）走向和长短是示意。
  */
 export const SG = { x: -1735, z: 985 };
 const at = (u, v) => grid(SG.x, SG.z, u, v);
@@ -60,6 +60,17 @@ export const shangao = {
     // 楼西北的土墙：五尺高（位置、长短是示意）
     const be = new Builder(pieces, { mat: 'earth', group: 'xbsg', fate: 'rise', region: 'xbSg', seed: 7503 });
     be.at({ x: SG.x - 58, z: SG.z - 62, ry: X.tilt + 0.5 }, (c) => c.box(26, 1.6, 1.4, { mat: 'earth', plain: true }));
+    // 楼前的马道：一条斜着的土道，骑射用（样式雷《山高水长楼前马道图》只见于转引，没有看到图：走向、长短、宽窄是示意）
+    const M0 = [-1754, 951];
+    const M1 = [-1862, 1049];
+    const ML = Math.hypot(M1[0] - M0[0], M1[1] - M0[1]);
+    const mn = Math.round(ML / 6);
+    for (let i = 0; i < mn; i++) {
+      const t = (i + 0.5) / mn;
+      const x = M0[0] + (M1[0] - M0[0]) * t;
+      const z = M0[1] + (M1[1] - M0[1]) * t;
+      be.at({ x, y: pieces.groundY(x, z), z, ry: -Math.atan2(M1[1] - M0[1], M1[0] - M0[0]) }, (c) => c.box(ML / mn + 0.4, 0.09, 5.2, { y: -0.03, mat: 'earth', plain: true, noShadow: true }));
+    }
     pieces.phase('xbsg-now', 0.02, 0.18);
     const bn = new Builder(pieces, { mat: 'stone', group: 'xbsg-now', fate: 'rubble', region: 'xbSg', seed: 7502 });
     for (const m of MODERN) modernShed(bn, m, 'xbsg-now');
