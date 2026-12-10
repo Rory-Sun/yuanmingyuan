@@ -16,7 +16,7 @@ import { boats } from './boats.js';
 /**
  * 福海景区（福海、蓬岛瑶台、方壶胜境和湖岸一圈）。和中轴一样，第一次切过来时才搭，所有东西挂在一个组底下。
  */
-export function buildFu({ textures, materials, mainGround, vegetation, fountain, hooks = {} }) {
+export async function buildFu({ textures, materials, mainGround, vegetation, fountain, hooks = {} }) {
   const T = { t: performance.now() };
   const lap = (k) => {
     const n = performance.now();
@@ -51,6 +51,8 @@ export function buildFu({ textures, materials, mainGround, vegetation, fountain,
   T.地面细分 = ground.ms;
   const water = createJzWater(group, fountain.makeWater(0x1d3d38, 0.9, true), F);
   hooks.ground?.(group); // 地面、水面的着色器先开始编译（和下面搭房子同时进行，见 app.js 的 ensureZone）
+  // 每搭完一步让出一下主线程（hooks.breathe）：转场的黑幕、"正在搭建"几个字才有机会画出来，不靠浏览器另开线程做动画
+  await hooks.breathe?.();
   const pieces = new Pieces({ groundY: ground.groundY, seed: 41009 });
   pieces.zone('default', { cx: F.cx, cz: F.cz, rx: 30, rz: 30 });
   const bt = {};
@@ -58,6 +60,7 @@ export function buildFu({ textures, materials, mainGround, vegetation, fountain,
     const t = performance.now();
     b.build?.(pieces, ground);
     bt[b.name] = Math.round(performance.now() - t);
+    await hooks.breathe?.();
   }
   T.各组 = bt;
   lap('搭建');
@@ -66,8 +69,10 @@ export function buildFu({ textures, materials, mainGround, vegetation, fountain,
   lap('合批');
   hooks.batches?.(group); // 剩下的着色器（荷塘之类）也先开始编译，和下面种树同时进行
   lap('交编译');
+  await hooks.breathe?.();
   const trees = vegetation.plantZone((add) => plantFu(add, ground), group, 'fu');
   lap('树');
+  await hooks.breathe?.();
   delete T.t;
   const lod = zoneLod(pieces, materials);
   const small = pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5).map((b) => b.mesh);

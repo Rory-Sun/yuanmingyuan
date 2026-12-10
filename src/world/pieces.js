@@ -18,10 +18,7 @@ import { getRevealDepthMaterial } from '../materials/patch.js';
  */
 
 const FATE = { survive: 0, debris: 1, rise: 2, pop: 3, rubble: 4 };
-// Windows 上 Chrome、Edge、Firefox 都把 WebGL 翻成 Direct3D 11：标成"静态"的顶点缓冲区头一次画时要另建一份（一个零点二毫秒上下），
-// 一个景区几百种构件、上千个缓冲区，头一帧光这一项就要多卡零点几秒；标成"动态"就没有这一步，实测每帧照样快（Iris Xe 上同一组机位前后差在误差以内）。
-// 别的平台不一定是这样翻的，"动态"也可能让驱动把数据放到慢一点的地方 —— 那边照旧用"静态"
-const DYN_GEO = typeof navigator !== 'undefined' && /Windows/.test(navigator.userAgent);
+const INST = 23; // 每个构件的实例数据占几个数：位置矩阵 16、深浅 3、出场效果 4
 
 // 几个区各自的包围球（含散落的碎石和飞行途中的石块）
 const REGIONS = {
@@ -102,6 +99,59 @@ function weld(g, tol = 1e-4) {
   return out;
 }
 
+/**
+ * 把用到的各种构件的几何体打包：所有构件的位置放进一个大缓冲区、法线一个、贴图坐标一个……索引放进一个共用的索引缓冲区；
+ * 每种构件的几何体只是指向其中一段（属性从它的第一个顶点起算，索引还是从 0 数，画的时候只画它那一段）。
+ * 原来每种构件五六个缓冲区（每个属性一个，加索引）：Windows 上浏览器把 WebGL 翻成 Direct3D，每个缓冲区头一回用都要另建一份
+ * （零点二毫秒上下），一个景区三百多种构件就是一千五百多个，头几帧要多卡零点几秒。数据本身一个数都没变，
+ * 各属性也还是各放各的（没有交错到一起：画阴影只用位置，交错了每个顶点要多跨过几十个字节，实测鸟瞰时每帧慢几毫秒）
+ */
+function packGeometries(refs) {
+  // 只打包最常见的情形：各属性都是 32 位浮点、带索引；别的（没有遇到过）原样留着
+  const list = [...refs].filter((ref) => {
+    const g = ref.geometry;
+    return g.index && Object.values(g.attributes).every((a) => a.array instanceof Float32Array && !a.isInterleavedBufferAttribute);
+  });
+  // 索引：16 位的一个缓冲区，32 位的一个
+  const index = new Map();
+  for (const wide of [false, true]) {
+    const part = list.filter((ref) => ref.geometry.index.array instanceof Uint32Array === wide);
+    if (!part.length) continue;
+    const arr = new (wide ? Uint32Array : Uint16Array)(part.reduce((a, r) => a + r.geometry.index.count, 0));
+    const attr = new THREE.BufferAttribute(arr, 1);
+    let at = 0;
+    for (const ref of part) {
+      arr.set(ref.geometry.index.array, at);
+      index.set(ref, [attr, at, ref.geometry.index.count]);
+      at += ref.geometry.index.count;
+    }
+  }
+  // 每个属性名一个缓冲区，只装有这个属性的构件
+  const packed = new Map(list.map((ref) => [ref, new THREE.BufferGeometry()]));
+  const names = new Map();
+  for (const ref of list) for (const [n, a] of Object.entries(ref.geometry.attributes)) names.set(`${n}|${a.itemSize}`, [n, a.itemSize]);
+  for (const [n, size] of names.values()) {
+    const part = list.filter((ref) => ref.geometry.attributes[n]?.itemSize === size);
+    const data = new Float32Array(part.reduce((a, r) => a + r.geometry.attributes[n].array.length, 0));
+    const buffer = new THREE.InterleavedBuffer(data, size); // "交错"缓冲区里只有这一个属性：借它能给每种构件指定起点
+    let at = 0;
+    for (const ref of part) {
+      data.set(ref.geometry.attributes[n].array, at);
+      packed.get(ref).setAttribute(n, new THREE.InterleavedBufferAttribute(buffer, size, at));
+      at += ref.geometry.attributes[n].array.length;
+    }
+  }
+  for (const ref of list) {
+    const g = packed.get(ref);
+    const [attr, start, count] = index.get(ref);
+    g.setIndex(attr);
+    g.setDrawRange(start, count);
+    g.boundingBox = ref.geometry.boundingBox;
+    g.boundingSphere = ref.geometry.boundingSphere;
+    ref.geometry = g; // 原来那份各属性各一个数组的不再留着
+  }
+}
+
 /** 一块崩裂的碎石：把多面体压成近似方块再随机凹凸，平面着色 */
 function brokenStone(seed) {
   const g = new THREE.IcosahedronGeometry(0.62, 1);
@@ -159,10 +209,6 @@ export class Pieces {
     for (let i = 0; i < pos.count; i++) aH[i] = (pos.getY(i) + hy) / (2 * hy);
     g.setAttribute('aH', new THREE.BufferAttribute(aH, 1));
     g.computeBoundingSphere();
-    if (DYN_GEO) {
-      for (const a of Object.values(g.attributes)) a.setUsage(THREE.DynamicDrawUsage);
-      g.index?.setUsage(THREE.DynamicDrawUsage);
-    }
     ref = { key, geometry: g, center, half, tris: triCount(g), ms: [Math.round(t1 - t0), Math.round(t2 - t1)] };
     this.geos.set(key, ref);
     return ref;
@@ -297,21 +343,41 @@ export class Pieces {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(it);
     }
+    packGeometries(new Set(this.items.map((it) => it.ref)));
     let totalTris = 0;
     const counts = { survive: 0, debris: 0, rise: 0, pop: 0, rubble: 0 };
+    // 所有批次的实例数据（每个构件 23 个数：位置矩阵 16、深浅 3、出场效果 4）放在同一个缓冲区里，每一批只是指向其中一段。
+    // 原来每批三个缓冲区：Windows 上浏览器把 WebGL 翻成 Direct3D，每个缓冲区头一回用都要另建一份（零点二毫秒上下，
+    // 标成"动态"也只是推迟两三帧），一个景区七八百批就是两千多个，头几帧要多卡零点几秒。改动的时候只上传变了的那几段
+    const data = new Float32Array(this.items.length * INST);
+    const inst = new THREE.InstancedInterleavedBuffer(data, INST, 1);
+    inst.setUsage(THREE.DynamicDrawUsage);
+    this.inst = inst;
+    let start = 0;
     for (const [, list] of groups) {
       const n = list.length;
       const ref = list[0].ref;
       const material = materials[list[0].mat];
       if (!material) throw new Error(`未知材质：${list[0].mat}`);
+      // 每一批一份几何体对象，顶点和索引都指向打好包的共用缓冲区里这种构件的那一段（见 packGeometries）
       const geo = new THREE.BufferGeometry();
       for (const name of Object.keys(ref.geometry.attributes)) geo.setAttribute(name, ref.geometry.attributes[name]);
       if (ref.geometry.index) geo.setIndex(ref.geometry.index);
-      const fx = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
-      fx.setUsage(THREE.DynamicDrawUsage);
+      geo.setDrawRange(ref.geometry.drawRange.start, ref.geometry.drawRange.count);
+      geo.boundingBox = ref.geometry.boundingBox;
+      geo.boundingSphere = ref.geometry.boundingSphere;
+      const first = start * INST; // 这一批在共用缓冲区里从哪儿开始
+      start += n;
+      const fx = new THREE.InterleavedBufferAttribute(inst, 4, first + 19);
       geo.setAttribute('aFx', fx);
       const mesh = new THREE.InstancedMesh(geo, material, n);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.instanceMatrix = new THREE.InterleavedBufferAttribute(inst, 16, first);
+      mesh.instanceColor = new THREE.InterleavedBufferAttribute(inst, 3, first + 16);
+      // three 自带的读写按"每批一个独立数组"取数，这里改成从共用缓冲区里这一批的那一段取（射线检测走 getMatrixAt）
+      mesh.getMatrixAt = (i, m) => m.fromArray(data, first + i * INST);
+      mesh.setMatrixAt = (i, m) => {
+        m.toArray(data, first + i * INST);
+      };
       // 一批构件要么都在东院、要么都在西院：给它一个罩住整个院子的包围球，镜头（或阴影）照不到那个院子时整批跳过
       mesh.frustumCulled = true;
       mesh.boundingSphere = REGIONS[list[0].region] || REGIONS.east;
@@ -325,6 +391,7 @@ export class Pieces {
         mesh,
         n,
         fx,
+        first,
         fate: new Uint8Array(n),
         t0: new Float32Array(n),
         t1: new Float32Array(n),
@@ -377,11 +444,8 @@ export class Pieces {
         const tv = 0.9 + rng.next() * 0.17;
         color.setRGB(tv * (1 + rng.gauss() * 0.012), tv, tv * (1 - Math.abs(rng.gauss()) * 0.03));
         if (it.tint) color.multiply(it.tint);
-        mesh.setColorAt(i, color);
+        color.toArray(data, first + i * INST + 16);
       }
-      // 每实例颜色标成"动态"（同 instanceMatrix、aFx）：Windows 上"静态"缓冲区头一次画时要另建一份，几百批就是几百毫秒（见 vegetation.js 的 emit）
-      mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      mesh.instanceColor.needsUpdate = true;
       totalTris += ref.tris * n;
       scene.add(mesh);
       this.batches.push(b);
@@ -396,9 +460,10 @@ export class Pieces {
     if (p === this.progress) return false;
     this.progress = p;
     let touched = false;
+    const data = this.inst.array;
     for (const b of this.batches) {
       let dirty = false;
-      const { rest, ruin, fx } = b;
+      const { rest, ruin } = b;
       for (let i = 0; i < b.n; i++) {
         let u = (p - b.t0[i]) / (b.t1[i] - b.t0[i]);
         u = u < 0 ? 0 : u > 1 ? 1 : u;
@@ -445,16 +510,17 @@ export class Pieces {
           _s.set(rest[o + 7] * k, rest[o + 8] * k, rest[o + 9] * k);
         }
         _m.compose(_p, _q, _s);
-        b.mesh.setMatrixAt(i, _m);
-        fx.array[i * 4] = glow;
-        fx.array[i * 4 + 1] = hide;
+        const w = b.first + i * INST;
+        _m.toArray(data, w);
+        data[w + 19] = glow;
+        data[w + 20] = hide;
       }
       if (dirty) {
-        b.mesh.instanceMatrix.needsUpdate = true;
-        fx.needsUpdate = true;
+        this.inst.addUpdateRange(b.first, b.n * INST); // 只上传变了的这一批（相邻的几批 three 会并成一段）
         touched = true;
       }
     }
+    if (touched) this.inst.needsUpdate = true;
     return touched;
   }
 }

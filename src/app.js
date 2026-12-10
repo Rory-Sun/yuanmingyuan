@@ -385,13 +385,20 @@ function prewarmShaders() {
 // 三个中式景区第一次切过去时才搭。搭的时候地面遮罩在后台线程里同时拼（见 world/jz/maskwork.js），
 // 拼好了才把整组放进场景；同一个景区同时被要了两次（比如转场途中又点了一下），等的是同一份
 const building = {};
+/** 让出一下主线程（搭景区时每搭完一步调一次）：浏览器趁这个空当把黑幕画出来、把后台线程的回话收下。用消息通道，页面在后台时也不会被限速 */
+const breathe = () =>
+  new Promise((r) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => r();
+    ch.port2.postMessage(0);
+  });
 function ensureZone(key, label, build, hide) {
   if (building[key]) return building[key];
   building[key] = (async () => {
     const t0 = performance.now();
     // 搭建途中的两个节点（见各景区的 index.js）：地面、水面搭好 → 先编译它们；构件合批完 → 剩下的也先编译（和种树同时进行）
-    const hooks = { ground: compileGroup, batches: compileGroup };
-    const z = build({ textures, materials, mainGround: ground, vegetation, fountain, hooks });
+    const hooks = { ground: compileGroup, batches: compileGroup, breathe };
+    const z = await build({ textures, materials, mainGround: ground, vegetation, fountain, hooks });
     const tw = performance.now();
     z.stats.ms.搭建合计 = Math.round(tw - t0);
     await z.ready;

@@ -170,7 +170,7 @@ export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, zones, inBox }) {
           return;
         }
         for (let i = 0; i < o.count; i++) {
-          if (life.array[i * 2 + P] <= 0) continue;
+          if ((P ? life.getY(i) : life.getX(i)) <= 0) continue; // 各片的实例数据在一个共用缓冲区里（见 vegetation.js 的 emit），按属性取
           o.getMatrixAt(i, m4);
           m4.decompose(p, q, s);
           const k = Math.floor(p.x / 20) + ',' + Math.floor(p.z / 20);

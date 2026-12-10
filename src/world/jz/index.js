@@ -15,7 +15,7 @@ import { shared } from '../../core/shared.js';
  * 中轴景区（正大光明、九州清晏）。第一次切过来时才搭：平时不占启动时间。
  * 所有东西都挂在一个组底下 —— 镜头在西洋楼那边时整个组不画。
  */
-export function buildJz({ textures, materials, mainGround, vegetation, fountain, hooks = {} }) {
+export async function buildJz({ textures, materials, mainGround, vegetation, fountain, hooks = {} }) {
   const T = { t: performance.now() };
   const lap = (k) => {
     const n = performance.now();
@@ -33,6 +33,8 @@ export function buildJz({ textures, materials, mainGround, vegetation, fountain,
   T.地面细分 = ground.ms;
   const water = createJzWater(group, fountain.makeWater(0x1d3d38, 0.9, true));
   hooks.ground?.(group); // 地面、水面的着色器先开始编译（和下面搭房子同时进行，见 app.js 的 ensureZone）
+  // 每搭完一步让出一下主线程（hooks.breathe）：转场的黑幕、"正在搭建"几个字才有机会画出来，不靠浏览器另开线程做动画
+  await hooks.breathe?.();
   const pieces = new Pieces({ groundY: ground.groundY, seed: 31007 });
   pieces.zone('default', { cx: J.x, cz: 1150, rx: 30, rz: 20 });
   const bt = {};
@@ -40,6 +42,7 @@ export function buildJz({ textures, materials, mainGround, vegetation, fountain,
     const t = performance.now();
     b.build?.(pieces, ground);
     bt[b.name || builders.indexOf(b)] = Math.round(performance.now() - t);
+    await hooks.breathe?.();
   }
   T.各组 = bt;
   lap('搭建');
@@ -48,8 +51,10 @@ export function buildJz({ textures, materials, mainGround, vegetation, fountain,
   lap('合批');
   hooks.batches?.(group); // 剩下的着色器（荷塘之类）也先开始编译，和下面种树同时进行
   lap('交编译');
+  await hooks.breathe?.();
   const trees = vegetation.plantZone((add) => plantJz(add, ground), group, 'jz');
   lap('树');
+  await hooks.breathe?.();
   delete T.t;
   const lod = zoneLod(pieces, materials);
   // 倒影里也不画不到一米的小构件（和西洋楼那边一样）；勤政亲贤四周没有做出来的水面，整组都不进倒影

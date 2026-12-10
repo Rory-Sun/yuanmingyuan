@@ -1394,28 +1394,40 @@ export function createVegetation(scene, ground, groundUniforms) {
       if (!zones.has(key)) zones.set(key, []);
       zones.get(key).push(it);
     }
+    // 这一种树所有各片的实例数据（每棵 21 个数：位置矩阵 16、色调 3、今昔存在 2）放在同一个缓冲区里，每一片只是指向其中一段。
+    // 原来每片三个缓冲区（矩阵、色调、存在）：Windows 上浏览器把 WebGL 翻成 Direct3D，每个缓冲区头一回用都要另建一份
+    // （零点二毫秒上下；标成"动态"也只是推迟两三帧），一个景区上千片树就是三千多个，头几帧要多卡半秒
+    const STRIDE = 21;
+    const data = new Float32Array(all.length * STRIDE);
+    const inst = new THREE.InstancedInterleavedBuffer(data, STRIDE, 1);
+    let start = 0;
     for (const items of zones.values()) {
       const geo = new THREE.BufferGeometry();
       geo.setIndex(base.index);
       for (const name of Object.keys(base.attributes)) geo.setAttribute(name, base.attributes[name]);
       geo.boundingSphere = base.boundingSphere.clone();
-      const tint = new Float32Array(items.length * 3);
-      const life = new Float32Array(items.length * 2);
       const mesh = new THREE.InstancedMesh(geo, species[kind].mat, items.length);
       // 由南向北排序：从广场看过去时近处的树先画，深度测试挡掉后面的，省掉大量重复着色
       items.sort((a, b) => b.z - a.z);
+      const first = start * STRIDE; // 这一片在共用缓冲区里从哪儿开始
       items.forEach((it, i) => {
         q.setFromAxisAngle(up, it.rot);
         m4.compose(new THREE.Vector3(it.x, it.y, it.z), q, new THREE.Vector3(it.s, it.s * (0.9 + (it.tint[0] - 0.78) * 0.4), it.s));
-        mesh.setMatrixAt(i, m4);
-        tint.set(it.tint, i * 3);
-        life.set(it.life, i * 2);
+        const o = first + i * STRIDE;
+        m4.toArray(data, o);
+        data.set(it.tint, o + 16);
+        data.set(it.life, o + 19);
       });
-      // 每批的实例数据都标成"动态"：Windows 上 Chrome 把 WebGL 翻成 Direct3D，标成"静态"的缓冲区头一次画时要另建一份，
-      // 一个要零点二毫秒上下 —— 一个景区上千批树、每批三个，光这一项头一帧就多卡半秒多。数据只有几十个数，标成动态画起来一样快
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3).setUsage(THREE.DynamicDrawUsage));
-      geo.setAttribute('aLife', new THREE.InstancedBufferAttribute(life, 2).setUsage(THREE.DynamicDrawUsage));
+      start += items.length;
+      mesh.instanceMatrix = new THREE.InterleavedBufferAttribute(inst, 16, first);
+      // three 自带的读写按"每片一个独立数组"取数，这里改成从共用缓冲区里这一片的那一段取（算包围球、射线检测都走它）
+      mesh.getMatrixAt = (i, m) => m.fromArray(data, first + i * STRIDE);
+      mesh.setMatrixAt = (i, m) => {
+        m.toArray(data, first + i * STRIDE);
+        inst.needsUpdate = true;
+      };
+      geo.setAttribute('aTint', new THREE.InterleavedBufferAttribute(inst, 3, first + 16));
+      geo.setAttribute('aLife', new THREE.InterleavedBufferAttribute(inst, 2, first + 19));
       mesh.computeBoundingSphere();
       mesh.boundingSphere.radius += 2; // 风里枝叶会摆
       mesh.castShadow = true;

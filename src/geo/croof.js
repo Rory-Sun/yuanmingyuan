@@ -192,7 +192,7 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
 
   // ---- 脊 ----
   const ridgeParts = [];
-  const tube = (pts, r, seg = 12, curve = new THREE.CatmullRomCurve3(pts)) => new THREE.TubeGeometry(curve, seg, r, 6, false);
+  const tube = (pts, r, seg = 12, curve = new RidgeCurve(pts)) => new THREE.TubeGeometry(curve, seg, r, 6, false);
   const ball = (p, r) => copies(baseGeo(`ball-${r}`, () => new THREE.SphereGeometry(r, 7, 5)), [p.x, p.y, p.z]);
   const gx = hw - g; // 山花所在的 x（歇山）；硬山、悬山就是屋面的两头
   // 脊顶：卷棚是一道圆的"罗锅"过垄脊，否则是正脊加两头的吻
@@ -238,7 +238,7 @@ export function chineseRoof({ w, d, rise, type = 'xieshan', shou = 2.4, juanpeng
           pts.push(new THREE.Vector3(p.x, p.y + 0.1, p.z));
         }
         // 几只小兽站在同一条曲线上：和脊共用一条曲线，弧长表只算一次
-        const curve = new THREE.CatmullRomCurve3(pts);
+        const curve = new RidgeCurve(pts);
         ridgeParts.push(tube(pts, 0.13, 12, curve));
         ridgeParts.push(ball(pts[0].clone().add(new THREE.Vector3(0, 0.1, 0)), hd < 3.5 ? 0.09 : 0.12));
         const len = curve.getLength();
@@ -506,4 +506,68 @@ function copies(base, at) {
   g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   return g;
+}
+
+/**
+ * 脊用的曲线：和 three 的 CatmullRomCurve3（向心参数化、不闭合）算出来的点一模一样，只是每一段的多项式系数算过一次就记住。
+ * three 那个每取一个点都把这一段的系数重算一遍（三次开四次方、十几次除法），而一条脊光建弧长表就要取两百个点，
+ * 一座殿十来条脊，这一项要三四毫秒
+ */
+class RidgeCurve extends THREE.CatmullRomCurve3 {
+  constructor(points) {
+    super(points);
+    this.seg = [];
+  }
+
+  getPoint(t, target = new THREE.Vector3()) {
+    const pts = this.points;
+    const l = pts.length;
+    const p = (l - 1) * t;
+    let i = Math.floor(p);
+    let w = p - i;
+    if (w === 0 && i === l - 1) {
+      i = l - 2;
+      w = 1;
+    }
+    const c = this.seg[i] || (this.seg[i] = this.coeffs(i));
+    const w2 = w * w;
+    const w3 = w2 * w;
+    return target.set(c[0] + c[1] * w + c[2] * w2 + c[3] * w3, c[4] + c[5] * w + c[6] * w2 + c[7] * w3, c[8] + c[9] * w + c[10] * w2 + c[11] * w3);
+  }
+
+  /** 第 i 段（pts[i] → pts[i+1]）三个坐标各自的三次多项式系数；算式、运算次序同 three */
+  coeffs(i) {
+    const pts = this.points;
+    const l = pts.length;
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    // 两头各往外延一个点
+    const p0 = i > 0 ? pts[i - 1] : { x: pts[0].x - pts[1].x + pts[0].x, y: pts[0].y - pts[1].y + pts[0].y, z: pts[0].z - pts[1].z + pts[0].z };
+    const p3 = i + 2 < l ? pts[i + 2] : { x: pts[l - 1].x - pts[l - 2].x + pts[l - 1].x, y: pts[l - 1].y - pts[l - 2].y + pts[l - 1].y, z: pts[l - 1].z - pts[l - 2].z + pts[l - 1].z };
+    const d2 = (a, b) => {
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const dz = a.z - b.z;
+      return dx * dx + dy * dy + dz * dz;
+    };
+    let dt0 = Math.pow(d2(p0, p1), 0.25);
+    let dt1 = Math.pow(d2(p1, p2), 0.25);
+    let dt2 = Math.pow(d2(p2, p3), 0.25);
+    if (dt1 < 1e-4) dt1 = 1.0;
+    if (dt0 < 1e-4) dt0 = dt1;
+    if (dt2 < 1e-4) dt2 = dt1;
+    const out = [];
+    for (const k of ['x', 'y', 'z']) {
+      const x0 = p0[k];
+      const x1 = p1[k];
+      const x2 = p2[k];
+      const x3 = p3[k];
+      let t1 = (x1 - x0) / dt0 - (x2 - x0) / (dt0 + dt1) + (x2 - x1) / dt1;
+      let t2 = (x2 - x1) / dt1 - (x3 - x1) / (dt1 + dt2) + (x3 - x2) / dt2;
+      t1 *= dt1;
+      t2 *= dt1;
+      out.push(x1, t1, -3 * x1 + 3 * x2 - 2 * t1 - t2, 2 * x1 - 2 * x2 + t1 + t2);
+    }
+    return out;
+  }
 }
