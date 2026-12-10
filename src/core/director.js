@@ -155,8 +155,51 @@ const KEYS_HF = [
   { p: 0.7, pos: [-1753, 22, 314], tgt: [-1773, 3, 246] },
   { p: 1.0, pos: [-1738, 36, 326], tgt: [-1768, 3, 246] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF };
+// ---- 圆明园北部景区 ----
+// 濂溪乐处：从岛南岸看正殿，退到湖东南的半空
+const KEYS_LX = [
+  { p: 0.0, pos: [-1614, 2.4, 334], tgt: [-1620, 4, 306] },
+  { p: 0.35, pos: [-1610, 7, 345], tgt: [-1620, 4, 306] },
+  { p: 0.7, pos: [-1592, 20, 376], tgt: [-1618, 3.5, 306] },
+  { p: 1.0, pos: [-1575, 32, 402], tgt: [-1616, 3, 306] },
+];
+// 文源阁：从池南看阁，退到东南的半空
+const KEYS_WY = [
+  { p: 0.0, pos: [-1394, 2.2, 291], tgt: [-1401, 5, 254] },
+  { p: 0.35, pos: [-1393, 6, 293], tgt: [-1401, 5, 254] },
+  { p: 0.7, pos: [-1386, 20, 320], tgt: [-1401, 5, 256] },
+  { p: 1.0, pos: [-1380, 30, 340], tgt: [-1401, 5, 258] },
+];
+// 澹泊宁静：从田字房南面看过去，退到池子上空
+const KEYS_DB = [
+  { p: 0.0, pos: [-1398, 2.2, 516], tgt: [-1402, 3, 489] },
+  { p: 0.35, pos: [-1396, 7, 524], tgt: [-1402, 3, 489] },
+  { p: 0.7, pos: [-1385, 20, 545], tgt: [-1402, 3, 489] },
+  { p: 1.0, pos: [-1372, 34, 562], tgt: [-1402, 3, 489] },
+];
+// 水木明瑟：从西南看殿和长廊，退到溪南的半空
+const KEYS_SM = [
+  { p: 0.0, pos: [-1420, 2.2, 412], tgt: [-1398, 3, 394] },
+  { p: 0.35, pos: [-1422, 6, 418], tgt: [-1398, 3, 394] },
+  { p: 0.7, pos: [-1426, 15, 430], tgt: [-1398, 3, 393] },
+  { p: 1.0, pos: [-1428, 22, 440], tgt: [-1398, 3, 392] },
+];
+// 映水兰香：从西南看过去，退到河上的半空
+const KEYS_YS = [
+  { p: 0.0, pos: [-1508, 2.2, 520], tgt: [-1496, 3, 494] },
+  { p: 0.35, pos: [-1512, 7, 528], tgt: [-1496, 3, 494] },
+  { p: 0.7, pos: [-1522, 18, 545], tgt: [-1496, 3, 494] },
+  { p: 1.0, pos: [-1530, 28, 560], tgt: [-1496, 3, 494] },
+];
+// 多稼如云：从院门南面看过去，退到河南岸的半空
+const KEYS_DJ = [
+  { p: 0.0, pos: [-1584, 2.2, 190], tgt: [-1588, 3, 160] },
+  { p: 0.35, pos: [-1582, 7, 198], tgt: [-1588, 3, 160] },
+  { p: 0.7, pos: [-1572, 18, 216], tgt: [-1588, 3, 160] },
+  { p: 1.0, pos: [-1562, 26, 232], tgt: [-1588, 3, 160] },
+];
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度, 院子]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -207,6 +250,7 @@ const OBSTACLES = [
   [-1752, -1684, 952, 1046, 16, true], // 山高水长楼和楼后的值房
   [-1728, -1652, 540, 684, 14, true], // 武陵春色几组小院、土山
   [-1820, -1716, 206, 300, 16, true], // 汇芳书院
+  [-1700, -1255, 110, 635, 19, true], // 北部整片也是林子：同下
   [-2105, -1618, 135, 1095, 19, true], // 西部整片都是林子（今天十五六米高），贴地的机位都在林子里：进出直上直下，中途从树顶上过
   [258, 348, 322, 388, 18], // 东北湖和玉玲珑馆之间
   [292, 472, 530, 606, 18], // 映清斋一带
@@ -283,6 +327,14 @@ export const VIEWS = [
   { id: 'wlcs', name: '武陵春色', zone: 'xb', pos: [-1664, 34, 712], tgt: [-1700, 3, 596] }, // 万方安和北岸上北望山坳
   { id: 'hfsy', name: '汇芳书院', zone: 'xb', pos: [-1738, 36, 326], tgt: [-1768, 3, 246] }, // 书院东南的半空西北望
   { id: 'xbair', name: '鸟瞰西部', zone: 'xb', pos: [-1862, 470, 1330], tgt: [-1862, 0, 600] },
+  // ---- 圆明园北部景区 ----
+  { id: 'lxlc', name: '濂溪乐处', zone: 'xn', pos: [-1575, 32, 402], tgt: [-1616, 3, 306] }, // 湖东南的半空西北望岛上
+  { id: 'wyg', name: '文源阁', zone: 'xn', pos: [-1380, 30, 340], tgt: [-1401, 5, 258] }, // 宫门东南的半空北望
+  { id: 'dbnj', name: '澹泊宁静', zone: 'xn', pos: [-1372, 34, 562], tgt: [-1402, 3, 489] }, // 池子上空北望田字房
+  { id: 'smms', name: '水木明瑟', zone: 'xn', pos: [-1428, 22, 440], tgt: [-1398, 3, 392] }, // 溪南的半空东北望
+  { id: 'yslx', name: '映水兰香', zone: 'xn', pos: [-1530, 28, 560], tgt: [-1496, 3, 494] }, // 西南河上的半空
+  { id: 'djry', name: '多稼如云', zone: 'xn', pos: [-1562, 26, 232], tgt: [-1588, 3, 160] }, // 河南岸的半空北望
+  { id: 'xnair', name: '鸟瞰北部', zone: 'xn', pos: [-1477, 400, 1010], tgt: [-1477, 0, 372] },
 ];
 
 /**

@@ -79,8 +79,26 @@ const ERAS_XB = [
   { until: 0, text: '康熙末年这里已经有桃花坞（武陵春色）；雍正年间在后湖西面陆续建起万方安和、引见楼（山高水长）、佛楼（日天琳宇）几处。' },
 ];
 
+// 圆明园北部景区一套
+const ERAS_XN = [
+  { until: 1977, text: '今日 · 遗址公园。' },
+  { until: 1901, text: '二十世纪：残存的砖石木料被陆续拆运；文源阁前的玲峰石在民国年间被炸成几段（各家都这么说，没有见到当时的记载），《文源阁记》碑 1921 年移给京师图书馆。2020–2022 年发掘澹泊宁静，2024 年发掘文源阁。' },
+  { until: 1861, text: '光绪二十六年（1900 年）前后，园中劫后残存的建筑被拆抢一空 —— 濂溪乐处的慎修思永殿躲过了 1860 年的火，这时也毁了。' },
+  { until: 1859, text: '咸丰十年（1860 年）十月，英法联军劫掠圆明园，继而纵火；文源阁和阁里的《四库全书》一起烧毁。' },
+  { until: 1773, text: '乾隆三十九年至四十年（1774–1775 年），就雍正年间的四达亭改建文源阁，仿宁波天一阁；这一部《四库全书》乾隆四十八年（1783 年）冬抄成，次年春入藏。' },
+  { until: 0, text: '雍正年间，在园子北部建起田字房（澹泊宁静，雍正五年 · 1727 年以前建成）、耕织轩、多稼轩几处农家景色和看荷花的濂溪乐处。' },
+];
+
 // "今日"那一句跟着镜头所在的一组走：石屏风是大水法的事，不该挂在别处的标题底下
 const TODAY = {
+  xn: '今日 · 遗址公园。圆明园北部的河湖还在，几乎全是树林；东北角是苗圃，东面有几排现代的房子。',
+  xnhigh: '今日 · 遗址公园。圆明园北部的河湖还在，几乎全是树林；东北角是苗圃，东面有几排现代的房子。',
+  xnlx: '今日 · 遗址公园。濂溪乐处的湖还在，夏天满湖荷花；岛上露着几座殿的台基，岛东水上有一圈近年修的曲廊平台。',
+  xnwy: '今日 · 遗址公园。文源阁的基址围在栏杆里，2024 年发掘过；玲峰的残块堆在原处，《文源阁记》碑在国家图书馆古籍馆（文津街）。',
+  xndb: '今日 · 遗址公园。澹泊宁静的田字房基址 2020–2022 年发掘出来，三十三间的格局清清楚楚；四周是树林，稻田没有了。',
+  xnsm: '今日 · 遗址公园。水木明瑟一带是树林和一座现代房子，地面上看不出基址。',
+  xnys: '今日 · 遗址公园。映水兰香一带是树林，地面上看不出基址。',
+  xndj: '今日 · 遗址公园。多稼如云一带是北墙里的树林，地面上看不出基址。',
   xbwf: '今日 · 遗址公园。万方安和的卍字台基完整地露在湖面上，2003 年、2016 年两次整修，2016 年起有一座钢桥可以走上去。',
   xbay: '今日 · 遗址公园。鸿慈永祜一带是一大片草地；四根华表两根在北京大学、两根在国家图书馆文津街馆，石麒麟在北京大学。',
   xbrt: '今日 · 遗址公园。日天琳宇的岛四面的河还在，岛上露着几座佛楼和瑞应宫的台基。',
@@ -121,6 +139,16 @@ const HEAD_XB = {
   xbrt: ['日天琳宇遗址', '日天琳宇'],
   xbwl: ['武陵春色遗址', '武陵春色'],
   xbhf: ['汇芳书院遗址', '汇芳书院'],
+};
+
+// 圆明园北部各处的标题：[今天, 盛时]
+const HEAD_XN = {
+  xnlx: ['濂溪乐处遗址', '濂溪乐处'],
+  xnwy: ['文源阁遗址', '文源阁'],
+  xndb: ['澹泊宁静遗址', '澹泊宁静 · 田字房'],
+  xnsm: ['水木明瑟遗址', '水木明瑟'],
+  xnys: ['映水兰香遗址', '映水兰香'],
+  xndj: ['多稼如云遗址', '多稼如云'],
 };
 
 // ---------- 景点 ----------
@@ -597,6 +625,61 @@ const SPOTS = [
     then: '"内宇為抒藻軒，後為涵逺齋。齋前西垣内為翠照樓，東垣内為倬雲樓，又東為眉月軒"。园北墙里的一组书院；东边临水"學月牙形搆小齋數椽"，就是月牙形的眉月轩 —— 平顶，顶上一圈红栏杆。各座房子的先后方位照《日下旧闻考》，位置、大小和眉月轩的弯度是照《四十景图》推定的。东南过溪有一座石桥，桥东立着乾隆题"断桥残雪"的石坊（桥跨在哪一段溪上没有记载，位置是示意）。',
     now: '1860 年焚毁。今天是北墙里的一片空地，地面上看不出台基；一说断桥残雪附近还留着书院的太湖石。',
   },
+  // ---- 圆明园北部景区（zone: 'xn'） ----
+  {
+    name: '濂溪乐处',
+    zone: 'xn',
+    at: [-1620, 10, 306],
+    fly: { pos: [-1600, 8, 352], tgt: [-1620, 4, 306] },
+    when: '雍正年间建；乾隆四年 · 1739 年挂"濂溪乐处"匾',
+    then: '"水木明瑟西北，環池帶河，為濓溪樂處。正殿九楹，後為雲香清勝，東垣為芰荷深處，折而東北為香雪廊，其東有樓為雲霞舒卷，樓北亭為臨泉"。湖心岛上一组看荷花的殿宇，正殿额"慎修思永"；乾隆说"苑中菡萏甚多，此處特盛"。从正殿东头接出一圈水廊，围着一方荷池。南岸是祭花神的汇万总春之庙。乾隆四十七年（1782 年）后殿改建成知过堂 —— 这里做的是改建以前的样子。',
+    now: '正殿躲过了 1860 年的火，1900 年前后毁掉。今天岛上露着几座殿的台基，岛东水上一圈曲廊平台是近年修的；夏天满湖荷花。',
+  },
+  {
+    name: '文源阁',
+    zone: 'xn',
+    at: [-1401, 14, 252],
+    fly: { pos: [-1392, 8, 296], tgt: [-1401, 5, 254] },
+    when: '乾隆三十九至四十年 · 1774–1775',
+    then: '"水木明瑟之北稍西為文源閣，上下各六楹"。藏《四库全书》的七阁之一，仿宁波天一阁：六间，西头一间是楼梯间；黑琉璃瓦绿剪边，灰砖墙，深绿色的柱子。"閣前石為玲峯"—— 阁前池子正中立着一座六米多高的太湖石（高度只见于今人的文章）；"閣東亭内石碣刋御製文源閣記"。这一部《四库全书》1783 年冬抄成，次年春入藏。面阔 22.7 米出自光绪朝的丈尺册；屋顶是硬山还是歇山各家说法不一，这里做的是硬山。',
+    now: '1860 年连书一起烧毁。基址围在栏杆里，2024 年发掘；玲峰在民国年间被炸成几段（没有见到当时的记载），残块堆在原处；《文源阁记》碑今在国家图书馆古籍馆（文津街）。',
+  },
+  {
+    name: '澹泊宁静 · 田字房',
+    zone: 'xn',
+    at: [-1402, 9, 489],
+    fly: { pos: [-1390, 8, 524], tgt: [-1402, 3, 489] },
+    when: '雍正五年 · 1727 年以前',
+    then: '"稻田彌望，河水周環，中有田字式殿，凡四門"。稻田当中一座"田"字形的殿，三十三间；乾隆说"仿田字為房，密室周遮，塵氛不到"。皇帝在这一带看稻子、行耕种的礼。每间 4.48 米见方、廊深 1.28 米是发掘量出来的，和万方安和是同一套尺寸。',
+    now: '1860 年焚毁，地面和石头上还留着火烧的痕迹。基址 2020–2022 年发掘出来（发掘时向游人开放；现在是否还露着没有查到）。我能看到的卫星影像都早于发掘，模型里的位置是照林间空地定的。',
+  },
+  {
+    name: '水木明瑟',
+    zone: 'xn',
+    at: [-1395, 8, 392],
+    fly: { pos: [-1418, 7, 414], tgt: [-1398, 3, 394] },
+    when: '雍正年间（风扇房一说见于雍正五年 · 1727）',
+    then: '"用泰西水法引入室中，以轉風扇，泠泠瑟瑟，非絲非竹，天籟遙聞"。把溪水引进屋里推动风扇的一座小殿 —— 一说殿三间，跨在溪上，水从东次间底下流过。南头水边一座水榭，一道长廊接过来。',
+    now: '1860 年焚毁。今天是树林和一座现代房子，地面上看不出基址；整组的位置是照文字推定的。',
+  },
+  {
+    name: '映水兰香',
+    zone: 'xn',
+    at: [-1496, 8, 494],
+    fly: { pos: [-1510, 7, 522], tgt: [-1496, 3, 494] },
+    when: '雍正年间',
+    then: '"澹泊寧静度河橋而西為映水蘭香，西向五楹……西南為貴織山堂，祀蠶神"。松树底下几座小屋，"屋旁松竹交隂……前有水田數棱"。',
+    now: '1860 年焚毁。今天是树林，地面上看不出基址；整组的位置是照文字推定的。',
+  },
+  {
+    name: '多稼如云',
+    zone: 'xn',
+    at: [-1588, 8, 160],
+    fly: { pos: [-1582, 7, 194], tgt: [-1588, 3, 160] },
+    when: '雍正年间（原名芰荷香）',
+    then: '"濓溪樂處迤北對河外稻塍者為多稼如雲，正宇五楹，前宇為芰荷香"。北墙里对着稻田的一处小院；"坡有桃，沼有蓮……隔垣一方，鱗塍參差"。',
+    now: '1860 年焚毁。今天是北墙里的树林，地面上看不出基址；整组的位置是照文字推定的。',
+  },
 ];
 
 /** 把 HTML 界面接到应用上。api 由 main.js 提供 */
@@ -650,7 +733,7 @@ export function createUI(api) {
   // ---------- 机位 ----------
   const elViews = $('views');
   // 两个景区各一组机位，顶上两个页签切换（切过去就是那一片的第一个机位）
-  const ZONES = [['xyl', '西洋楼', 'hero'], ['jz', '中轴', 'jz'], ['fu', '福海', 'pdyt'], ['cy', '长春园', 'hjt'], ['xb', '西部', 'wfah']];
+  const ZONES = [['xyl', '西洋楼', 'hero'], ['jz', '中轴', 'jz'], ['fu', '福海', 'pdyt'], ['cy', '长春园', 'hjt'], ['xb', '西部', 'wfah'], ['xn', '北部', 'lxlc']];
   const elTabs = document.createElement('div');
   elTabs.className = 'row tabs';
   const tabs = {};
@@ -684,7 +767,7 @@ export function createUI(api) {
     lastZone = z;
     for (const k of Object.keys(tabs)) tabs[k].classList.toggle('on', k === z);
     const place = document.querySelector('.place');
-    if (place) place.textContent = z === 'jz' ? '圆明园 · 九州景区中轴' : z === 'fu' ? '圆明园 · 福海景区' : z === 'cy' ? '长春园 · 中式园林' : z === 'xb' ? '圆明园 · 西部' : '圆明园 · 长春园西洋楼';
+    if (place) place.textContent = z === 'jz' ? '圆明园 · 九州景区中轴' : z === 'fu' ? '圆明园 · 福海景区' : z === 'cy' ? '长春园 · 中式园林' : z === 'xb' ? '圆明园 · 西部' : z === 'xn' ? '圆明园 · 北部' : '圆明园 · 长春园西洋楼';
     for (const [vz, b] of viewButtons) b.style.display = vz === z ? '' : 'none';
   };
   showZone('xyl');
@@ -819,8 +902,8 @@ export function createUI(api) {
       const y = yearOf(p);
       const reg = api.region();
       const zone = api.zone();
-      const where = reg.startsWith('jz') ? reg : zone === 'fu' ? (api.high() ? 'fuhigh' : reg) : zone === 'cy' ? (api.high() ? 'cyhigh' : reg) : zone === 'xb' ? (api.high() ? 'xbhigh' : reg) : api.high() ? 'high' : reg;
-      gkey = zone === 'jz' ? (api.high() ? 'jzhigh' : reg) : zone === 'fu' ? (api.high() ? 'fuhigh' : reg) : zone === 'cy' ? (api.high() ? 'cyhigh' : reg) : zone === 'xb' ? (api.high() ? 'xbhigh' : reg) : api.high() ? 'high' : reg;
+      const where = reg.startsWith('jz') ? reg : zone === 'fu' ? (api.high() ? 'fuhigh' : reg) : zone === 'cy' ? (api.high() ? 'cyhigh' : reg) : zone === 'xb' ? (api.high() ? 'xbhigh' : reg) : zone === 'xn' ? (api.high() ? 'xnhigh' : reg) : api.high() ? 'high' : reg;
+      gkey = zone === 'jz' ? (api.high() ? 'jzhigh' : reg) : zone === 'fu' ? (api.high() ? 'fuhigh' : reg) : zone === 'cy' ? (api.high() ? 'cyhigh' : reg) : zone === 'xb' ? (api.high() ? 'xbhigh' : reg) : zone === 'xn' ? (api.high() ? 'xnhigh' : reg) : api.high() ? 'high' : reg;
       const role = (GUIDE[gkey] || {}).role || '';
       if (role !== lastRole) {
         lastRole = role;
@@ -838,7 +921,7 @@ export function createUI(api) {
       }
       if (y !== lastYear || where !== lastWhere) {
         lastWhere = where;
-        const eras = where.startsWith('jz') ? ERAS_JZ : where.startsWith('fu') ? ERAS_FU : where.startsWith('cy') ? ERAS_CY : where.startsWith('xb') ? ERAS_XB : ERAS;
+        const eras = where.startsWith('jz') ? ERAS_JZ : where.startsWith('fu') ? ERAS_FU : where.startsWith('cy') ? ERAS_CY : where.startsWith('xb') ? ERAS_XB : where.startsWith('xn') ? ERAS_XN : ERAS;
         const era = eras.find((e) => y >= e.until) || eras[eras.length - 1];
         const text = era === eras[0] ? TODAY[where] || era.text : era.text;
         if (text !== lastCaption) {
@@ -854,7 +937,9 @@ export function createUI(api) {
 
       // 标题跟着镜头走：看着西院时是海晏堂
       const hi = api.high();
-      const heading = zone === 'xb'
+      const heading = zone === 'xn'
+        ? (!hi && HEAD_XN[reg] ? HEAD_XN[reg][p < 0.5 ? 0 : 1] : p < 0.5 ? '圆明园北部遗址' : '圆明园北部')
+        : zone === 'xb'
         ? (!hi && HEAD_XB[reg] ? HEAD_XB[reg][p < 0.5 ? 0 : 1] : p < 0.5 ? '圆明园西部遗址' : '圆明园西部')
         : zone === 'cy'
         ? reg === 'cyhj' && !hi ? (p < 0.5 ? '含经堂遗址' : '含经堂 · 淳化轩') : reg === 'cyhy' && !hi ? (p < 0.5 ? '海岳开襟遗址' : '海岳开襟') : reg === 'cygm' && !hi ? (p < 0.5 ? '长春园宫门' : '长春园宫门 · 澹怀堂') : reg === 'cyfh' && !hi ? (p < 0.5 ? '法慧寺遗址' : '法慧寺 · 琉璃塔') : p < 0.5 ? '长春园遗址' : '长春园'
@@ -895,7 +980,7 @@ export function createUI(api) {
         const x = (tmp.x * 0.5 + 0.5) * width;
         const yy = (-tmp.y * 0.5 + 0.5) * height;
         // 长春园景区和西洋楼挨着：标了 zone 的只在本景区显示，长春园里也不显示别处的
-        const zoneOk = s.zone ? s.zone === api.zone() : api.zone() !== 'cy' && api.zone() !== 'xb';
+        const zoneOk = s.zone ? s.zone === api.zone() : api.zone() !== 'cy' && api.zone() !== 'xb' && api.zone() !== 'xn';
         let visible = zoneOk && tmp.z < 1 && tmp.z > -1 && x > 20 && x < width - 90 && yy > 70 && yy < height - 150 && playing === 0 && dist < 190;
         if (visible) {
           const w = 34 + s.name.length * 17;

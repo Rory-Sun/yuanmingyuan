@@ -15,6 +15,8 @@ import { X } from './layout.js';
  *   found  [[u0, v0, u1, v1], ...]   今天露在地面上的台基（卫星影像上量的外廓），做成一块块矮石台
  *   extra(c, b)  另外要搭的东西，c 是这一组的坐标系
  *   tiles { roofMat, ridgeMat }  这一组所有屋面换一种瓦（月地云居的灰瓦绿剪边）
+ *   foundLean  台基在遗址里歪多少（缺省随机歪一点；台面上还要填土的给一个极小的数，免得翘角）
+ *   tilt  这一组偏多少（缺省是西部的格网方向；北部景区另给）
  *   houses 的另给参数里 mats { 原材质: 换成的材质 }：这一座换一套材质（山高水长楼的素木）
  */
 /** fn 里搭的东西，材质照 map 换一遍（Builder.add 是所有构件的出口） */
@@ -31,7 +33,7 @@ function withMats(b, map, fn) {
   }
 }
 
-export function yard(pieces, { name, seed, origin, region, houses = [], walls = [], lang = [], pavs = [], found = [], wall = {}, phase = [0.24, 0.62], extra = null, tiles = null }) {
+export function yard(pieces, { name, seed, origin, region, houses = [], walls = [], lang = [], pavs = [], found = [], wall = {}, phase = [0.24, 0.62], extra = null, tiles = null, tilt = X.tilt, foundLean }) {
   pieces.phase(name, phase[0], phase[1]);
   pieces.phase(name + '-roof', phase[0] + 0.28, Math.min(0.9, phase[1] + 0.2));
   pieces.phase(name + 'l', phase[0] + 0.1, phase[1] + 0.08);
@@ -39,7 +41,7 @@ export function yard(pieces, { name, seed, origin, region, houses = [], walls = 
   pieces.phase(name + '-base', 0, 1);
   pieces.phase(name + '-now', 0.02, 0.18);
   const b = new Builder(pieces, { mat: 'stone', group: name, fate: 'rise', region, seed });
-  b.at({ x: origin[0], z: origin[1], ry: X.tilt }, (c) => {
+  b.at({ x: origin[0], z: origin[1], ry: tilt }, (c) => {
     for (const [t, u, v, f, lat = 0, more = {}] of houses) {
       const T = typeof t === 'string' ? TYPES[t] : t;
       const { two, mats, ...o } = more;
@@ -56,7 +58,7 @@ export function yard(pieces, { name, seed, origin, region, houses = [], walls = 
     for (const [u0, v0, u1, v1] of walls) yardWall(c, pieces, u0, v0, u1, v1, { group: name + 'l', h: 2.5, ...wall });
     for (const [u0, v0, u1, v1] of lang) corridor(c, pieces, u0, v0, u1, v1, { group: name + 'l' });
     for (const [u, v, o] of pavs) polyPavilion(c, pieces, u, v, { group: name, ...(tiles ? { roofMat: tiles.roofMat } : {}), ...o });
-    for (const [u0, v0, u1, v1] of found) c.box(u1 - u0, 0.8, v1 - v0, { x: (u0 + u1) / 2, y: -0.48, z: (v0 + v1) / 2, mat: 'stone', group: name + '-base', fate: 'survive', plain: true });
+    for (const [u0, v0, u1, v1] of found) c.box(u1 - u0, 0.8, v1 - v0, { x: (u0 + u1) / 2, y: -0.48, z: (v0 + v1) / 2, mat: 'stone', group: name + '-base', fate: 'survive', plain: true, ...(foundLean ? { lean: foundLean } : null) });
     if (extra) extra(c, b);
   });
   return b;
