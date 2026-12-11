@@ -65,16 +65,17 @@ export function plantSw(add, ground) {
     if (q < 0.86) return put('pine', x, z, rng.range(lo, hi - 1), life, rng, 0, far);
     return put('cypress', x, z, rng.range(lo - 1, hi - 3), life, rng, 0, far);
   };
-  const P = X.patch;
+  const P = { ...X.patch, x1: X.eastX }; // 这一片自己的范围（福海另种）
+  const PF = X.patch;
   const nearWater = (x, z, r) => Math.min(ground.landAt(x + r, z), ground.landAt(x - r, z), ground.landAt(x, z + r), ground.landAt(x, z - r));
 
   // ---- 四周的林子（细网格以外）：两个时代都在 ----
   const rng = new RNG(9301);
   let n = 0;
-  for (let i = 0; i < 30000 && n < 2200; i++) {
-    const x = rng.range(P.x0 - 260, P.x1 + 260);
+  for (let i = 0; i < 44000 && n < 2900; i++) {
+    const x = rng.range(PF.x0 - 260, PF.x1 + 220);
     const z = rng.range(P.z0 - 260, P.z1 + 260);
-    if (inBox(P, x, z)) continue;
+    if (inBox(PF, x, z)) continue;
     const d = density.fbm(x * 0.012 + 5, z * 0.012 + 9, 256, 3, 0.5) * 0.5 + 0.5;
     if (rng.next() > d * 1.3) continue;
     if (mixed(x, z, rng, [1, 1], 9, 16, true)) n++;
@@ -101,6 +102,14 @@ export function plantSw(add, ground) {
     if (r3.next() > 0.45 + d * 0.7) continue;
     const then = r3.chance(0.3);
     if (mixed(x, z, r3, [1, then ? 1 : 0], 9, 16)) n3++;
+  }
+  // ---- 福海的北岸和湖心三岛：两个时代都有的林子（远景，稀一些） ----
+  const r5 = new RNG(9305);
+  let n5 = 0;
+  for (let i = 0; i < 9000 && n5 < 420; i++) {
+    const x = r5.range(P.x1, PF.x1);
+    const z = r5.range(PF.z0, PF.z1);
+    if (mixed(x, z, r5, [1, 1], 9, 15, true)) n5++;
   }
   fixed = true;
   // ---- 盛时按位置种的松柏 ----

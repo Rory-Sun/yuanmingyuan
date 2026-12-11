@@ -14,7 +14,7 @@ import { yard, quad } from '../xb/kit.js';
  * 【遗址】今天这里是草地和树林；西面那条南北向的河还在。溪道和溪边的叠石"轮廓依稀可辨"（《圆明园水利文物遗迹研究》，转引），
  *   亭子的基址有没有露着，两种说法都有，没有查到发掘报告。
  * 【图】《四十景图·坐石临流》（1744 年，早于改建）：画面左下角水边一座小亭，旁边几间小房；北面一带土山，山上一座亭子，山前一座红栏木桥。
- * 【推定】亭子的位置取开放地图上"坐石临流"的标点（±15 米）；绕亭的溪是我照"溪水周环"画的（西面那条河分出南北两道溪，东头接舍卫城的护城河，
+ * 【推定】亭子的位置取开放地图上"坐石临流"的标点（±15 米）；绕亭的溪是我照"溪水周环"和画画的（西面那条河分出两道溪：北面一道从土山脚下的石头间下来，贴着亭子的西、南两面绕过去；南面一道直着往东；东头都接舍卫城的护城河，
  *   今天是干沟）；亭子的大小、旁边一座小房（照画）、溪边叠石的位置、北面土山和山上的亭子都是照画和文字配的。
  */
 const Z = { x: -1244, z: 442 };
@@ -30,20 +30,23 @@ export const zuoshi = {
   name: 'zuoshi',
   pave({ R }) {
     R.blur(0.5);
-    R.poly(quad(at, -10, -6, 13, 6));
+    R.poly(quad(at, -15.5, -7, -5.5, 7));
+    R.poly(quad(at, 3.5, -5.5, 12.5, 3.5));
     R.blur(0);
   },
   build(pieces) {
     const b = yard(pieces, {
       name: 'swzs', seed: 9301, origin: [Z.x, Z.z], region: 'swZs', tilt: W.tilt, phase: [0.3, 0.66],
       houses: [
-        ['B', -7, 0, 'w', 1], // 亭西的一座小房（照画）
+        ['B', -10.5, 0, 'w', 1], // 亭西的一座小房（照画），隔着溪
       ],
       // 兰亭：八角重檐，八根石柱
       pavs: [[8, -1, { sides: 8, r: 3.3, colH: 3.6, stories: 2, upper: 0.4, plinth: 0.6, colMat: 'marble' }]],
     });
     // 过溪的红栏木桥（往买卖街去）
     flatBridge(b, -1224.5, 440, { ry: W.tilt * 0 + 0.1, len: 14, w: 2.2, kind: 'wood', group: 'swzs', region: 'swZs' });
+    // 溪上一块石板（小房到亭子）
+    b.box(6, 0.24, 1.5, { x: -1242.3, y: -0.02, z: 438.5, mat: 'stone', group: 'swzs', region: 'swZs', plain: true });
     // 土山上的亭子
     polyPavilion(b, pieces, HILL.x, HILL.z, { sides: 6, r: 2.0, colH: 2.9, y: pieces.groundY(HILL.x, HILL.z) - 0.25, group: 'swzs', region: 'swZs' });
     // 溪边的叠石（"奇石峭列，为坻为碕"）

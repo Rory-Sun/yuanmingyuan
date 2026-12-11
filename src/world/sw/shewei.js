@@ -43,7 +43,7 @@ const RM = { R: 1.0, lift: 0.16, tone: 0.2, shade: 0.9, batter: 0.4 };
 const RAMMED = [
   [-HW - 2, -HL - 2.1, HW + 2, -HL + 2.1, 3.6], // 北墙
   [-HW - 2.1, -57, -HW + 2.1, -45, 3.0], [-HW - 2.1, -36, -HW + 2.1, 43, 3.4], // 西墙两截
-  [HW - 2.1, -68, HW + 2.1, -54, 2.8], [HW - 2.1, -48, HW + 2.1, -26, 3.2], [HW - 2.1, -8, HW + 2.1, 35, 3.6], // 东墙三截
+  [HW - 2.1, -68, HW + 2.1, -54, 2.8], [HW - 2.1, -48, HW + 2.1, -26, 3.2], [HW - 2.1, -8, HW + 2.1, 12, 3.6], // 东墙三截（最南一截的南头 2021 年塌了，见下）
 ];
 
 /** 这一带几组（舍卫城、买卖街、同乐园、坐石临流）共用的格子：原点在城圈当中，u 东、v 南 */
@@ -128,26 +128,53 @@ export const shewei = {
         // ---- 今天：南门城台的残基（三合土芯，残高一米出头）；北墙顶上 1960 年代加筑的靶挡 ----
         // 城台残基：门道两边各一块矮土台（顶上长了草），外面一圈 0.7 米宽的包边石。盛时包在砖城台里面
         const rb = { group: 'swsc-base', fate: 'survive', lean: 1e-6, plain: true };
-        const core = pieces.geo('sw-gate-core', () => {
-          // 一米见方的块：四壁是土色，顶上是草色（配带顶点色的 rammed 材质）
-          const g = new THREE.BoxGeometry(1, 1, 1, 6, 1, 6);
-          g.translate(0, 0.5, 0);
-          const n = g.attributes.position.count;
-          const col = new Float32Array(n * 3);
-          for (let i = 0; i < n; i++) {
-            const top = g.attributes.normal.getY(i) > 0.5;
-            const k = 0.9 + 0.1 * Math.sin(i * 12.9898);
-            col.set(top ? [0.5 * k, 0.6 * k, 0.33] : [0.86 * k, 0.84 * k, 0.78 * k], i * 3);
+        // 土墩：四边塌成缓坡、轮廓不齐（单位尺寸 1×1×1，用的时候按长宽高缩放）；坡上是土色，顶上长草（配带顶点色的 rammed 材质）
+        const core = [0, 1].map((k) => pieces.geo(`sw-gate-core-${k}`, () => {
+          const NX = 16;
+          const NZ = 26;
+          const g = new THREE.PlaneGeometry(1.3, 1.3, NX, NZ);
+          g.rotateX(-Math.PI / 2);
+          const P = g.attributes.position;
+          const col = new Float32Array(P.count * 3);
+          const hs = (a, b) => {
+            const v = Math.sin(a * 127.1 + b * 311.7 + k * 57.3) * 43758.5453;
+            return v - Math.floor(v);
+          };
+          for (let i = 0; i < P.count; i++) {
+            const x = P.getX(i);
+            const z = P.getZ(i);
+            // 离边多远（边线本身来回进出一点）；有一角塌得多
+            const wob = 0.022 * Math.sin(z * 9 + k * 2) + 0.02 * Math.sin(x * 11 + 1.3 + k) + 0.012 * Math.sin((x + z) * 31);
+            const sag = 0.12 * Math.max(0, 1 - Math.hypot(x - (k ? -0.5 : 0.5), z - 0.45) / 0.5);
+            const e = 0.5 - Math.max(Math.abs(x), Math.abs(z)) + wob - sag;
+            const t = Math.min(1, Math.max(0, e / 0.13));
+            const top = t * t * (3 - 2 * t);
+            const y = top * (0.88 + 0.1 * Math.sin(x * 6 + k * 3) * Math.sin(z * 5 + 0.6) + 0.05 * (hs(x * 40, z * 40) - 0.5)) - (e < 0 ? 0.06 : 0);
+            P.setY(i, Math.max(-0.06, y));
+            const kk = 0.9 + 0.12 * hs(x * 90, z * 90);
+            const gr = Math.min(1, Math.max(0, (top - 0.55) / 0.3)); // 顶上长草，坡上露土
+            col.set([(0.84 - 0.36 * gr) * kk, (0.8 - 0.22 * gr) * kk, (0.72 - 0.4 * gr) * kk], i * 3);
           }
           g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+          g.computeVertexNormals();
           return g;
+        }));
+        [-1, 1].forEach((s, k) => {
+          const w = (TW - GATE) / 2 - 0.6;
+          c.add(core[k], { x: s * (GATE / 2 + 0.2 + w / 2), y: -0.05, z: HL, sx: w, sy: 1.25, sz: TD - 1.0, mat: 'rammed', ...rb });
+          // 包边石：只剩几段，不成圈
+          const er = c.rng;
+          const edge = (len, x0, z0, alongX) => {
+            let t = -len / 2;
+            while (t < len / 2 - 0.5) {
+              const l = Math.min(len / 2 - t, er.range(0.9, 1.9));
+              if (er.chance(0.62)) c.box(alongX ? l - 0.06 : 0.62, er.range(0.22, 0.42), alongX ? 0.62 : l - 0.06, { x: x0 + (alongX ? t + l / 2 : er.range(-0.06, 0.06)), y: -0.12, z: z0 + (alongX ? er.range(-0.06, 0.06) : t + l / 2), mat: 'stone', ...rb });
+              t += l;
+            }
+          };
+          edge(TD - 0.4, s * (TW / 2 - 0.4), HL, false);
+          for (const t of [-1, 1]) edge((TW - GATE) / 2 - 0.2, s * (GATE / 2 + (TW - GATE) / 4 + 0.1), HL + t * (TD / 2 - 0.4), true);
         });
-        for (const s of [-1, 1]) {
-          const w = (TW - GATE) / 2 - 1.2;
-          c.add(core, { x: s * (GATE / 2 + 0.3 + w / 2), y: -0.3, z: HL, sx: w, sy: 1.25, sz: TD - 1.8, mat: 'rammed', ...rb });
-          c.box(0.7, 0.5, TD - 0.4, { x: s * (TW / 2 - 0.55), y: -0.2, z: HL, mat: 'stone', ...rb });
-          for (const t of [-1, 1]) c.box((TW - GATE) / 2 - 0.2, 0.5, 0.7, { x: s * (GATE / 2 + (TW - GATE) / 4 + 0.1), y: -0.2, z: HL + t * (TD / 2 - 0.55), mat: 'stone', ...rb });
-        }
         const gb = pieces.geo('sw-rammed-ba', () => rammedMound(66, 3.4, 4.6, { seed: 7.7, ...RM }));
         c.add(gb, { x: 0, y: 3.2, z: -HL, mat: 'rammed', group: 'swsc-now', fate: 'rubble' });
         // ---- 今天还立着的夯土墙心：盛时包在砖墙里面 ----
@@ -157,6 +184,8 @@ export const shewei = {
           const geo = pieces.geo(`sw-rammed-${i}`, () => rammedMound(ns ? v1 - v0 : u1 - u0, ns ? u1 - u0 : v1 - v0, h, { seed: 1.7 + i * 2.3, ...RM }));
           c.add(geo, { x: (u0 + u1) / 2, y: -0.05, z: (v0 + v1) / 2, ry: ns ? Math.PI / 2 : 0, mat: 'rammed', group: 'swsc-base', fate: 'survive', lean: 1e-6 });
         });
+        // 东墙南段：2021 年雨季塌了二十多米（海淀区 2022 年的通报），剩一道塌散的土垄。塌的是哪二十米通报没有说，放在最南一截的南头
+        c.add(core[0], { x: HW, y: -0.05, z: 23.5, sx: 8, sy: 1.5, sz: 25, mat: 'rammed', group: 'swsc-base', fate: 'survive', lean: 1e-6 });
       },
     });
   },

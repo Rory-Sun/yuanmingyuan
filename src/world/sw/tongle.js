@@ -10,7 +10,7 @@ import { SC } from './shewei.js';
  *   街西為抱樸草堂，街北度雙橋為舍衛城，前樹坊楔三」。《养吉斋丛录》：「演劇臺深、廣約十丈，凡三層」。
  * 【样式雷】（转引：圆明园管理处网站黄赛丰《圆明园戏场探微》、mhymy.com 上的样式雷图说明，尺寸按一尺 0.32 米折算）
  *   清音阁：三层，每面三间，明间 5.50 米、次间 4.51 米（约 14.5 米见方），台明高 0.96 米，下层柱高 4.42 米，地面到脊 23.94 米，卷棚歇山。
- *   扮戏楼：五间两层悬山，面宽 22.2 米、进深 6.4 米，贴在戏台南面。再南一座九间的南楼，面宽 32 米。
+ *   扮戏楼：五间两层（1744 年图上是悬山；后来的样式雷图标"下檐硬山、上檐歇山"，这里上檐做歇山），面宽 22.2 米、进深 6.4 米，贴在戏台南面。再南一座九间的南楼，面宽 32 米。
  *   看戏楼（同乐园殿）：工字形，前后两座五间两层的楼（每间 3.2 米，进深 5.12 米，前后廊各 1.28 米，台明 0.35 米）中间用三间穿堂连起来。
  *   东西转角配楼各十四间，两层，围着戏台前的院子。永日堂在东面另成一院。瓦的颜色没有查到。
  *   "十丈"和样式雷的 14.5 米对不上，这里照样式雷。
@@ -26,7 +26,10 @@ import { SC } from './shewei.js';
  */
 const { O, at } = SC;
 const AX = 42; // 同乐园的中轴离街心多远
-const SW = 8; // 铺面房的中线离街心多远
+const SW = 7.2; // 铺面房的中线离街心多远
+// 铺面房：开间 3.20 米、进深 4.80 米（贾珺照样式雷图推的），三间或五间
+const S3 = { bays: [3.2, 3.2, 3.2], deep: [3.6, 1.2], colH: 3.1, roof: 'yingshan', porch: 's', doors: [1] };
+const S5 = { bays: [3.2, 3.2, 3.2, 3.2, 3.2], deep: [3.6, 1.2], colH: 3.2, roof: 'yingshan', porch: 's', doors: [2] };
 const RV = 140; // "双桥"那条河
 W.boxes.swmm = { x0: -1196, x1: -1148, z0: 388, z1: 580 };
 W.boxes.swtl = { x0: -1148, x1: -1068, z0: 440, z1: 580 };
@@ -45,7 +48,7 @@ for (const [v0, v1, head] of [[102, RV - 6, -1], [RV + 6, 190, 1], [202, 259, 0]
   let v = v0;
   while (true) {
     const t = k % 3 === 1 ? 'A' : 'B';
-    const len = t === 'A' ? 18.4 : 11.8;
+    const len = t === 'A' ? 17.6 : 11.2;
     if (v + len > v1) break;
     rows.push([t, v + len / 2, k]);
     v += len + 0.5;
@@ -53,7 +56,7 @@ for (const [v0, v1, head] of [[102, RV - 6, -1], [RV + 6, 190, 1], [202, 259, 0]
   }
   rows.forEach(([t, v, kk], i) => {
     const bridge = (head === 1 && i === 0) || (head === -1 && i === rows.length - 1);
-    const T = bridge ? 'A' : t;
+    const T = bridge || t === 'A' ? S5 : S3;
     const more = bridge || kk % 4 === 2 ? two : { roof: 'xuanshan' };
     SHOPS.push([T, -SW, v, 'e', kk % 2, more], [T, SW, v, 'w', (kk + 1) % 2, more]);
   });
@@ -79,11 +82,26 @@ export const tongle = {
       name: 'swmm', seed: 9201, origin: [O.x, O.z], region: 'swMm', tilt: W.tilt, phase: [0.3, 0.68],
       houses: [
         ...SHOPS,
-        // 抱朴草堂：街西南的一个小院
-        ['A', -31, 214, 's', 0], ['B', -41, 229, 'e', 0],
+        // 抱朴草堂：街西南，三间倒座（朝北）的草房，素木不油饰
+        [{ bays: [3.3, 3.6, 3.3], deep: [4.4, 1.3], colH: 3.0, roof: 'xuanshan', porch: 's', doors: [1] }, -31, 224, 'n', 0, { roofMat: 'meadow', ridgeMat: 'meadow', mats: { wood: 'woodBare', lattice: 'latticeBare', caihuaSu: 'woodBare', caihua: 'woodBare' } }],
       ],
-      walls: ringWall(-48, 202, -14, 238, [['e', 220, 2.8]]),
+      // 草堂西面的一座方亭
+      pavs: [[-43.5, 221, { sides: 4, r: 2.3, colH: 2.8, plinth: 0.3 }]],
       extra(c) {
+        // 草堂四周的竹篱（"竹药栏"），东面留一个口
+        const fence = (u0, v0, u1, v1) => {
+          const len = Math.hypot(u1 - u0, v1 - v0);
+          const ry = -Math.atan2(v1 - v0, u1 - u0);
+          const o = { mat: 'bamboo', group: 'swmm', plain: true, noShadow: true };
+          for (const y of [0.45, 0.95]) c.box(len, 0.05, 0.05, { x: (u0 + u1) / 2, y, z: (v0 + v1) / 2, ry, ...o });
+          const m = Math.round(len / 1.2);
+          for (let i = 0; i <= m; i++) c.box(0.06, 1.1, 0.06, { x: u0 + ((u1 - u0) * i) / m, y: 0, z: v0 + ((v1 - v0) * i) / m, ...o });
+        };
+        fence(-48, 210, -16, 210);
+        fence(-48, 236, -16, 236);
+        fence(-48, 210, -48, 236);
+        fence(-16, 210, -16, 219);
+        fence(-16, 224, -16, 236);
         // 双桥：并排两座带踏跺的木板桥
         for (const s of [-1, 1]) flatBridge(c, s * 2.4, RV, { ry: Math.PI / 2, len: 12, w: 2.4, kind: 'wood', group: 'swmml' });
         // 丁字街口的三座牌坊
@@ -103,9 +121,9 @@ export const tongle = {
         [KX, AX, 182, 's', 1, { ...two, plinth: 0.35 }],
         [{ bays: [3.84, 3.84, 3.84], deep: [0.9, 1.4, 0.9], colH: 3.4 }, AX, 172.4, 'e', 0, { ...two, plinth: 0.36, stairs: [] }],
         // 清音阁：三层戏台，朝北；南面贴着扮戏楼，再南是九间的南楼
-        [STAGE, AX, 214, 'n', 1, { two: true, n: 3, upOpen: true, downOpen: true, plinth: 0.96, stairs: [] }],
-        [{ bays: [4.2, 4.5, 4.8, 4.5, 4.2], deep: [1.6, 3.2, 1.6], colH: 3.6 }, AX, 224.6, 'n', 0, { ...two, plinth: 0.95, stairs: [] }],
-        [{ bays: Array(9).fill(3.556), deep: [1.2, 3.52, 1.2], colH: 3.2 }, AX, 238, 'n', 0, { ...two, plinth: 0.42 }],
+        [STAGE, AX, 214, 'n', 1, { two: true, n: 3, upOpen: true, downOpen: true, plinth: 0.96, stairs: [], upColH: [3.71, 2.72], wells: 3.4 }],
+        [{ bays: [4.2, 4.5, 4.8, 4.5, 4.2], deep: [1.6, 3.2, 1.6], colH: 3.6 }, AX, 224.6, 'n', 0, { two: true, top: 'xieshan', plinth: 0.95, stairs: [] }],
+        [{ bays: Array(9).fill(3.556), deep: [1.2, 3.52, 1.2], colH: 3.2 }, AX, 238, 'n', 0, { two: true, top: 'xieshan', plinth: 0.42 }],
         // 东西转角配楼：各十四间（南北向十间，北头转角四间接到看戏楼两端）
         [GAL(10), AX - 23.4, 202, 'e', 0, { ...two, plinth: 0.35, stairs: [] }], [GAL(10), AX + 23.4, 202, 'w', 0, { ...two, plinth: 0.35, stairs: [] }],
         [GAL(4), AX - 15.4, 182.6, 's', 0, { ...two, plinth: 0.34, stairs: [] }], [GAL(4), AX + 15.4, 182.6, 's', 0, { ...two, plinth: 0.34, stairs: [] }],

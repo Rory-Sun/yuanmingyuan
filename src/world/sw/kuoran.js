@@ -96,8 +96,12 @@ export const kuoran = {
       },
     });
 
-    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
-    const put = (b, x, z, sc, up = 0) => b.add(stones[b.rng.int(0, 2)], { x, y: pieces.groundY(x, z) - 0.5 + up, z, sx: sc * b.rng.range(0.9, 1.3), sy: sc * b.rng.range(0.7, 1.2), sz: sc * b.rng.range(0.9, 1.3), ry: b.rng.range(0, 6.28) });
+    const stones = [0, 1, 2, 3, 4, 5].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
+    const put = (b, x, z, sc, up = 0) => {
+      const peak = b.rng.chance(0.12); // 间或立一块瘦高的峰石
+      const f = peak ? 0.82 : 1;
+      b.add(stones[b.rng.int(0, 5)], { x, y: pieces.groundY(x, z) - 0.5 + up, z, sx: sc * f * b.rng.range(0.9, 1.3), sy: sc * (peak ? b.rng.range(1.25, 1.6) : b.rng.range(0.7, 1.2)), sz: sc * f * b.rng.range(0.9, 1.3), ry: b.rng.range(0, 6.28), rz: b.rng.range(-0.12, 0.12) });
+    };
     // ---- 今天还在的叠石：池北一带、池东一带 ----
     const bs = new Builder(pieces, { mat: 'taihu', group: 'swkr-base', fate: 'survive', region: 'swKr', seed: 9502 });
     for (let i = 0; i < 110; i++) put(bs, bs.rng.range(-1086, -1008), bs.rng.range(136, 149.5), bs.rng.range(1.3, 2.8));

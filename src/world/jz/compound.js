@@ -84,7 +84,7 @@ function storey(c, pieces, o) {
   const all = bays.map((_, i) => i);
   const base = level === 0
     ? { colH, plinth, doors: all.length > 2 ? all.slice(1, -1) : all, backDoors: [Math.floor(bays.length / 2)], stairs, ...(o.downOpen ? { open: true, sideWalls: false, doors: all, backDoors: all } : {}) }
-    : { colH: colH - 0.3, plinth: 0.75, out: 0.35, doors: all, backDoors: all, ...(upOpen ? { open: true, sideWalls: false } : {}) };
+    : { colH: o.upColH ? o.upColH[level - 1] : colH - 0.3, plinth: 0.75, out: 0.35, doors: all, backDoors: all, ...(upOpen ? { open: true, sideWalls: false } : {}) };
   const r = hall(c, pieces, {
     group, bays, deep, roof: last ? top : 'xieshan', porch: 'sn', over: 1.2, rows: last ? 6 : 5, tile: 0.46, paint: 'su', lattice,
     // 琉璃瓦的楼（roofMat）：腰檐也用同一种瓦；ridgeMat 给脊
@@ -93,6 +93,33 @@ function storey(c, pieces, o) {
     ...base,
   });
   if (level > 0) c.at({ y: r.y0 }, (q) => balustrade(q, r.W + 0.5, r.D + 0.5, { group, h: 0.95 }));
+  // 戏台（wells = 四角的井离台心多远）。寿台（底层）台面上六块地井的盖板：当中一大，四角和台后五小；
+  // 禄台（二层）地面是寿台的天花，七个天井：当中的中井、左右两条细长的"云渡"、四角四个小的；福台（三层）当中是中井，四角方柱架着木架
+  if (o.wells) {
+    const w = { group, plain: true, noShadow: true };
+    const g = o.wells;
+    c.at({ y: r.y0 }, (q) => {
+      const pad = (sx, sz, x, z, mat) => q.box(sx, 0.04, sz, { x, y: 0.004, z, mat, ...w });
+      if (level === 0) {
+        for (const [i, j, sz] of [[0, 0, 2.2], [-1, -1, 1.2], [1, -1, 1.2], [-1, 1, 1.2], [1, 1, 1.2], [0, -1, 1.2]]) {
+          pad(sz, sz, i * g, j * g, 'woodBare');
+          for (const t of [-1, 1]) q.box(sz + 0.12, 0.05, 0.08, { x: i * g, y: 0.004, z: j * g + t * (sz / 2 + 0.02), mat: 'wood', ...w });
+        }
+      } else if (level === 1) {
+        pad(2.6, 2.6, 0, 0, 'soffit');
+        balustrade(q, 2.9, 2.9, { group, h: 0.6 });
+        for (const t of [-1, 1]) pad(0.9, 3.4, t * g, 0, 'soffit');
+        for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) pad(1.0, 1.0, i * g, j * g, 'soffit');
+      } else {
+        pad(2.4, 2.4, 0, 0, 'soffit');
+        for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) q.box(0.3, 2.0, 0.3, { x: i * 1.35, z: j * 1.35, mat: 'wood', group, plain: true });
+        for (const t of [-1, 1]) {
+          q.box(3.0, 0.22, 0.22, { y: 2.0, z: t * 1.35, mat: 'wood', group, plain: true });
+          q.box(0.22, 0.22, 3.0, { x: t * 1.35, y: 2.0, mat: 'wood', group, plain: true });
+        }
+      }
+    });
+  }
   if (last) return;
   // upBays：上一层的开间另给（比如上下天光楼下五间、楼上三间）
   const nb = level === 0 && o.upBays ? o.upBays : bays.map((w, i) => (i === 0 || i === bays.length - 1 ? Math.max(0.9, w - 0.2) : w));
