@@ -89,8 +89,27 @@ const ERAS_XN = [
   { until: 0, text: '雍正年间，在园子北部建起田字房（澹泊宁静，雍正五年 · 1727 年以前建成）、耕织轩、多稼轩几处农家景色和看荷花的濂溪乐处。' },
 ];
 
+// 舍卫城一带一套
+const ERAS_SW = [
+  { until: 1977, text: '今日 · 遗址公园。' },
+  { until: 1901, text: '二十世纪：舍卫城的城砖在 1921–1922 年被驻军拆走，只剩三合土夯的墙心；北墙 1960 年代被加高成打靶的靶挡。兰亭碑和八根石柱先后移到今天的中山公园。' },
+  { until: 1861, text: '光绪二十六年（1900 年），躲过 1860 年大火的廓然大公等处被拆抢一空；1882 年前后的照片上还在的舍卫城南门，到这时也没有了。' },
+  { until: 1859, text: '咸丰十年（1860 年）十月，英法联军劫掠圆明园，继而纵火；这一带的殿宇、戏楼和铺面大多毁在这场火里，廓然大公一组躲过了。' },
+  { until: 1778, text: '乾隆四十四年（1779 年），兰亭八柱帖集成；坐石临流的亭子改成八角重檐，换上八根刻着兰亭帖的石柱。' },
+  { until: 1753, text: '乾隆十九年（1754 年）起，廓然大公的北半部重新叠山理水，次年挂匾，乾隆为它题了八景诗。' },
+  { until: 0, text: '雍正初年，在后湖东北建起舍卫城、同乐园（雍正四年已见于档案）和一条买卖街；西峰秀色建于雍正六年（1728 年），是雍正最爱住的地方之一。' },
+];
+
 // "今日"那一句跟着镜头所在的一组走：石屏风是大水法的事，不该挂在别处的标题底下
 const TODAY = {
+  sw: '今日 · 遗址公园。舍卫城的三面夯土城墙还立着，南面是一大片草地；廓然大公的池子和叠石还在；同乐园的位置上是一组现代院落。',
+  swhigh: '今日 · 遗址公园。舍卫城的三面夯土城墙还立着，南面是一大片草地；廓然大公的池子和叠石还在；同乐园的位置上是一组现代院落。',
+  swsc: '今日 · 遗址公园。舍卫城的北、东、西三面夯土墙心还立着，各断成两三截；城砖 1921–1922 年被拆走，南墙和城门没有了，城圈里是空地。',
+  swmm: '今日 · 遗址公园。买卖街一线是草地上一条南北向的路，地面上看不出铺面房的基址。',
+  swtl: '今日 · 遗址公园。同乐园的位置上是一组现代院落，看不出戏楼的基址。',
+  swzs: '今日 · 遗址公园。坐石临流一带是草地和树林，溪道和叠石的轮廓还认得出；兰亭的八根石柱和兰亭碑今在中山公园。',
+  swxf: '今日 · 遗址公园。西峰秀色清理展示出两块基址，东面一块上看得见柱网；河西小匡庐的叠石还在。',
+  swkr: '今日 · 遗址公园。廓然大公的池子还在，池北、池东的叠石还在；南岸伸进水里的是今天的木栈台。',
   xn: '今日 · 遗址公园。圆明园北部的河湖还在，几乎全是树林；东北角是苗圃，东面有几排现代的房子。',
   xnhigh: '今日 · 遗址公园。圆明园北部的河湖还在，几乎全是树林；东北角是苗圃，东面有几排现代的房子。',
   xnlx: '今日 · 遗址公园。濂溪乐处的湖还在，夏天满湖荷花；岛上露着几座殿的台基，岛东水上有一圈近年修的曲廊平台。',
@@ -149,6 +168,16 @@ const HEAD_XN = {
   xnsm: ['水木明瑟遗址', '水木明瑟'],
   xnys: ['映水兰香遗址', '映水兰香'],
   xndj: ['多稼如云遗址', '多稼如云'],
+};
+
+// 舍卫城一带各处的标题：[今天, 盛时]
+const HEAD_SW = {
+  swsc: ['舍卫城遗址', '舍卫城'],
+  swmm: ['买卖街遗址', '买卖街'],
+  swtl: ['同乐园遗址', '同乐园 · 清音阁'],
+  swzs: ['坐石临流遗址', '坐石临流 · 兰亭'],
+  swxf: ['西峰秀色遗址', '西峰秀色'],
+  swkr: ['廓然大公遗址', '廓然大公 · 双鹤斋'],
 };
 
 // ---------- 景点 ----------
@@ -680,6 +709,61 @@ const SPOTS = [
     then: '"濓溪樂處迤北對河外稻塍者為多稼如雲，正宇五楹，前宇為芰荷香"。北墙里对着稻田的一处小院；"坡有桃，沼有蓮……隔垣一方，鱗塍參差"。',
     now: '1860 年焚毁。今天是北墙里的树林，地面上看不出基址；整组的位置是照文字推定的。',
   },
+  // ---- 舍卫城一带（zone: 'sw'） ----
+  {
+    name: '舍卫城',
+    zone: 'sw',
+    at: [-1188, 12, 305],
+    fly: { pos: [-1172, 9, 418], tgt: [-1182, 6, 372] },
+    when: '雍正初年（雍正五年 · 1727 年已有）',
+    then: '"街北度雙橋為舍衛城，前樹坊楔三，城南面為多寶閣，内為山門，正殿為壽國壽民，後為仁慈殿，又後為普福宫，城北為最勝閣"。园子里一座带城墙、城门的小城，名字取自佛经里的舍卫国；城里是佛殿，藏历年进献的佛像（"数十万尊"只见于转述）。南门城台宽 15.4 米、进深 12.6 米，是 2019 年发掘量的；城圈东西约 88 米是我照残墙量的（公园说明牌写 110 米）；城墙的高、城里各殿的大小是推定的。',
+    now: '北、东、西三面三合土夯的墙心还立着，各断成两三截，残高三四米；城砖 1921–1922 年被驻军拆走。北墙顶上高出来的一截是 1960 年代加筑的靶挡。南门 2019 年发掘过，城台残高一米出头。',
+  },
+  {
+    name: '同乐园',
+    zone: 'sw',
+    at: [-1121, 26, 512],
+    fly: { pos: [-1141, 12, 487], tgt: [-1121, 9, 512] },
+    when: '雍正初年（雍正四年 · 1726 年已见于档案）',
+    then: '"同樂園，前後樓各五楹，南向，其前為清音閣，北向，東為永日堂"。园里最大的戏园子：皇帝在北面的楼里朝南坐，对面是朝北的三层大戏台清音阁。清音阁每面三间、约 14.5 米见方、到脊高近 24 米，看戏楼是工字形的两座五间楼，这些尺寸出自样式雷图（转引）；瓦的颜色没有查到，这里用灰瓦。',
+    now: '1860 年焚毁。今天这里是一组现代院落，看不出基址。',
+  },
+  {
+    name: '舍卫城买卖街',
+    zone: 'sw',
+    at: [-1166, 9, 484],
+    fly: { pos: [-1158, 7, 556], tgt: [-1170, 4, 460] },
+    when: '雍正年间',
+    then: '"中有南北長街，街西為抱樸草堂，街北度雙橋為舍衛城"。同乐园西面一条仿市井的铺面街，被河上的"双桥"截成南街、北街，北头到舍卫城门前分出东、西两条短街。逢年节由太监扮成商贩开市，皇帝后妃来逛 —— 这是后人的转述。《四十景图·坐石临流》上画着这条街：两边连排的铺面房，有两层的，也有单层的。',
+    now: '1860 年焚毁。今天是草地上一条南北向的路，地面上看不出铺面房的基址；"双桥"底下那条河已经填平。',
+  },
+  {
+    name: '坐石临流',
+    zone: 'sw',
+    at: [-1237, 9, 441],
+    fly: { pos: [-1228, 6, 462], tgt: [-1237, 3, 441] },
+    when: '雍正年间建；乾隆四十四年 · 1779 年改亭',
+    then: '"溪水周環，軒宇三楹，西向"；"仄澗中潨泉奔匯，奇石峭列……可以漱齒，可以泛觴，作亭據勝處"。仿绍兴兰亭曲水流觞的一处。早先是一座三间的重檐敞亭；1779 年兰亭八柱帖集成，亭子改成八角重檐，换了八根石柱，每根刻一种帖 —— 就是"兰亭八柱"。这里做的是改亭以后的样子。',
+    now: '1860 年焚毁。兰亭碑和八根石柱先后移到中山公园（经过各家说法不一），今天在公园的"景自天成"亭里；原址是草地和树林，溪道和叠石的轮廓还认得出。',
+  },
+  {
+    name: '西峰秀色',
+    zone: 'sw',
+    at: [-1258, 10, 158],
+    fly: { pos: [-1300, 16, 200], tgt: [-1262, 4, 157] },
+    when: '雍正六年 · 1728 年',
+    then: '"有室臨河，西向，為西峰秀色，河西松巒峻峙，為小匡廬"。一座朝西敞开的轩，对着河对岸的石山和远处的西山；"嵦地高軒架木為……不雕不斵太古意"。乾隆注："是地軒爽明敞，户對西山，皇考最愛居此"。后面是含韵斋，"周植玉蘭十餘本"。',
+    now: '1860 年焚毁。今天清理展示出两块基址；河道还在，河西小匡庐的叠石保存得比较完整，瀑布没有了。',
+  },
+  {
+    name: '廓然大公',
+    zone: 'sw',
+    at: [-1047, 10, 222],
+    fly: { pos: [-1030, 12, 250], tgt: [-1055, 3, 185] },
+    when: '雍正年间建；乾隆十九年 · 1754 年起改建北半部',
+    then: '"正宇七楹，前為雙鶴齋，西北為規月橋，東北為綺吟堂"。一池水，南岸是房子，北岸一带叠石假山。乾隆："後鑿曲池，有蒲菡萏，長夏高啟北窗，水香拂拂"。规月桥"跨湖為橋，圓如半璧，映水則為滿月，繚以長廊"；山顶的启秀亭"孤標秀出"。北岸的山池仿无锡寄畅园，是后人的考证。',
+    now: '这一组躲过了 1860 年的火，1900 年被毁。池子还在，池北、池东的叠石还在，是三园里留存较多的一处假山；遗址 2013 年整修过。',
+  },
 ];
 
 /** 把 HTML 界面接到应用上。api 由 main.js 提供 */
@@ -733,7 +817,7 @@ export function createUI(api) {
   // ---------- 机位 ----------
   const elViews = $('views');
   // 两个景区各一组机位，顶上两个页签切换（切过去就是那一片的第一个机位）
-  const ZONES = [['xyl', '西洋楼', 'hero'], ['jz', '中轴', 'jz'], ['fu', '福海', 'pdyt'], ['cy', '长春园', 'hjt'], ['xb', '西部', 'wfah'], ['xn', '北部', 'lxlc']];
+  const ZONES = [['xyl', '西洋楼', 'hero'], ['jz', '中轴', 'jz'], ['fu', '福海', 'pdyt'], ['cy', '长春园', 'hjt'], ['xb', '西部', 'wfah'], ['xn', '北部', 'lxlc'], ['sw', '舍卫城', 'swc']];
   const elTabs = document.createElement('div');
   elTabs.className = 'row tabs';
   const tabs = {};
@@ -767,7 +851,7 @@ export function createUI(api) {
     lastZone = z;
     for (const k of Object.keys(tabs)) tabs[k].classList.toggle('on', k === z);
     const place = document.querySelector('.place');
-    if (place) place.textContent = z === 'jz' ? '圆明园 · 九州景区中轴' : z === 'fu' ? '圆明园 · 福海景区' : z === 'cy' ? '长春园 · 中式园林' : z === 'xb' ? '圆明园 · 西部' : z === 'xn' ? '圆明园 · 北部' : '圆明园 · 长春园西洋楼';
+    if (place) place.textContent = z === 'jz' ? '圆明园 · 九州景区中轴' : z === 'fu' ? '圆明园 · 福海景区' : z === 'cy' ? '长春园 · 中式园林' : z === 'xb' ? '圆明园 · 西部' : z === 'xn' ? '圆明园 · 北部' : z === 'sw' ? '圆明园 · 舍卫城一带' : '圆明园 · 长春园西洋楼';
     for (const [vz, b] of viewButtons) b.style.display = vz === z ? '' : 'none';
   };
   showZone('xyl');
@@ -902,8 +986,8 @@ export function createUI(api) {
       const y = yearOf(p);
       const reg = api.region();
       const zone = api.zone();
-      const where = reg.startsWith('jz') ? reg : zone === 'fu' ? (api.high() ? 'fuhigh' : reg) : zone === 'cy' ? (api.high() ? 'cyhigh' : reg) : zone === 'xb' ? (api.high() ? 'xbhigh' : reg) : zone === 'xn' ? (api.high() ? 'xnhigh' : reg) : api.high() ? 'high' : reg;
-      gkey = zone === 'jz' ? (api.high() ? 'jzhigh' : reg) : zone === 'fu' ? (api.high() ? 'fuhigh' : reg) : zone === 'cy' ? (api.high() ? 'cyhigh' : reg) : zone === 'xb' ? (api.high() ? 'xbhigh' : reg) : zone === 'xn' ? (api.high() ? 'xnhigh' : reg) : api.high() ? 'high' : reg;
+      const where = reg.startsWith('jz') ? reg : zone === 'fu' ? (api.high() ? 'fuhigh' : reg) : zone === 'cy' ? (api.high() ? 'cyhigh' : reg) : zone === 'xb' ? (api.high() ? 'xbhigh' : reg) : zone === 'xn' ? (api.high() ? 'xnhigh' : reg) : zone === 'sw' ? (api.high() ? 'swhigh' : reg) : api.high() ? 'high' : reg;
+      gkey = zone === 'jz' ? (api.high() ? 'jzhigh' : reg) : zone === 'fu' ? (api.high() ? 'fuhigh' : reg) : zone === 'cy' ? (api.high() ? 'cyhigh' : reg) : zone === 'xb' ? (api.high() ? 'xbhigh' : reg) : zone === 'xn' ? (api.high() ? 'xnhigh' : reg) : zone === 'sw' ? (api.high() ? 'swhigh' : reg) : api.high() ? 'high' : reg;
       const role = (GUIDE[gkey] || {}).role || '';
       if (role !== lastRole) {
         lastRole = role;
@@ -921,7 +1005,7 @@ export function createUI(api) {
       }
       if (y !== lastYear || where !== lastWhere) {
         lastWhere = where;
-        const eras = where.startsWith('jz') ? ERAS_JZ : where.startsWith('fu') ? ERAS_FU : where.startsWith('cy') ? ERAS_CY : where.startsWith('xb') ? ERAS_XB : where.startsWith('xn') ? ERAS_XN : ERAS;
+        const eras = where.startsWith('jz') ? ERAS_JZ : where.startsWith('fu') ? ERAS_FU : where.startsWith('cy') ? ERAS_CY : where.startsWith('xb') ? ERAS_XB : where.startsWith('xn') ? ERAS_XN : where.startsWith('sw') ? ERAS_SW : ERAS;
         const era = eras.find((e) => y >= e.until) || eras[eras.length - 1];
         const text = era === eras[0] ? TODAY[where] || era.text : era.text;
         if (text !== lastCaption) {
@@ -937,7 +1021,9 @@ export function createUI(api) {
 
       // 标题跟着镜头走：看着西院时是海晏堂
       const hi = api.high();
-      const heading = zone === 'xn'
+      const heading = zone === 'sw'
+        ? (!hi && HEAD_SW[reg] ? HEAD_SW[reg][p < 0.5 ? 0 : 1] : p < 0.5 ? '舍卫城一带遗址' : '舍卫城一带')
+        : zone === 'xn'
         ? (!hi && HEAD_XN[reg] ? HEAD_XN[reg][p < 0.5 ? 0 : 1] : p < 0.5 ? '圆明园北部遗址' : '圆明园北部')
         : zone === 'xb'
         ? (!hi && HEAD_XB[reg] ? HEAD_XB[reg][p < 0.5 ? 0 : 1] : p < 0.5 ? '圆明园西部遗址' : '圆明园西部')
@@ -980,7 +1066,7 @@ export function createUI(api) {
         const x = (tmp.x * 0.5 + 0.5) * width;
         const yy = (-tmp.y * 0.5 + 0.5) * height;
         // 长春园景区和西洋楼挨着：标了 zone 的只在本景区显示，长春园里也不显示别处的
-        const zoneOk = s.zone ? s.zone === api.zone() : api.zone() !== 'cy' && api.zone() !== 'xb' && api.zone() !== 'xn';
+        const zoneOk = s.zone ? s.zone === api.zone() : api.zone() !== 'cy' && api.zone() !== 'xb' && api.zone() !== 'xn' && api.zone() !== 'sw';
         let visible = zoneOk && tmp.z < 1 && tmp.z > -1 && x > 20 && x < width - 90 && yy > 70 && yy < height - 150 && playing === 0 && dist < 190;
         if (visible) {
           const w = 34 + s.name.length * 17;

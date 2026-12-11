@@ -63,9 +63,10 @@ function moundGeo(wx, wz, h, { slope = 2, seed = 1 } = {}) {
 /**
  * 三合土夯筑的高台残体：一层层夯上去的，风化以后层与层之间凹进去，立面上是一道道水平的层理；
  * 壁面近乎直立、略有收分，顶上平、长了草。收在 wx × wz × h 的方盒子以内。带顶点色（配 materials.rammed）。
+ * wx 要明显比 wz 长（顶面是往中线上收的）。R 四角的圆角；lift 每层最薄多少（最厚是它的两倍）；tone 层与层成色差多少；
+ * shade 每层下沿压暗到多少；batter 收分。默认值是海晏堂那座大台子的；薄墙用小一些的 R 和 lift。
  */
-function rammedMound(wx, wz, h, { seed = 1 } = {}) {
-  const R = 1.9; // 四角的圆角
+export function rammedMound(wx, wz, h, { seed = 1, R = 1.9, lift = 0.3, tone: toneVar = 0.4, shade = 0.8, batter = 0.6 } = {}) {
   const pos = [];
   const col = [];
   const idx = [];
@@ -104,7 +105,7 @@ function rammedMound(wx, wz, h, { seed = 1 } = {}) {
   }
   // 每一层的厚度不一样（一版夯土三四十厘米上下）
   const lifts = [0];
-  for (let k = 0; lifts[lifts.length - 1] < h - 0.2; k++) lifts.push(Math.min(h, lifts[lifts.length - 1] + 0.3 + hash(k + 7) * 0.3));
+  for (let k = 0; lifts[lifts.length - 1] < h - 0.2; k++) lifts.push(Math.min(h, lifts[lifts.length - 1] + lift + hash(k + 7) * lift));
   lifts[lifts.length - 1] = h;
   const N = lifts.length - 1;
   // 层线不是水平的直线：整体有一点起伏
@@ -114,7 +115,7 @@ function rammedMound(wx, wz, h, { seed = 1 } = {}) {
     const f = k / N;
     const gully = Math.max(0, n1(sd * 0.36, 3.0) - 0.22) * 1.5 * f * f; // 雨水从顶上冲下来的沟，越往上越深
     const slump = Math.max(0, n1(sd * 0.11, 11.0) - 0.3) * 1.2 * f; // 成片剥落的地方
-    return Math.min(R - 0.25, 0.08 + 0.6 * f ** 1.6 + 0.1 * n1(sd * 0.5, k * 0.9) + 0.06 * n1(sd * 2.3, k * 3.1) + gully + slump + hash(k) * 0.1);
+    return Math.min(R - 0.25, 0.08 + batter * f ** 1.6 + 0.1 * n1(sd * 0.5, k * 0.9) + 0.06 * n1(sd * 2.3, k * 3.1) + gully + slump + hash(k) * 0.1);
   };
   const ring = (y, insetOf, c) => {
     const b0 = pos.length / 3;
@@ -138,11 +139,11 @@ function rammedMound(wx, wz, h, { seed = 1 } = {}) {
     const last = k === N - 1;
     const y0 = (i) => lifts[k] + wave(i, k);
     const y1 = last ? topY : (i) => lifts[k + 1] + wave(i, k + 1);
-    const tone = 0.74 + 0.4 * hash(k + 40); // 每一层土的成色不一样
-    const groove = 0.03 + 0.07 * hash(k + 90); // 层缝有深有浅，有的几乎看不出
+    const tone = 0.94 - toneVar / 2 + toneVar * hash(k + 40); // 每一层土的成色不一样
+    const groove = (0.03 + 0.07 * hash(k + 90)) * Math.min(1, lift / 0.3); // 层缝有深有浅，有的几乎看不出
     const streak = (i) => 0.9 + 0.12 * n1(base[i].s * 0.9, 5.0); // 顺着墙面往下淌的水痕
     const cTop = (i) => [tone * 1.04 * streak(i), tone * 1.02 * streak(i), tone * 0.97 * streak(i)];
-    const cBot = (i) => [tone * 0.8 * streak(i), tone * 0.78 * streak(i), tone * 0.74 * streak(i)];
+    const cBot = (i) => [tone * shade * streak(i), tone * (shade - 0.02) * streak(i), tone * (shade - 0.06) * streak(i)];
     const a = ring(y0, (i) => insetAt(i, k) + groove, cBot);
     const m = ring((i) => y0(i) + (y1(i) - y0(i)) * 0.3, (i) => insetAt(i, k), cTop);
     const b2 = ring(y1, (i) => insetAt(i, k) + (last ? 0.1 : 0.015), cTop);

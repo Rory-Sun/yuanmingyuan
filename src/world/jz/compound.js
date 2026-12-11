@@ -83,7 +83,7 @@ function storey(c, pieces, o) {
   const last = level === n - 1;
   const all = bays.map((_, i) => i);
   const base = level === 0
-    ? { colH, plinth, doors: all.length > 2 ? all.slice(1, -1) : all, backDoors: [Math.floor(bays.length / 2)], stairs }
+    ? { colH, plinth, doors: all.length > 2 ? all.slice(1, -1) : all, backDoors: [Math.floor(bays.length / 2)], stairs, ...(o.downOpen ? { open: true, sideWalls: false, doors: all, backDoors: all } : {}) }
     : { colH: colH - 0.3, plinth: 0.75, out: 0.35, doors: all, backDoors: all, ...(upOpen ? { open: true, sideWalls: false } : {}) };
   const r = hall(c, pieces, {
     group, bays, deep, roof: last ? top : 'xieshan', porch: 'sn', over: 1.2, rows: last ? 6 : 5, tile: 0.46, paint: 'su', lattice,
@@ -261,7 +261,7 @@ export function polyRoofGeometry(sides, rTop = 0) {
 /**
  * 多角亭（六角、八角）：一圈柱子、檐枋、攒尖顶、宝顶。sides 边数，r 柱圈半径；stories = 2 时下层多一圈腰檐、上层收进去
  */
-export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, group, region, plinth = 0.5, stories = 1, y = 0, walls = false, roofMat = 'tileGreyRoof', upper = 0.85, fate = 'rise', plinthMat = 'stone', wallBays = 0 } = {}) {
+export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, group, region, plinth = 0.5, stories = 1, y = 0, walls = false, roofMat = 'tileGreyRoof', upper = 0.85, fate = 'rise', plinthMat = 'stone', wallBays = 0, colMat = 'wood' } = {}) {
   const o = { group, fate, ...(region ? { region } : {}) };
   const ro = { ...o, group: group + '-roof' };
   // 和殿座的柱子共用一份几何体（hall.js 里同名同形）
@@ -292,7 +292,7 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
       // 柱子立在台基、屋顶的角上（几何体的角在 90° ± 180°/边数：正面朝南）
       for (let i = 0; i < sides; i++) {
         const a = Math.PI / 2 - Math.PI / sides + (i / sides) * Math.PI * 2;
-        c.add(gCol, { x: Math.cos(a) * rr, y: yy, z: Math.sin(a) * rr, sx: 0.17, sy: ch, sz: 0.17, mat: 'wood', ...o });
+        c.add(gCol, { x: Math.cos(a) * rr, y: yy, z: Math.sin(a) * rr, sx: 0.17, sy: ch, sz: 0.17, mat: colMat, ...o });
       }
       // walls = 'lattice'：柱间装隔扇、槛窗（方壶胜境的三座亭，画上下层一圈红柱、通身棂格门窗）。
       // 一面宽过五米半的分成三间（加两根柱子）；底层正面（朝南）当中一间是隔扇门，其余是槛窗（下面一道砖槛墙）；上层一圈矮窗

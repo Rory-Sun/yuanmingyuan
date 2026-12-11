@@ -198,8 +198,51 @@ const KEYS_DJ = [
   { p: 0.7, pos: [-1572, 18, 216], tgt: [-1588, 3, 160] },
   { p: 1.0, pos: [-1562, 26, 232], tgt: [-1588, 3, 160] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ };
+// ---- 舍卫城一带 ----
+// 舍卫城：从城门口往北看三面城墙，退到东南的半空
+const KEYS_SWC = [
+  { p: 0.0, pos: [-1175.5, 2.4, 404], tgt: [-1186, 3, 320] },
+  { p: 0.35, pos: [-1172, 9, 418], tgt: [-1184, 4, 340] },
+  { p: 0.7, pos: [-1158, 30, 436], tgt: [-1186, 5, 330] },
+  { p: 1.0, pos: [-1140, 56, 452], tgt: [-1188, 4, 316] },
+];
+// 同乐园：从院子西北角看清音阁，退到西北的半空
+const KEYS_TLY = [
+  { p: 0.0, pos: [-1139, 2.4, 489], tgt: [-1121, 3, 512] },
+  { p: 0.35, pos: [-1141, 9, 487], tgt: [-1121, 6, 512] },
+  { p: 0.7, pos: [-1150, 26, 470], tgt: [-1121, 9, 506] },
+  { p: 1.0, pos: [-1168, 42, 452], tgt: [-1121, 7, 504] },
+];
+// 买卖街：从街南头往北看，退到河上的半空
+const KEYS_MMJ = [
+  { p: 0.0, pos: [-1158, 2.0, 556], tgt: [-1170, 2.5, 460] },
+  { p: 0.35, pos: [-1157.5, 7, 560], tgt: [-1170, 4, 460] },
+  { p: 0.7, pos: [-1154, 22, 582], tgt: [-1170, 4, 465] },
+  { p: 1.0, pos: [-1150, 34, 600], tgt: [-1168, 4, 470] },
+];
+// 坐石临流：从溪边看兰亭，退到西南的半空
+const KEYS_ZSL = [
+  { p: 0.0, pos: [-1228, 2.0, 458], tgt: [-1237, 2.5, 441] },
+  { p: 0.35, pos: [-1226, 6, 464], tgt: [-1237, 3.5, 441] },
+  { p: 0.7, pos: [-1250, 16, 478], tgt: [-1238, 3, 441] },
+  { p: 1.0, pos: [-1262, 22, 484], tgt: [-1238, 3, 440] },
+];
+// 西峰秀色：从轩南的河岸看轩，退到河西南的半空，越过小匡庐的叠石看朝西敞开的轩
+const KEYS_XFX = [
+  { p: 0.0, pos: [-1262, 2.2, 182], tgt: [-1262, 3, 158] },
+  { p: 0.35, pos: [-1272, 7, 192], tgt: [-1262, 4, 158] },
+  { p: 0.7, pos: [-1304, 20, 204], tgt: [-1262, 4, 157] },
+  { p: 1.0, pos: [-1322, 30, 212], tgt: [-1262, 4, 156] },
+];
+// 廓然大公：从南岸殿前隔池看北岸的叠石，退到东南的半空
+const KEYS_KRD = [
+  { p: 0.0, pos: [-1038, 2.2, 208], tgt: [-1056, 3, 150] },
+  { p: 0.35, pos: [-1036, 6, 210], tgt: [-1056, 4, 150] },
+  { p: 0.7, pos: [-1026, 20, 250], tgt: [-1056, 3, 175] },
+  { p: 1.0, pos: [-1018, 30, 264], tgt: [-1058, 3, 170] },
+];
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ, sw: KEYS_SWC, swsc: KEYS_SWC, swtl: KEYS_TLY, swmm: KEYS_MMJ, swzs: KEYS_ZSL, swxf: KEYS_XFX, swkr: KEYS_KRD };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ, swc: KEYS_SWC, tly: KEYS_TLY, mmj: KEYS_MMJ, zslt: KEYS_ZSL, xfxs: KEYS_XFX, krdg: KEYS_KRD };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度, 院子]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -250,6 +293,7 @@ const OBSTACLES = [
   [-1752, -1684, 952, 1046, 16, true], // 山高水长楼和楼后的值房
   [-1728, -1652, 540, 684, 14, true], // 武陵春色几组小院、土山
   [-1820, -1716, 206, 300, 16, true], // 汇芳书院
+  [-1310, -966, 66, 608, 19, true], // 舍卫城一带：同下
   [-1700, -1255, 110, 635, 19, true], // 北部整片也是林子：同下
   [-2105, -1618, 135, 1095, 19, true], // 西部整片都是林子（今天十五六米高），贴地的机位都在林子里：进出直上直下，中途从树顶上过
   [258, 348, 322, 388, 18], // 东北湖和玉玲珑馆之间
@@ -335,6 +379,14 @@ export const VIEWS = [
   { id: 'yslx', name: '映水兰香', zone: 'xn', pos: [-1530, 28, 560], tgt: [-1496, 3, 494] }, // 西南河上的半空
   { id: 'djry', name: '多稼如云', zone: 'xn', pos: [-1562, 26, 232], tgt: [-1588, 3, 160] }, // 河南岸的半空北望
   { id: 'xnair', name: '鸟瞰北部', zone: 'xn', pos: [-1477, 400, 1010], tgt: [-1477, 0, 372] },
+  // ---- 舍卫城一带 ----
+  { id: 'swc', name: '舍卫城', zone: 'sw', pos: [-1140, 56, 452], tgt: [-1188, 4, 316] }, // 东南的半空西北望
+  { id: 'tly', name: '同乐园', zone: 'sw', pos: [-1168, 42, 452], tgt: [-1121, 7, 504] }, // 西北的半空东南望戏台
+  { id: 'mmj', name: '买卖街', zone: 'sw', pos: [-1150, 34, 600], tgt: [-1168, 4, 470] }, // 河上的半空北望一条街
+  { id: 'zslt', name: '坐石临流', zone: 'sw', pos: [-1262, 22, 484], tgt: [-1238, 3, 440] }, // 西南的半空看兰亭
+  { id: 'xfxs', name: '西峰秀色', zone: 'sw', pos: [-1322, 30, 212], tgt: [-1262, 4, 156] }, // 西南的半空东北望
+  { id: 'krdg', name: '廓然大公', zone: 'sw', pos: [-1018, 30, 264], tgt: [-1058, 3, 170] }, // 池东南的半空西北望叠石
+  { id: 'swair', name: '鸟瞰舍卫城', zone: 'sw', pos: [-1138, 400, 980], tgt: [-1138, 0, 337] },
 ];
 
 /**

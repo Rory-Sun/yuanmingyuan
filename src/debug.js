@@ -145,7 +145,7 @@ export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, zones, inBox }) {
     const jz = Z.get();
     const ids = VIEWS.filter((v) => v.zone === zone).map((v) => v.id);
     // 长春园和西洋楼挨着：标了 zone 的卡只算本景区的，长春园里也不算别处的
-    const spots = SPOT_FLIGHTS.filter((s) => inBox(Z.patch, s.pos[0], s.pos[2]) && (s.zone ? s.zone === zone : zone !== 'cy' && zone !== 'xb' && zone !== 'xn'));
+    const spots = SPOT_FLIGHTS.filter((s) => inBox(Z.patch, s.pos[0], s.pos[2]) && (s.zone ? s.zone === zone : zone !== 'cy' && zone !== 'xb' && zone !== 'xn' && zone !== 'sw'));
     const all = [...ids.map((id) => ({ id, view: true })), ...spots.map((s) => ({ id: s.name, ...s }))];
     const cam = new THREE.PerspectiveCamera(42, 1.6, 0.4, 2600);
     const ctl = { target: new THREE.Vector3(), addEventListener() {} };
