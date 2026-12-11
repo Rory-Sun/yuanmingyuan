@@ -43,7 +43,7 @@ export function createMaterials() {
   });
 
   // 太湖石、笋石：青灰色，孔窍多、表面糙。不套"青白石"的成色（那会把它们复原成一色的白）
-  M.taihu = patchSurface(new THREE.MeshStandardMaterial({ color: 0x626769, roughness: 0.93 }), {
+  M.taihu = patchSurface(new THREE.MeshStandardMaterial({ color: 0x858987, roughness: 0.93 }), {
     detailScale: 1.3, bump: 0.75, mottle: 0.32, weather: 0,
   });
 

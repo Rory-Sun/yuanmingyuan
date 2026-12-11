@@ -83,7 +83,7 @@ export const tongle = {
       houses: [
         ...SHOPS,
         // 抱朴草堂：街西南，三间倒座（朝北）的草房，素木不油饰
-        [{ bays: [3.3, 3.6, 3.3], deep: [4.4, 1.3], colH: 3.0, roof: 'xuanshan', porch: 's', doors: [1] }, -31, 224, 'n', 0, { roofMat: 'meadow', ridgeMat: 'meadow', mats: { wood: 'woodBare', lattice: 'latticeBare', caihuaSu: 'woodBare', caihua: 'woodBare' } }],
+        [{ bays: [3.3, 3.6, 3.3], deep: [4.4, 1.3], colH: 3.0, roof: 'xuanshan', porch: 's', doors: [1] }, -31, 224, 'n', 0, { roofMat: 'meadow', ridgeMat: 'meadow', mats: { wood: 'woodBare', lattice: 'latticeBare', caihuaSu: 'woodBare', caihua: 'woodBare', soffit: 'woodBare', gold: 'woodBare' } }],
       ],
       // 草堂西面的一座方亭
       pavs: [[-43.5, 221, { sides: 4, r: 2.3, colH: 2.8, plinth: 0.3 }]],

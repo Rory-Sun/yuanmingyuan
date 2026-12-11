@@ -125,10 +125,10 @@ export const shewei = {
         }
         // 寿国寿民殿前的月台
         c.box(14, 0.8, 6, { x: 0, z: 28 + 4.5 + 3.6, mat: 'stone', group: 'swsc', plain: true });
-        // ---- 今天：南门城台的残基（三合土芯，残高一米出头）；北墙顶上 1960 年代加筑的靶挡 ----
-        // 城台残基：门道两边各一块矮土台（顶上长了草），外面一圈 0.7 米宽的包边石。盛时包在砖城台里面
-        const rb = { group: 'swsc-base', fate: 'survive', lean: 1e-6, plain: true };
-        // 土墩：四边塌成缓坡、轮廓不齐（单位尺寸 1×1×1，用的时候按长宽高缩放）；坡上是土色，顶上长草（配带顶点色的 rammed 材质）
+        // ---- 今天：南门城台的残基（三合土芯，残高一米出头，2019 年发掘后回填）；北墙顶上 1960 年代加筑的靶挡 ----
+        // 城台残基（2019 年发掘，残高一米出头）今天不露在地面上：卫星影像（Google，夏季）上门的位置是草地，
+        // 一条园路从门道那里穿过去，看不到发掘坑和保护棚，应是回填了 —— 所以"今天"这里什么也不立。
+        // 塌散的土堆（东墙 2021 年塌的那一段用）：四边塌成缓坡、轮廓不齐（单位尺寸 1×1×1，用的时候按长宽高缩放）；坡上是土色，顶上长草（配带顶点色的 rammed 材质）
         const core = [0, 1].map((k) => pieces.geo(`sw-gate-core-${k}`, () => {
           const NX = 16;
           const NZ = 26;
@@ -159,22 +159,6 @@ export const shewei = {
           g.computeVertexNormals();
           return g;
         }));
-        [-1, 1].forEach((s, k) => {
-          const w = (TW - GATE) / 2 - 0.6;
-          c.add(core[k], { x: s * (GATE / 2 + 0.2 + w / 2), y: -0.05, z: HL, sx: w, sy: 1.25, sz: TD - 1.0, mat: 'rammed', ...rb });
-          // 包边石：只剩几段，不成圈
-          const er = c.rng;
-          const edge = (len, x0, z0, alongX) => {
-            let t = -len / 2;
-            while (t < len / 2 - 0.5) {
-              const l = Math.min(len / 2 - t, er.range(0.9, 1.9));
-              if (er.chance(0.62)) c.box(alongX ? l - 0.06 : 0.62, er.range(0.22, 0.42), alongX ? 0.62 : l - 0.06, { x: x0 + (alongX ? t + l / 2 : er.range(-0.06, 0.06)), y: -0.12, z: z0 + (alongX ? er.range(-0.06, 0.06) : t + l / 2), mat: 'stone', ...rb });
-              t += l;
-            }
-          };
-          edge(TD - 0.4, s * (TW / 2 - 0.4), HL, false);
-          for (const t of [-1, 1]) edge((TW - GATE) / 2 - 0.2, s * (GATE / 2 + (TW - GATE) / 4 + 0.1), HL + t * (TD / 2 - 0.4), true);
-        });
         const gb = pieces.geo('sw-rammed-ba', () => rammedMound(66, 3.4, 4.6, { seed: 7.7, ...RM }));
         c.add(gb, { x: 0, y: 3.2, z: -HL, mat: 'rammed', group: 'swsc-now', fate: 'rubble' });
         // ---- 今天还立着的夯土墙心：盛时包在砖墙里面 ----

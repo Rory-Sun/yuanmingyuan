@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { shared } from '../../core/shared.js';
 import { Builder } from '../pieces.js';
 import { flatBridge } from '../jz/compound.js';
-import { taihuStone } from '../jz/jiuzhou.js';
+import { rockSet, rockPile } from '../jz/jiuzhou.js';
 import { W, grid, SW_THEN, SW_NOW, SW_PINES } from './layout.js';
 import { yard, quad } from '../xb/kit.js';
 
@@ -78,14 +78,11 @@ export const xifeng = {
     // 龙王庙：小匡庐后面
     yard(pieces, { name: 'swxf', seed: 9403, origin: [-1303, 136], region: 'swXf', tilt: W.tilt, phase: [0.26, 0.62], houses: [['B', 0, 0, 'e', 0]] });
     // 小匡庐的叠石：朝河的一面堆得密（今天还在）
-    const stones = [0, 1, 2, 3, 4, 5].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
+    const stones = rockSet(pieces);
     const br = new Builder(pieces, { mat: 'taihu', group: 'swxf-base', fate: 'survive', region: 'swXf', seed: 9402 });
     const rr = br.rng;
-    const stone = (x, z, sc, peak) => {
-      const f = peak ? 0.82 : 1;
-      br.add(stones[rr.int(0, 5)], { x, y: pieces.groundY(x, z) - 0.6, z, sx: sc * f * rr.range(0.9, 1.3), sy: sc * (peak ? rr.range(1.25, 1.6) : rr.range(0.8, 1.3)), sz: sc * f * rr.range(0.9, 1.3), ry: rr.range(0, 6.28), rz: rr.range(-0.12, 0.12) });
-    };
-    for (let i = 0; i < 96; i++) {
+    const stone = (x, z, sc, peak) => rockPile(br, stones, x, z, sc, pieces.groundY(x, z), { peak });
+    for (let i = 0; i < 74; i++) {
       const x = HILL.x + rr.range(-4, 12.5);
       const z = HILL.z + rr.range(-20, 20);
       if (Math.hypot((x - HILL.x) / HILL.rx, (z - HILL.z) / HILL.rz) > 0.98) continue;

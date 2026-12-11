@@ -12,6 +12,7 @@ import { tongle } from './tongle.js';
 import { zuoshi } from './zuoshi.js';
 import { xifeng } from './xifeng.js';
 import { kuoran } from './kuoran.js';
+import { penglai } from '../fu/penglai.js';
 
 /**
  * 圆明园舍卫城一带（西峰秀色、廓然大公、舍卫城、同乐园和买卖街、坐石临流）。
@@ -27,9 +28,9 @@ export async function buildSw({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'sw';
-  const builders = [shoreSw, shewei, tongle, zuoshi, xifeng, kuoran];
+  const builders = [shoreSw, shewei, tongle, zuoshi, xifeng, kuoran, penglai];
   // 离这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
-  const BX = { x: -881.5, z: 337, hx: 433.5, hz: 270 };
+  const BX = { x: -881.5, z: 412, hx: 433.5, hz: 350 };
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
   const glslBox = `vec2( ${BX.x.toFixed(1)}, ${BX.z.toFixed(1)} )`;
   const ground = createZoneGround(group, textures, mainGround.uniforms, (g) => {

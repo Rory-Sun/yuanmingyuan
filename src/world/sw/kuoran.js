@@ -1,7 +1,7 @@
 import { Builder } from '../pieces.js';
 import { corridor, balustrade } from '../jz/hall.js';
 import { polyPavilion } from '../jz/compound.js';
-import { taihuStone } from '../jz/jiuzhou.js';
+import { rockSet, rockPile } from '../jz/jiuzhou.js';
 import { RNG } from '../../lib/rng.js';
 import { lotusField } from '../fu/lotus.js';
 import { W, grid, SW_THEN, SW_BOTH } from './layout.js';
@@ -96,20 +96,21 @@ export const kuoran = {
       },
     });
 
-    const stones = [0, 1, 2, 3, 4, 5].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
+    const stones = rockSet(pieces);
+    // 石头让开房子（房心周围几米不堆）
+    const AVOID = [[12, -92, 8], [44, -43, 8], [16, -123, 8], [-62, -56, 8], [0, -14, 15], [-21, -9, 8]].map(([u, v, r]) => [...at(u, v), r]);
     const put = (b, x, z, sc, up = 0) => {
-      const peak = b.rng.chance(0.12); // 间或立一块瘦高的峰石
-      const f = peak ? 0.82 : 1;
-      b.add(stones[b.rng.int(0, 5)], { x, y: pieces.groundY(x, z) - 0.5 + up, z, sx: sc * f * b.rng.range(0.9, 1.3), sy: sc * (peak ? b.rng.range(1.25, 1.6) : b.rng.range(0.7, 1.2)), sz: sc * f * b.rng.range(0.9, 1.3), ry: b.rng.range(0, 6.28), rz: b.rng.range(-0.12, 0.12) });
+      if (AVOID.some(([ax, az, r]) => Math.hypot(x - ax, z - az) < r + sc * 0.9)) return;
+      rockPile(b, stones, x, z, sc, pieces.groundY(x, z) + up);
     };
     // ---- 今天还在的叠石：池北一带、池东一带 ----
     const bs = new Builder(pieces, { mat: 'taihu', group: 'swkr-base', fate: 'survive', region: 'swKr', seed: 9502 });
-    for (let i = 0; i < 110; i++) put(bs, bs.rng.range(-1086, -1008), bs.rng.range(136, 149.5), bs.rng.range(1.3, 2.8));
-    for (let i = 0; i < 24; i++) put(bs, bs.rng.range(-1016, -1006), bs.rng.range(150, 172), bs.rng.range(1.2, 2.4));
+    for (let i = 0; i < 84; i++) put(bs, bs.rng.range(-1086, -1008), bs.rng.range(136, 149.5), bs.rng.range(1.3, 2.8));
+    for (let i = 0; i < 19; i++) put(bs, bs.rng.range(-1016, -1006), bs.rng.range(150, 172), bs.rng.range(1.2, 2.4));
     // ---- 盛时：山上堆得更高更密（披云径、韵石淙一带），峭蒨居东面的岩洞口 ----
     const br = new Builder(pieces, { mat: 'taihu', group: 'swkr', fate: 'rise', region: 'swKr', seed: 9503 });
     for (const H of [HA, HB]) {
-      for (let i = 0; i < 46; i++) {
+      for (let i = 0; i < 36; i++) {
         const a = br.rng.range(0, 6.28);
         const d = Math.sqrt(br.rng.next()) * 0.85;
         const x = H.x + Math.cos(a) * d * H.rx;

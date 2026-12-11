@@ -106,7 +106,7 @@ export function plantSw(add, ground) {
   // ---- 福海的北岸和湖心三岛：两个时代都有的林子（远景，稀一些） ----
   const r5 = new RNG(9305);
   let n5 = 0;
-  for (let i = 0; i < 9000 && n5 < 420; i++) {
+  for (let i = 0; i < 12000 && n5 < 540; i++) {
     const x = r5.range(P.x1, PF.x1);
     const z = r5.range(PF.z0, PF.z1);
     if (mixed(x, z, r5, [1, 1], 9, 15, true)) n5++;

@@ -1,6 +1,6 @@
 import { Builder } from '../pieces.js';
 import { flatBridge, polyPavilion } from '../jz/compound.js';
-import { taihuStone } from '../jz/jiuzhou.js';
+import { rockSet } from '../jz/jiuzhou.js';
 import { W, grid, LOST, SW_THEN, SW_PINES } from './layout.js';
 import { yard, quad } from '../xb/kit.js';
 
@@ -50,7 +50,7 @@ export const zuoshi = {
     // 土山上的亭子
     polyPavilion(b, pieces, HILL.x, HILL.z, { sides: 6, r: 2.0, colH: 2.9, y: pieces.groundY(HILL.x, HILL.z) - 0.25, group: 'swzs', region: 'swZs' });
     // 溪边的叠石（"奇石峭列，为坻为碕"）
-    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
+    const stones = rockSet(pieces);
     // 一半今天还在（溪道和叠石的轮廓还认得出），一半只在盛时
     const br = new Builder(pieces, { mat: 'taihu', group: 'swzs', fate: 'rise', region: 'swZs', seed: 9302 });
     const bs = new Builder(pieces, { mat: 'taihu', group: 'swzs-base', fate: 'survive', region: 'swZs', seed: 9303 });
@@ -66,7 +66,7 @@ export const zuoshi = {
         const side = rr.chance(0.5) ? 1 : -1;
         const off = side * rr.range(2.0, 3.6);
         const sc = rr.range(0.6, 1.5);
-        (rr.chance(0.5) ? bs : br).add(stones[rr.int(0, 2)], { x: ax + (bx - ax) * t + nx * off, y: -0.5, z: az + (bz - az) * t + nz * off, sx: sc * rr.range(0.9, 1.3), sy: sc * rr.range(0.7, 1.2), sz: sc * rr.range(0.9, 1.3), ry: rr.range(0, 6.28) });
+        (rr.chance(0.5) ? bs : br).add(stones[rr.int(0, 6)], { x: ax + (bx - ax) * t + nx * off, y: -0.5, z: az + (bz - az) * t + nz * off, sx: sc * rr.range(0.9, 1.3), sy: sc * rr.range(0.7, 1.2), sz: sc * rr.range(0.9, 1.3), ry: rr.range(0, 6.28), rz: rr.range(-0.25, 0.25) });
       }
     }
   },

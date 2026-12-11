@@ -105,11 +105,40 @@ function storey(c, pieces, o) {
           pad(sz, sz, i * g, j * g, 'woodBare');
           for (const t of [-1, 1]) q.box(sz + 0.12, 0.05, 0.08, { x: i * g, y: 0.004, z: j * g + t * (sz / 2 + 0.02), mat: 'wood', ...w });
         }
+        // 仙楼：寿台后部的一层木阁楼（比禄台矮），前沿一道栏杆，两头各一道木梯（"搭垛"）下到寿台。
+        // 有仙楼是文献上的；多高、多深、梯子在哪儿是示意
+        const sw = { group, plain: true };
+        const XH = 2.3;
+        const XW = g * 4;
+        const z0 = -g * 1.76; // 阁楼的中线
+        const zf = z0 + 1.1; // 前沿
+        q.box(XW, 0.16, 2.2, { y: XH, z: z0, mat: 'woodBare', ...sw });
+        q.box(XW, 0.26, 0.2, { y: XH - 0.26, z: zf - 0.1, mat: 'wood', ...sw, noShadow: true });
+        for (const x of [-XW / 2 + 0.15, -g * 0.8, g * 0.8, XW / 2 - 0.15]) q.box(0.22, XH - 0.26, 0.22, { x, z: zf - 0.1, mat: 'wood', ...sw });
+        // 栏杆（梯口留空）
+        const rl = XW - 2.6;
+        q.box(rl, 0.08, 0.08, { y: XH + 1.0, z: zf - 0.05, mat: 'wood', ...sw, noShadow: true });
+        q.box(rl, 0.06, 0.06, { y: XH + 0.58, z: zf - 0.05, mat: 'wood', ...sw, noShadow: true });
+        for (let k = 0; k <= 10; k++) q.box(0.09, 0.92, 0.09, { x: -rl / 2 + (k / 10) * rl, y: XH + 0.16, z: zf - 0.05, mat: 'wood', ...sw, noShadow: true });
+        for (const t of [-1, 1]) {
+          const x = t * (XW / 2 - 0.62);
+          for (let k = 0; k < 9; k++) q.box(1.0, 0.07, 0.3, { x, y: XH + 0.09 - (k + 1) * (XH / 9), z: zf + 0.15 + k * 0.3, mat: 'woodBare', ...sw, noShadow: true });
+          for (const e of [-1, 1]) q.box(0.07, 0.2, Math.hypot(XH, 2.7), { x: x + e * 0.5, y: XH / 2 - 0.1, z: zf + 1.35, rx: Math.atan2(XH, 2.7), mat: 'wood', ...sw, noShadow: true });
+        }
       } else if (level === 1) {
         pad(2.6, 2.6, 0, 0, 'soffit');
         balustrade(q, 2.9, 2.9, { group, h: 0.6 });
         for (const t of [-1, 1]) pad(0.9, 3.4, t * g, 0, 'soffit');
         for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) pad(1.0, 1.0, i * g, j * g, 'soffit');
+        // 中井上的辘轳：两个木架托一根轴，轴上绕绳，两头有摇把（"天井……设辘轳"；样子是示意）
+        const sw = { group, plain: true, noShadow: true };
+        for (const t of [-1, 1]) {
+          q.box(0.16, 1.3, 0.16, { x: t * 1.75, mat: 'wood', ...sw });
+          q.box(0.16, 0.14, 1.0, { x: t * 1.75, mat: 'wood', ...sw });
+          q.box(0.08, 0.08, 0.5, { x: t * 1.95, y: 1.12, z: 0.2, mat: 'wood', ...sw });
+        }
+        q.box(3.9, 0.12, 0.12, { y: 1.1, mat: 'wood', ...sw });
+        q.box(1.5, 0.34, 0.34, { y: 0.99, mat: 'woodBare', ...sw });
       } else {
         pad(2.4, 2.4, 0, 0, 'soffit');
         for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) q.box(0.3, 2.0, 0.3, { x: i * 1.35, z: j * 1.35, mat: 'wood', group, plain: true });
