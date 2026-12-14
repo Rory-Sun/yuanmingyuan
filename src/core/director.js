@@ -241,8 +241,29 @@ const KEYS_KRD = [
   { p: 0.7, pos: [-1026, 20, 250], tgt: [-1056, 3, 175] },
   { p: 1.0, pos: [-1018, 30, 264], tgt: [-1058, 3, 170] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ, sw: KEYS_SWC, swsc: KEYS_SWC, swtl: KEYS_TLY, swmm: KEYS_MMJ, swzs: KEYS_ZSL, swxf: KEYS_XFX, swkr: KEYS_KRD };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ, swc: KEYS_SWC, tly: KEYS_TLY, mmj: KEYS_MMJ, zslt: KEYS_ZSL, xfxs: KEYS_XFX, krdg: KEYS_KRD };
+// 曲院风荷：从南半池的水面上看九孔桥，退到东南的半空
+const KEYS_QY = [
+  { p: 0.0, pos: [-1090, 2.2, 866], tgt: [-1093, 3, 815] },
+  { p: 0.35, pos: [-1086, 7, 880], tgt: [-1093, 3, 815] },
+  { p: 0.7, pos: [-1056, 26, 900], tgt: [-1093, 2, 806] },
+  { p: 1.0, pos: [-1040, 42, 908], tgt: [-1094, 2, 790] },
+];
+// 鱼跃鸢飞：从殿南的轴线上看方楼，退到东南的半空
+const KEYS_YY = [
+  { p: 0.0, pos: [-1224, 2.2, 35.5], tgt: [-1222, 6, 12] },
+  { p: 0.35, pos: [-1216, 9, 46], tgt: [-1222, 6, 12] },
+  { p: 0.7, pos: [-1194, 24, 72], tgt: [-1222, 6, 12] },
+  { p: 1.0, pos: [-1180, 36, 82], tgt: [-1222, 6, 10] },
+];
+// 北远山村：从河面上看北岸的一排房子，退到东南的半空
+const KEYS_BY = [
+  { p: 0.0, pos: [-1100, 2.2, 93], tgt: [-1126, 3, 86] },
+  { p: 0.35, pos: [-1096, 7, 104], tgt: [-1124, 3, 86] },
+  { p: 0.7, pos: [-1086, 22, 138], tgt: [-1118, 3, 80] },
+  { p: 1.0, pos: [-1080, 34, 156], tgt: [-1116, 3, 72] },
+];
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ, sw: KEYS_SWC, swsc: KEYS_SWC, swtl: KEYS_TLY, swmm: KEYS_MMJ, swzs: KEYS_ZSL, swxf: KEYS_XFX, swkr: KEYS_KRD, swqy: KEYS_QY, swyy: KEYS_YY, swby: KEYS_BY };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ, swc: KEYS_SWC, tly: KEYS_TLY, mmj: KEYS_MMJ, zslt: KEYS_ZSL, xfxs: KEYS_XFX, krdg: KEYS_KRD, qyfh: KEYS_QY, yyyf: KEYS_YY, bysc: KEYS_BY };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度, 院子]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -386,6 +407,9 @@ export const VIEWS = [
   { id: 'zslt', name: '坐石临流', zone: 'sw', pos: [-1262, 22, 484], tgt: [-1238, 3, 440] }, // 西南的半空看兰亭
   { id: 'xfxs', name: '西峰秀色', zone: 'sw', pos: [-1322, 30, 212], tgt: [-1262, 4, 156] }, // 西南的半空东北望
   { id: 'krdg', name: '廓然大公', zone: 'sw', pos: [-1018, 30, 264], tgt: [-1058, 3, 170] }, // 池东南的半空西北望叠石
+  { id: 'yyyf', name: '鱼跃鸢飞', zone: 'sw', pos: [-1180, 36, 82], tgt: [-1222, 6, 10] }, // 东南的半空西北望方楼
+  { id: 'bysc', name: '北远山村', zone: 'sw', pos: [-1080, 34, 156], tgt: [-1116, 3, 72] }, // 河南岸的半空西北望
+  { id: 'qyfh', name: '曲院风荷', zone: 'sw', pos: [-1040, 42, 908], tgt: [-1094, 2, 790] }, // 池东南的半空西北望九孔桥
   { id: 'swair', name: '鸟瞰舍卫城', zone: 'sw', pos: [-1138, 400, 980], tgt: [-1138, 0, 337] },
 ];
 

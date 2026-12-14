@@ -188,7 +188,7 @@ export const SKIRT_TOP = 0.57;
  * 屋面底下一层望板、檐口一圈封檐，四角的戗脊也在这一个几何体里（顶点色压暗、不画瓦）。
  * rTop = 0：攒尖到顶；rTop > 0：重檐的下檐，只做到 rTop 那一圈。
  */
-export function polyRoofGeometry(sides, rTop = 0) {
+export function polyRoofGeometry(sides, rTop = 0, dense = 1) {
   const top = rTop === 0;
   const NS = 8;
   const NT = 10;
@@ -204,8 +204,9 @@ export function polyRoofGeometry(sides, rTop = 0) {
   const TH = top ? 0.045 : 0.13; // 屋面厚
   const RW = 0.03; // 戗脊半宽（按半径）
   const RH = top ? 0.07 : 0.3; // 戗脊高（按高）
-  const nCols = Math.max(6, Math.round((2 * Math.sin(Math.PI / sides) * 3) / 0.27));
-  const slant = top ? 3.6 : 1.5;
+  // dense：屋面比寻常的亭子大几倍（鱼跃鸢飞的方楼），瓦垄、瓦的排数照样加密，不然一垄瓦被拉成半米宽
+  const nCols = Math.max(6, Math.round((2 * Math.sin(Math.PI / sides) * 3 * dense) / 0.27));
+  const slant = (top ? 3.6 : 1.5) * dense;
   const surf = (k, s, t) => {
     const a = a0 + k * step;
     const b = a + step;
@@ -317,7 +318,7 @@ export function polyRoofGeometry(sides, rTop = 0) {
 /**
  * 多角亭（六角、八角）：一圈柱子、檐枋、攒尖顶、宝顶。sides 边数，r 柱圈半径；stories = 2 时下层多一圈腰檐、上层收进去
  */
-export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, group, region, plinth = 0.5, stories = 1, y = 0, walls = false, roofMat = 'tileGreyRoof', upper = 0.85, fate = 'rise', plinthMat = 'stone', wallBays = 0, colMat = 'wood' } = {}) {
+export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, group, region, plinth = 0.5, stories = 1, y = 0, walls = false, roofMat = 'tileGreyRoof', upper = 0.85, fate = 'rise', plinthMat = 'stone', wallBays = 0, colMat = 'wood', gallery = 0, doors = 'south' } = {}) {
   const o = { group, fate, ...(region ? { region } : {}) };
   const ro = { ...o, group: group + '-roof' };
   // 和殿座的柱子共用一份几何体（hall.js 里同名同形）
@@ -329,8 +330,10 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
     g.deleteAttribute('uv');
     return g;
   });
-  const roofTop = pieces.geo(`jz-polyroof2-${sides}`, () => polyRoofGeometry(sides, 0));
-  const roofSkirt = stories > 1 ? pieces.geo(`jz-polyskirt-${sides}`, () => polyRoofGeometry(sides, SKIRT_TOP)) : null;
+  const roofGeo = (R, skirt) => {
+    const k = R > 6 ? Math.round(R / 3.3) : 1;
+    return pieces.geo(`jz-poly${skirt ? 'skirt' : 'roof2'}-${sides}${k > 1 ? `-x${k}` : ''}`, () => polyRoofGeometry(sides, skirt ? SKIRT_TOP : 0, k));
+  };
   const ball = pieces.geo('jz-baoding', () => {
     const g = new THREE.SphereGeometry(0.5, 10, 8);
     g.deleteAttribute('uv');
@@ -354,18 +357,24 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
       // 一面宽过五米半的分成三间（加两根柱子）；底层正面（朝南）当中一间是隔扇门，其余是槛窗（下面一道砖槛墙）；上层一圈矮窗
       if (walls === 'lattice') {
         const side = 2 * rr * Math.sin(Math.PI / sides);
-        const nb = wallBays || (side > 5.5 ? 3 : 1);
-        const d = rr * Math.cos(Math.PI / sides);
+        // wallBays 可以按层给 [下层, 上层]；gallery > 0：底层的门窗从柱圈往里收这么多，外面留一圈廊子（周围廊），
+        // 檐柱照 wallBays 分间，墙只占当中的几间（两头各一间是廊子）。doors = 'all'：底层每一面当中都开门
+        const nb = (Array.isArray(wallBays) ? wallBays[s] : wallBays) || (side > 5.5 ? 3 : 1);
+        const g0 = s === 0 ? gallery : 0;
+        const sideW = side - 2 * g0;
+        const wb = g0 ? Math.max(1, nb - 2) : nb;
+        const d = rr * Math.cos(Math.PI / sides) - g0;
         const top = ch - 0.5;
         const sill = s === 0 ? 0.9 : 0.25;
         for (let i = 0; i < sides; i++) {
           const a = Math.PI / 2 + (i / sides) * Math.PI * 2;
           c.at({ x: Math.cos(a) * d, z: Math.sin(a) * d, ry: Math.PI / 2 - a }, (q) => {
-            for (let k = 1; k < nb; k++) q.add(gCol, { x: -side / 2 + (k * side) / nb, y: yy, sx: 0.15, sy: ch, sz: 0.15, mat: 'wood', ...o });
-            for (let k = 0; k < nb; k++) {
-              const u = -side / 2 + ((k + 0.5) * side) / nb;
-              const w = side / nb - 0.3;
-              const door = s === 0 && i === 0 && k === (nb - 1) / 2;
+            for (let k = 1; k < nb; k++) q.add(gCol, { x: -side / 2 + (k * side) / nb, y: yy, z: g0, sx: 0.15, sy: ch, sz: 0.15, mat: 'wood', ...o });
+            if (g0) q.add(gCol, { x: -sideW / 2, y: yy, sx: 0.15, sy: ch, sz: 0.15, mat: 'wood', ...o }); // 墙角的金柱
+            for (let k = 0; k < wb; k++) {
+              const u = -sideW / 2 + ((k + 0.5) * sideW) / wb;
+              const w = sideW / wb - 0.3;
+              const door = s === 0 && (i === 0 || doors === 'all') && k === (wb - 1) / 2;
               const y1 = door ? 0.1 : sill + 0.07;
               const kind = door ? 0 : 1;
               const ph = top - y1;
@@ -378,7 +387,7 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
               } else q.box(w, 0.1, 0.16, { x: u, y: yy, mat: 'wood', plain: true, ...o });
               q.add(pg, { x: u, y: yy + y1, z: 0.02, sx: w, sy: ph / hq, mat: 'lattice', ...o, noShadow: true });
               q.box(w, ph, 0.04, { x: u, y: yy + y1, z: -0.06, mat: 'glass', plain: true, ...o, noShadow: true });
-              q.box(side / nb - 0.2, 0.5, 0.14, { x: u, y: yy + top, mat: 'wood', plain: true, ...o, noShadow: true }); // 上槛与横披
+              q.box(sideW / wb - 0.2, 0.5, 0.14, { x: u, y: yy + top, mat: 'wood', plain: true, ...o, noShadow: true }); // 上槛与横披
             }
           });
         }
@@ -398,13 +407,13 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
       if (last) {
         // 攒尖的高：按檐口到每一面正中的距离算，平均坡度五十度上下（四角亭不至于尖成一根锥子）
         const rh = R * Math.cos(Math.PI / sides) * 1.1 + 0.2;
-        c.add(roofTop, { y: y0, sx: R, sy: rh, sz: R, mat: roofMat, ...ro });
+        c.add(roofGeo(R, false), { y: y0, sx: R, sy: rh, sz: R, mat: roofMat, ...ro });
         c.add(ball, { y: y0 + rh + 0.15, sx: 0.55, sy: 0.75, sz: 0.55, mat: 'gold', ...ro, noShadow: true });
         break;
       }
       // 下檐（腰檐）：坡度三十度上下，顶上接一圈红色的承椽枋，上层的柱子立在它上面、收进去一圈
       const hs = R * (1 - SKIRT_TOP) * Math.cos(Math.PI / sides) * 0.55;
-      c.add(roofSkirt, { y: y0, sx: R, sy: hs, sz: R, mat: roofMat, ...ro });
+      c.add(roofGeo(R, true), { y: y0, sx: R, sy: hs, sz: R, mat: roofMat, ...ro });
       const rb = R * SKIRT_TOP + 0.02;
       c.add(base, { y: y0 + hs - 0.3, sx: rb, sy: 0.75, sz: rb, mat: 'wood', ...o });
       yy = y0 + hs + 0.45;
