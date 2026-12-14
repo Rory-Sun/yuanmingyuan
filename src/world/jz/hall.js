@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { chineseRoof, latticePanel } from '../../geo/croof.js';
-import { bracketGeo, paintedBand } from '../../geo/roof.js';
+import { bracketGeo, paintedBand, tiledRoof } from '../../geo/roof.js';
 import { lathe, merge } from '../../geo/kit.js';
 
 /**
@@ -148,6 +148,21 @@ export function hall(b, pieces, o) {
   const rise = o.rise ?? rd * 0.5 * (hipRoof ? 0.62 : 0.58);
   const shou = o.shou ?? over + (ring ? bays[0] : 0) + 0.35;
   const rkey = `jz-roof-${roof}-${rw.toFixed(2)}-${rd.toFixed(2)}-${rise.toFixed(2)}-${shou.toFixed(2)}-${tile}`;
+  // 'wudian' 庑殿顶（四坡、一条正脊）：用西洋楼那套琉璃屋面的写法（roof.js 的 tiledRoof），灰瓦
+  if (roof === 'wudian') {
+    const ww = W + over * 2;
+    const eY = yTop + 0.55 + (dougong ? 0.3 : 0) - over * 0.33;
+    const rk = `jz-wudian-${ww.toFixed(2)}-${rd.toFixed(2)}-${tile}`;
+    let T = null;
+    const TT = () => (T ||= tiledRoof({ w: ww, d: rd, topW: Math.max(1, ww - rd * 1.05), topD: 0, rise: rd * 0.36, tile, rows, seed: Math.round(ww * 7 + rd * 13) }));
+    const ro = { ...opt, group: (o.group || 'jz') + '-roof' };
+    b.box(W + colR * 0.8, 0.44, D + colR * 0.8, { y: yTop, mat: 'wood', plain: true, ...opt, order: 0.65, noShadow: true });
+    b.add(G(rk + '-t', () => TT().tiles), { y: eY, mat: o.roofMat || 'tileGreyRoof', ...ro });
+    b.add(G(rk + '-h', () => TT().hips), { y: eY, mat: o.ridgeMat || 'tileGrey', ...ro });
+    b.add(G(rk + '-r', () => TT().ridge), { y: eY, mat: o.ridgeMat || 'tileGrey', ...ro });
+    b.add(G(rk + '-s', () => TT().soffit), { y: eY, mat: 'soffit', ...ro, noShadow: true });
+    return { W, D, eaveY: eY, ridgeY: eY + rd * 0.36, y0 };
+  }
   let R = null;
   const RR = () => (R ||= chineseRoof({ w: rw, d: rd, rise, type: hipRoof ? 'xieshan' : roof === 'xuanshan' ? 'xuanshan' : 'gable', shou, tile, rows, seed: Math.round(rw * 7 + rd * 13) }));
   // 檐口比檐檩低：出檐一米多，按屋面的坡度落下去

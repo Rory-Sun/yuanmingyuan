@@ -20,7 +20,7 @@ import { X } from './layout.js';
  *   houses 的另给参数里 mats { 原材质: 换成的材质 }：这一座换一套材质（山高水长楼的素木）
  */
 /** fn 里搭的东西，材质照 map 换一遍（Builder.add 是所有构件的出口） */
-function withMats(b, map, fn) {
+export function withMats(b, map, fn) {
   if (!map) return fn();
   const add = b.add;
   b.add = function (ref, o = {}) {

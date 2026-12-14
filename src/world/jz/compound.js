@@ -90,6 +90,7 @@ function storey(c, pieces, o) {
     // 琉璃瓦的楼（roofMat）：腰檐也用同一种瓦；ridgeMat 给脊
     ...(last ? { roofMat } : { rise: 1.5, shou: 2.4, ...(o.allMat && roofMat ? { roofMat } : {}) }),
     ...(o.ridgeMat ? { ridgeMat: o.ridgeMat } : {}),
+    ...(o.fate ? { fate: o.fate } : {}), // 今天还立着的楼（正觉寺最上楼）
     ...base,
   });
   if (level > 0) c.at({ y: r.y0 }, (q) => balustrade(q, r.W + 0.5, r.D + 0.5, { group, h: 0.95 }));

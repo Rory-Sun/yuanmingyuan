@@ -262,8 +262,32 @@ const KEYS_BY = [
   { p: 0.7, pos: [-1086, 22, 138], tgt: [-1118, 3, 80] },
   { p: 1.0, pos: [-1080, 34, 156], tgt: [-1116, 3, 72] },
 ];
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ, sw: KEYS_SWC, swsc: KEYS_SWC, swtl: KEYS_TLY, swmm: KEYS_MMJ, swzs: KEYS_ZSL, swxf: KEYS_XFX, swkr: KEYS_KRD, swqy: KEYS_QY, swyy: KEYS_YY, swby: KEYS_BY };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ, swc: KEYS_SWC, tly: KEYS_TLY, mmj: KEYS_MMJ, zslt: KEYS_ZSL, xfxs: KEYS_XFX, krdg: KEYS_KRD, qyfh: KEYS_QY, yyyf: KEYS_YY, bysc: KEYS_BY };
+// ---- 绮春园 ----
+// 每一处：从注视点前面贴地看起，退到机位（自动运镜沿这一条走）
+const rise4 = (pos, tgt, f = 0.4) => {
+  const at = (k, y) => [tgt[0] + (pos[0] - tgt[0]) * k, y, tgt[2] + (pos[2] - tgt[2]) * k];
+  return [
+    { p: 0.0, pos: at(f, 2.4), tgt: [tgt[0], tgt[1] + 1, tgt[2]] },
+    { p: 0.35, pos: at(f + 0.12, 8), tgt },
+    { p: 0.7, pos: at(0.82, pos[1] * 0.6), tgt },
+    { p: 1.0, pos, tgt },
+  ];
+};
+const KEYS_QC_QCGM = rise4([26, 30, 1484], [-27, 4, 1371], 0.65); // 从门前广场看起：再近就在重建的宫门里了
+const KEYS_QC_FCT = rise4([18, 46, 1262], [-68, 4, 1202]);
+const KEYS_QC_ZJS = rise4([-212, 46, 1534], [-282, 4, 1436]);
+const KEYS_QC_JBT = rise4([-118, 22, 1384], [-166, 3, 1338]);
+const KEYS_QC_CQ = rise4([-150, 16, 1286], [-186, 2, 1242]);
+const KEYS_QC_HQG = rise4([-112, 30, 1044], [-170, 3, 992]);
+const KEYS_QC_FLZ = rise4([22, 32, 1030], [-30, 3, 962]);
+const KEYS_QC_ZSYL = rise4([-216, 30, 1068], [-262, 3, 1006]);
+const KEYS_QC_CZZ = rise4([-336, 34, 1072], [-380, 3, 1008]);
+const KEYS_QC_SYSS = rise4([-424, 34, 1290], [-468, 3, 1196]);
+const KEYS_QC_QXZ = rise4([-492, 36, 1158], [-562, 3, 1130]); // 东面公园一侧：今天西、南两面都是宿舍楼
+const KEYS_QC_HHL = rise4([-628, 36, 1338], [-663, 5, 1254], 0.7); // 从池子上看起：楼前今天是学校的办公楼
+const KEYS_QC_CXT = rise4([-398, 30, 1546], [-440, 3, 1490]);
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ, sw: KEYS_SWC, swsc: KEYS_SWC, swtl: KEYS_TLY, swmm: KEYS_MMJ, swzs: KEYS_ZSL, swxf: KEYS_XFX, swkr: KEYS_KRD, swqy: KEYS_QY, swyy: KEYS_YY, swby: KEYS_BY, qc: KEYS_QC_QCGM, qcgm: KEYS_QC_QCGM, qcfc: KEYS_QC_FCT, qczj: KEYS_QC_ZJS, qcjb: KEYS_QC_JBT, qctx: KEYS_QC_CQ, qchq: KEYS_QC_HQG, qcfl: KEYS_QC_FLZ, qczs: KEYS_QC_ZSYL, qccz: KEYS_QC_CZZ, qcsy: KEYS_QC_SYSS, qcqx: KEYS_QC_QXZ, qchh: KEYS_QC_HHL, qccx: KEYS_QC_CXT };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ, swc: KEYS_SWC, tly: KEYS_TLY, mmj: KEYS_MMJ, zslt: KEYS_ZSL, xfxs: KEYS_XFX, krdg: KEYS_KRD, qyfh: KEYS_QY, yyyf: KEYS_YY, bysc: KEYS_BY, qcgm: KEYS_QC_QCGM, fct: KEYS_QC_FCT, zjs: KEYS_QC_ZJS, jbt: KEYS_QC_JBT, cq: KEYS_QC_CQ, hqg: KEYS_QC_HQG, flz: KEYS_QC_FLZ, zsyl: KEYS_QC_ZSYL, czz: KEYS_QC_CZZ, syss: KEYS_QC_SYSS, qxz: KEYS_QC_QXZ, hhl: KEYS_QC_HHL, cxt: KEYS_QC_CXT };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度, 院子]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -315,6 +339,7 @@ const OBSTACLES = [
   [-1728, -1652, 540, 684, 14, true], // 武陵春色几组小院、土山
   [-1820, -1716, 206, 300, 16, true], // 汇芳书院
   [-1310, -966, 66, 608, 19, true], // 舍卫城一带：同下
+  [-960, 140, 786, 1566, 19, true], // 绮春园：公园这一半是成片的林子，学校里也有大树：同下
   [-1700, -1255, 110, 635, 19, true], // 北部整片也是林子：同下
   [-2105, -1618, 135, 1095, 19, true], // 西部整片都是林子（今天十五六米高），贴地的机位都在林子里：进出直上直下，中途从树顶上过
   [258, 348, 322, 388, 18], // 东北湖和玉玲珑馆之间
@@ -411,6 +436,21 @@ export const VIEWS = [
   { id: 'bysc', name: '北远山村', zone: 'sw', pos: [-1080, 34, 156], tgt: [-1116, 3, 72] }, // 河南岸的半空西北望
   { id: 'qyfh', name: '曲院风荷', zone: 'sw', pos: [-1040, 42, 908], tgt: [-1094, 2, 790] }, // 池东南的半空西北望九孔桥
   { id: 'swair', name: '鸟瞰舍卫城', zone: 'sw', pos: [-1138, 400, 980], tgt: [-1138, 0, 337] },
+  // ---- 绮春园 ----
+  { id: 'qcgm', name: '宫门', zone: 'qc', pos: [26, 30, 1484], tgt: [-27, 4, 1371] }, // 门外广场东南的半空，顺着轴线北望
+  { id: 'fct', name: '敷春堂', zone: 'qc', pos: [18, 46, 1262], tgt: [-68, 4, 1202] }, // 东南的半空西北望大院
+  { id: 'zjs', name: '正觉寺', zone: 'qc', pos: [-212, 46, 1534], tgt: [-282, 4, 1436] }, // 山门外东南的半空西北望
+  { id: 'jbt', name: '鉴碧亭', zone: 'qc', pos: [-118, 22, 1384], tgt: [-166, 3, 1338] }, // 湖上东南的半空
+  { id: 'cq', name: '残桥', zone: 'qc', pos: [-150, 16, 1286], tgt: [-186, 2, 1242] }, // 湖上东南的半空看残桥和天心水面
+  { id: 'hqg', name: '涵秋馆', zone: 'qc', pos: [-112, 30, 1044], tgt: [-170, 3, 992] }, // 东湖上空西北望
+  { id: 'flz', name: '凤麟洲', zone: 'qc', pos: [22, 32, 1030], tgt: [-30, 3, 962] }, // 东南的半空西北望两座岛
+  { id: 'zsyl', name: '展诗应律', zone: 'qc', pos: [-216, 30, 1068], tgt: [-262, 3, 1006] }, // 东南的半空西北望戏台
+  { id: 'czz', name: '春泽斋', zone: 'qc', pos: [-336, 34, 1072], tgt: [-380, 3, 1008] }, // 东南的半空西北望三座院子
+  { id: 'syss', name: '四宜书屋', zone: 'qc', pos: [-424, 34, 1290], tgt: [-468, 3, 1196] }, // 东南湖上的半空北望
+  { id: 'qxz', name: '清夏斋', zone: 'qc', pos: [-492, 36, 1158], tgt: [-562, 3, 1130] }, // 东面的半空西望
+  { id: 'hhl', name: '含晖楼', zone: 'qc', pos: [-628, 36, 1338], tgt: [-663, 5, 1254] }, // 南面池上的半空北望
+  { id: 'cxt', name: '澄心堂', zone: 'qc', pos: [-398, 30, 1546], tgt: [-440, 3, 1490] }, // 东南的半空西北望
+  { id: 'qcair', name: '鸟瞰绮春园', zone: 'qc', pos: [-390, 520, 1920], tgt: [-390, 0, 1160] },
 ];
 
 /**
