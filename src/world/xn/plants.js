@@ -4,6 +4,10 @@ import { capsuleTest } from '../../lib/capsules.js';
 import { N as X, inBox, XN_THEN, XN_NOW, XN_BOTH, XN_PINES } from './layout.js';
 import { viewPoints } from '../../core/director.js';
 import { SPOT_CAMS } from '../../ui.js';
+import { nearNorthWall } from '../northwall.js';
+
+// 北墙里面 x -1660…-1290 今天是苗圃的一排排大棚（大棚没有做，只是不种树）
+XN_NOW.push([-1660, -60, -1290, 45]);
 
 // 镜头走廊：机位、自动运镜走过的一线、每个机位起落的头三十五米不长树（同中轴、福海）
 function flightCorridors() {
@@ -50,7 +54,7 @@ export function plantXn(add, ground) {
   let fixed = false;
   const inR = (x, z) => (r) => (typeof r[0] === 'number' ? x > r[0] && x < r[2] && z > r[1] && z < r[3] : inPoly(r, x, z));
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false, bloom = false) => {
-    if (XN_BOTH.some(inR(x, z))) return false;
+    if (XN_BOTH.some(inR(x, z)) || nearNorthWall(x, z)) return false;
     if (!inYard && XN_THEN.some(inR(x, z))) life = [life[0], 0];
     if (!inYard && XN_NOW.some(inR(x, z))) life = [0, life[1]];
     if (!life[0] && !life[1]) return false;
@@ -81,7 +85,7 @@ export function plantXn(add, ground) {
   }
   // ---- 水边二十米以内：今天连成一线的柳和杂树；盛时稀一些（垂柳） ----
   const r2 = new RNG(9202);
-  for (let i = 0; i < 16000; i++) {
+  for (let i = 0; i < 21700; i++) {
     const x = r2.range(P.x0, P.x1);
     const z = r2.range(P.z0, P.z1);
     if (nearWater(x, z, 14) > 0.5) continue;
@@ -93,7 +97,7 @@ export function plantXn(add, ground) {
   // ---- 岸上：今天是成片的林子（草地那几片除外）；盛时是土山上的松和杂树，稀得多 ----
   const r3 = new RNG(9203);
   let n3 = 0;
-  for (let i = 0; i < 40000 && n3 < 3600; i++) {
+  for (let i = 0; i < 54000 && n3 < 4900; i++) {
     const x = r3.range(P.x0, P.x1);
     const z = r3.range(P.z0, P.z1);
     if (nearWater(x, z, 14) < 0.5) continue;

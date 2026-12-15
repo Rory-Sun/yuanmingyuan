@@ -4,6 +4,10 @@ import { capsuleTest } from '../../lib/capsules.js';
 import { W as X, inBox, SW_THEN, SW_NOW, SW_BOTH, SW_PINES } from './layout.js';
 import { viewPoints } from '../../core/director.js';
 import { SPOT_CAMS } from '../../ui.js';
+import { nearNorthWall } from '../northwall.js';
+
+// 鱼跃鸢飞—曲院风荷那条航线底下不长树（补北墙以后种树的顺序变了，这里冒出一棵高树）
+SW_BOTH.push([-1132, 648, -1114, 674]);
 
 // 镜头走廊：机位、自动运镜走过的一线、每个机位起落的头三十五米不长树（同中轴、福海）
 function flightCorridors() {
@@ -50,7 +54,7 @@ export function plantSw(add, ground) {
   let fixed = false;
   const inR = (x, z) => (r) => (typeof r[0] === 'number' ? x > r[0] && x < r[2] && z > r[1] && z < r[3] : inPoly(r, x, z));
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false, bloom = false) => {
-    if (SW_BOTH.some(inR(x, z))) return false;
+    if (SW_BOTH.some(inR(x, z)) || nearNorthWall(x, z)) return false;
     if (!inYard && SW_THEN.some(inR(x, z))) life = [life[0], 0];
     if (!inYard && SW_NOW.some(inR(x, z))) life = [0, life[1]];
     if (!life[0] && !life[1]) return false;

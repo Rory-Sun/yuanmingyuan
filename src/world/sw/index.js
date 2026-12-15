@@ -32,7 +32,7 @@ export async function buildSw({ textures, materials, mainGround, vegetation, fou
   group.name = 'sw';
   const builders = [shoreSw, shewei, tongle, zuoshi, xifeng, beiyuan, kuoran, quyuan, penglai];
   // 离这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
-  const BX = { x: -881.5, z: 461, hx: 433.5, hz: 539 };
+  const BX = { x: -881.5, z: 415, hx: 433.5, hz: 585 }; // 北边到北墙外（z -170）
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
   const glslBox = `vec2( ${BX.x.toFixed(1)}, ${BX.z.toFixed(1)} )`;
   const ground = createZoneGround(group, textures, mainGround.uniforms, (g) => {

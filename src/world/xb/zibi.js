@@ -7,6 +7,7 @@ import { ribbonGeometry } from '../jz/ribbon.js';
 import { X } from './layout.js';
 import { XB_THEN, XB_NOW, XB_PINES } from './yards.js';
 import { yard } from './kit.js';
+import { northZ, northWall } from '../northwall.js';
 
 /**
  * 紫碧山房：圆明园西北角、全园最高的一座土山和山上散开的一组房子（不在四十景里）。雍正年间有，乾隆二十五年（1760 年）前后大修，
@@ -20,7 +21,7 @@ import { yard } from './kit.js';
  *   另有一篇博客列了十三座房子：宫门、丰乐轩、含余清、紫碧山房、横云堂、澄素楼、乐在人和、景晖楼、石帆室、纳翠轩、坐霄汉、霁华楼、引溪亭（没有核对）。
  * 【遗址】卫星影像（2026 年 12 月量）：西北角园墙里（x -2140…-2000，z 26…126，约一万四千平方米，和发掘的一万三千七百对得上）
  *   露着几块房基：(-2121…-2103, 65…83) 一块见方的、(-2091…-2069, 71…90) 一块、南头两条 (-2119…-2103, 113…119)、(-2087…-2062, 108…117)；
- *   东头 (-2055…-2023, 49…80) 一片乱石（叠石的残迹）；北面 z≈26 一道东西向的墙线，墙外就是今天的北五环。
+ *   东头 (-2055…-2023, 49…80) 一片乱石（叠石的残迹）；北面一道墙线，西头 z≈26，往东斜下去（东头 z≈10，见 northwall.js），墙外就是今天的北五环。
  * 【推定】哪块房基是哪座房子：见方的一块当澄素楼（湖当中），东边一块当横云堂，南头两条当值房和宫门 —— 是照文字方位配的，没有发掘图核对；
  *   山的位置（东半、乱石那一片）、大小、高矮（取 13 米），湖的范围，其余各座的位置、开间、楼的层数，两座码头的样子 —— 都是推定的。
  */
@@ -68,10 +69,10 @@ export const zibi = {
       found: FOUND.map(([x0, z0, x1, z1]) => [x0 - ZB.x, z0 - ZB.z, x1 - ZB.x, z1 - ZB.z]),
     });
     const o = { group: 'xbzb', fate: 'rise', region: 'xbZb' };
-    // 园墙：西墙、北墙（高、虎皮石），东墙（今天还留着一段墙根）
-    yardWall(b, pieces, -2140, 26, -2140, 112.5, { group: 'xbzbl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
-    yardWall(b, pieces, -2140, 26, -2000, 26, { group: 'xbzbl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
-    yardWall(b, pieces, -2000, 26, -2000, 112.5, { group: 'xbzbl', h: 3.2, mat: 'whitewash', t: 0.6 });
+    // 园墙：西墙（高、虎皮石）；北墙是整道"北大墙"的西头（northwall.js，一直搭到这一片地面的东边）；东墙（今天还留着一段墙根）
+    yardWall(b, pieces, -2140, northZ(-2140), -2140, 112.5, { group: 'xbzbl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
+    northWall(pieces, -2140.4, -1617, { group: 'xbnw', region: 'xbNw', seed: 7811 });
+    yardWall(b, pieces, -2000, northZ(-2000), -2000, 112.5, { group: 'xbzbl', h: 3.2, mat: 'whitewash', t: 0.6 });
     yardWall(b, pieces, -1999.2, 30, -1999.2, 110, { group: 'xbzb-base', h: 0.9, mat: 'rubbleWall', t: 0.9, fate: 'survive' });
 
     // ---- 澄素楼：湖心岛上一座见方的两层楼；西北水边引溪亭 ----

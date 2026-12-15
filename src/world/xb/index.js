@@ -33,7 +33,7 @@ export async function buildXb({ textures, materials, mainGround, vegetation, fou
   group.name = 'xb';
   const builders = [shoreXb, wanfang, anyou, ritian, yuedi, shangao, wuling, huifang, zibi, zaoyuan];
   // 离西部这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
-  const BX = { x: -1888, z: 612, hx: 268, hz: 620 };
+  const BX = { x: -1888, z: 594, hx: 268, hz: 638 }; // 北边到北墙外（z -44）
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
   const glslBox = `vec2( ${BX.x.toFixed(1)}, ${BX.z.toFixed(1)} )`;
   const ground = createZoneGround(group, textures, mainGround.uniforms, (g) => {

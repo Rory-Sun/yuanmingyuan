@@ -5,6 +5,10 @@ import { X, inBox } from './layout.js';
 import { viewPoints } from '../../core/director.js';
 import { SPOT_CAMS } from '../../ui.js';
 import { XB_THEN, XB_NOW, XB_BOTH, XB_PINES } from './yards.js';
+import { nearNorthWall } from '../northwall.js';
+
+// 万方安和—安佑宫那条航线底下不长树（补北墙以后种树的顺序变了，这里冒出一棵高树）
+XB_BOTH.push([-1870, 518, -1850, 542]);
 
 // 镜头走廊：机位、自动运镜走过的一线、每个机位起落的头三十五米不长树（同中轴、福海）
 function flightCorridors() {
@@ -51,7 +55,7 @@ export function plantXb(add, ground) {
   let fixed = false;
   const inR = (x, z) => (r) => (typeof r[0] === 'number' ? x > r[0] && x < r[2] && z > r[1] && z < r[3] : inPoly(r, x, z));
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false, bloom = false) => {
-    if (XB_BOTH.some(inR(x, z))) return false;
+    if (XB_BOTH.some(inR(x, z)) || nearNorthWall(x, z)) return false;
     if (!inYard && XB_THEN.some(inR(x, z))) life = [life[0], 0];
     if (!inYard && XB_NOW.some(inR(x, z))) life = [0, life[1]];
     if (!life[0] && !life[1]) return false;

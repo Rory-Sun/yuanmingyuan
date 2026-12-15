@@ -1,8 +1,9 @@
 import { Builder } from '../pieces.js';
-import { hall, yardWall } from '../jz/hall.js';
+import { hall } from '../jz/hall.js';
 import { polyPavilion, flatBridge } from '../jz/compound.js';
 import { W, grid, LOST, SW_THEN, SW_NOW, SW_PINES } from './layout.js';
 import { yard, quad, ringWall } from '../xb/kit.js';
+import { northZ, NORTH_RY, northWall } from '../northwall.js';
 
 /**
  * 园子最北头、北墙里面的两景：鱼跃鸢飞（《四十景图》第二十五景）和它东面的北远山村（第二十六景）。
@@ -17,11 +18,11 @@ import { yard, quad, ringWall } from '../xb/kit.js';
  *   跨溪游廊相接」，溪山殿南是三间倒座的铺翠环流和三间西顺山房；殿北不远就是大北门（北楼门）。乾隆九年成图以后布局没有变。
  *   「本园北侧外墙原为大城砖砌筑，称为北大墙，民国时期夷为平地，1995 年在原址复建为虎皮石墙」；遗址上住过八户人家，2000 年迁走。
  *   2026 年 5 月北门改造后作为公园的入口开放（新京报）。
- * 【遗址】Google 夏季影像（没有日期，看样子在北门改造之前）上这一片是树林，一条园路从北墙的口子（x ≈ −1200，z ≈ −52）进来往南，
+ * 【遗址】Google 夏季影像（没有日期，看样子在北门改造之前）上这一片是树林，一条园路从北墙的口子（x ≈ −1200）进来往南（口子先前量作 z≈−52，补整道北墙时重量，墙在 z≈−72 一线，见 northwall.js），
  *   过河去西峰秀色；地面上看不出基址。
- * 【推定】整组的位置：只知道"在大北门里面、多稼如云东北、北远山村西面"，这里放在那条园路上、离北墙 65 米。方楼每面 15 米、廊深 3 米，
+ * 【推定】整组的位置：只知道"在大北门里面、多稼如云东北、北远山村西面"，这里放在那条园路上、离北墙八十来米。方楼每面 15 米、廊深 3 米，
  *   各座的位置和大小，小溪和小池的形状，殿南的两座小土山（"山口"），都是照文字配的。铺翠环流照《日下旧闻考》叫"楼"，做成两层（图说里是"倒座房"）。
- *   北墙只做了这两景北面的一段：位置只在门口附近量过，当它是正东西向的；盛时青砖，今天虎皮石。大北门照"北楼门"这个名字做成砖台上一座小楼，
+ *   北墙顺着整道墙的斜线（northwall.js）；盛时青砖，今天虎皮石。大北门照"北楼门"这个名字做成砖台上一座小楼，
  *   样子没有查到，是示意。畅观轩南面的值房没有做。
  *
  * 北远山村
@@ -42,12 +43,11 @@ import { yard, quad, ringWall } from '../xb/kit.js';
 const Y = { x: -1222, z: 12 }; // 鱼跃鸢飞方楼的中心
 const B0 = { x: -1112, z: 88 }; // 北远山村：河北岸上的原点（u 沿河往东，v 往南）
 const at = (u, v) => grid(B0.x, B0.z, u, v);
-const WALL_Z = -53;
 const GATE_X = -1202;
-const WALL = [-1312, -1012];
+const GATE_Z = northZ(GATE_X); // 大北门（北墙是斜的，见 northwall.js）
 const GENG = at(10, -120); // 耕云堂
-W.boxes.swyy = { x0: -1312, x1: -1175, z0: -76, z1: 62 };
-W.boxes.swby = { x0: -1175, x1: -1010, z0: -76, z1: 100 };
+W.boxes.swyy = { x0: -1312, x1: -1175, z0: -96, z1: 62 };
+W.boxes.swby = { x0: -1175, x1: -1010, z0: -100, z1: 100 };
 // 小池和小溪是照文字配的，今天那里是树林：和护城河一样算"今天已经填平"的水（LOST：今天盖一层土，复原时沉下去）
 const BROOKS = [
   { w: 3, line: [[-1280, 37], [-1273, 33], [-1266, 34], [-1259, 29], [-1254, 26]] }, // 从西南小院里穿过来的溪
@@ -58,9 +58,9 @@ LOST.push(...BROOKS, { w: 23, line: [[-1249, 0], [-1249, 28]] }); // 最后一�
 // 殿南的两座小土山，当中是"山口"；耕云堂底下的小土山
 W.hills.push({ x: -1247, z: 68, rx: 15, rz: 9, h: 4 }, { x: -1203, z: 68, rx: 12, rz: 9, h: 3.5 }, { x: GENG[0], z: GENG[1], rx: 17, rz: 12, h: 2.6 });
 for (const [x, z] of [[-1251, 67], [-1243, 70], [-1205, 67], [-1199, 70]]) SW_PINES.push([x, z]);
-SW_THEN.push([-1300, -26, -1178, 60], [-1232, 58, -1212, 96], [WALL[0], WALL_Z - 6, WALL[1], WALL_Z + 6], [GATE_X - 10, WALL_Z, GATE_X + 10, -24]);
+SW_THEN.push([-1300, -26, -1178, 60], [-1232, 58, -1212, 96], [GATE_X - 10, GATE_Z - 6, GATE_X + 10, -24]);
 SW_THEN.push(quad(at, -90, -32, 76, 4), quad(at, -52, -66, 68, -30), quad(at, -30, -132, 76, -106), quad(at, -44, 16, 34, 34));
-SW_NOW.push([-1160, -20, -1090, 40], [-1232, -46, -1212, 100], [WALL[0], WALL_Z - 5, WALL[1], WALL_Z + 5]);
+SW_NOW.push([-1160, -20, -1090, 40], [-1232, GATE_Z + 6, -1212, 100]);
 // 桑树：村西、稻田西头的一片（示意）
 for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) SW_PINES.push([...at(-96 + i * 9 + (j % 2) * 4, -62 + j * 9), 'broadleaf']);
 
@@ -116,7 +116,7 @@ export const beiyuan = {
     R.blur(1);
     R.rect(Y.x - 11, Y.z - 11, Y.x + 11, Y.z + 11);
     R.rect(Y.x - 1.6, Y.z + 11, Y.x + 1.6, Y.z + 76); // 殿南的甬路：过溪、药栏门、传妙、山口，到多子亭
-    R.rect(GATE_X - 1.6, WALL_Z, GATE_X + 1.6, -22);
+    R.rect(GATE_X - 1.6, GATE_Z, GATE_X + 1.6, -22);
     R.line(GATE_X, -22, Y.x + 9, Y.z - 12, 3);
     R.line(Y.x - 11, Y.z - 4, -1262, Y.z - 6, 2.4); // 沿池北岸往溪山去的路
     R.blur(0);
@@ -166,14 +166,9 @@ export const beiyuan = {
     // 小池北岸、东岸的瓶式曲栏，一直到溪山殿前
     rail(b, [[-1237.5, 21], [-1237.2, 9], [-1240, 2.5], [-1246.5, -1.8], [-1255, 0.2], [-1260.2, 6]], { mat: 'marble', plain: true, noShadow: true });
 
-    // 北墙的一段：盛时大城砖，今天是 1995 年复建的虎皮石墙；大北门（北楼门）
-    pieces.phase('swyyl', 0.2, 0.55);
-    const bw = new Builder(pieces, { mat: 'brick', group: 'swyyl', fate: 'rise', region: 'swYy', seed: 9703 });
-    for (const [fate, mat, group, gap] of [['rise', 'brick', 'swyyl', 4.6], ['rubble', 'rubbleWall', 'swyy-now', 7]]) {
-      yardWall(bw, pieces, WALL[0], WALL_Z, GATE_X - gap, WALL_Z, { h: 3.4, mat, group, t: 0.7, fate });
-      yardWall(bw, pieces, GATE_X + gap, WALL_Z, WALL[1], WALL_Z, { h: 3.4, mat, group, t: 0.7, fate });
-    }
-    b.at({ x: GATE_X, z: WALL_Z }, (c) => {
+    // 北墙：盛时大城砖，今天是 1995 年复建的虎皮石墙（整道墙见 northwall.js；这一片地面上从西头一直搭到福海北面）；大北门（北楼门）
+    northWall(pieces, -1313, -450, { group: 'swnw', region: 'swNw', seed: 9703, gaps: [[GATE_X, 4.7]] });
+    b.at({ x: GATE_X, y: pieces.groundY(GATE_X, GATE_Z), z: GATE_Z, ry: NORTH_RY }, (c) => {
       const brick = { mat: 'brick', group: 'swyy', plain: true };
       for (const s of [-1, 1]) c.box(3.0, 4.6, 5.6, { x: s * 3.1, ...brick });
       c.box(3.2, 1.3, 5.6, { y: 3.3, ...brick });
