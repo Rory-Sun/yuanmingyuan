@@ -12,6 +12,7 @@ import { haiyue } from './haiyue.js';
 import { gate } from './gate.js';
 import { scenesCy } from './scenes.js';
 import { lotusCy } from './lotus.js';
+import { edges } from './edges.js';
 
 /**
  * 长春园景区（西洋楼以南的中式部分：含经堂、海岳开襟、宫门澹怀堂和湖边各处）。和福海一样，第一次切过来时才搭，所有东西挂在一个组底下。
@@ -26,9 +27,9 @@ export async function buildCy({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'cy';
-  const builders = [shoreCy, hanjing, haiyue, gate, scenesCy, lotusCy];
+  const builders = [shoreCy, hanjing, haiyue, gate, scenesCy, lotusCy, edges];
   // 离长春园这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
-  const BX = { x: 70, z: 460, hx: 430, hz: 350 };
+  const BX = { x: 85, z: 460, hx: 455, hz: 350 };
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
   const glslBox = `vec2( ${BX.x.toFixed(1)}, ${BX.z.toFixed(1)} )`;
   const ground = createZoneGround(group, textures, mainGround.uniforms, (g) => {
