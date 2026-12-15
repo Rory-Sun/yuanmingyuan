@@ -289,8 +289,9 @@ const KEYS_QC_CXT = rise4([-398, 30, 1546], [-440, 3, 1490]);
 const KEYS_DT = rise4([-985, 30, 1228], [-985, 3, 1085]); // 福园门外起，顺着四所当中的南北街往北
 const KEYS_ZB = rise4([-2075, 34, 190], [-2075, 6, 80]); // 宫门外起
 const KEYS_ZY = rise4([-1960, 30, 1240], [-1958, 4, 1100]); // 藻园门外起，顺着甬路往北
-const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzdt: KEYS_DT, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xbzb: KEYS_ZB, xbzy: KEYS_ZY, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ, sw: KEYS_SWC, swsc: KEYS_SWC, swtl: KEYS_TLY, swmm: KEYS_MMJ, swzs: KEYS_ZSL, swxf: KEYS_XFX, swkr: KEYS_KRD, swqy: KEYS_QY, swyy: KEYS_YY, swby: KEYS_BY, qc: KEYS_QC_QCGM, qcgm: KEYS_QC_QCGM, qcfc: KEYS_QC_FCT, qczj: KEYS_QC_ZJS, qcjb: KEYS_QC_JBT, qctx: KEYS_QC_CQ, qchq: KEYS_QC_HQG, qcfl: KEYS_QC_FLZ, qczs: KEYS_QC_ZSYL, qccz: KEYS_QC_CZZ, qcsy: KEYS_QC_SYSS, qcqx: KEYS_QC_QXZ, qchh: KEYS_QC_HHL, qccx: KEYS_QC_CXT };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, zbsf: KEYS_ZB, zyuan: KEYS_ZY, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ, swc: KEYS_SWC, tly: KEYS_TLY, mmj: KEYS_MMJ, zslt: KEYS_ZSL, xfxs: KEYS_XFX, krdg: KEYS_KRD, qyfh: KEYS_QY, yyyf: KEYS_YY, bysc: KEYS_BY, qcgm: KEYS_QC_QCGM, fct: KEYS_QC_FCT, zjs: KEYS_QC_ZJS, jbt: KEYS_QC_JBT, cq: KEYS_QC_CQ, hqg: KEYS_QC_HQG, flz: KEYS_QC_FLZ, zsyl: KEYS_QC_ZSYL, czz: KEYS_QC_CZZ, syss: KEYS_QC_SYSS, qxz: KEYS_QC_QXZ, hhl: KEYS_QC_HHL, cxt: KEYS_QC_CXT };
+const KEYS_DG = rise4([-1377, 30, 1405], [-1377, 5, 1300], 0.45); // 扇面湖南岸起
+const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzdt: KEYS_DT, jzdg: KEYS_DG, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xbzb: KEYS_ZB, xbzy: KEYS_ZY, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ, sw: KEYS_SWC, swsc: KEYS_SWC, swtl: KEYS_TLY, swmm: KEYS_MMJ, swzs: KEYS_ZSL, swxf: KEYS_XFX, swkr: KEYS_KRD, swqy: KEYS_QY, swyy: KEYS_YY, swby: KEYS_BY, qc: KEYS_QC_QCGM, qcgm: KEYS_QC_QCGM, qcfc: KEYS_QC_FCT, qczj: KEYS_QC_ZJS, qcjb: KEYS_QC_JBT, qctx: KEYS_QC_CQ, qchq: KEYS_QC_HQG, qcfl: KEYS_QC_FLZ, qczs: KEYS_QC_ZSYL, qccz: KEYS_QC_CZZ, qcsy: KEYS_QC_SYSS, qcqx: KEYS_QC_QXZ, qchh: KEYS_QC_HHL, qccx: KEYS_QC_CXT };
+const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, dtsc: KEYS_DT, dgm: KEYS_DG, zbsf: KEYS_ZB, zyuan: KEYS_ZY, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ, swc: KEYS_SWC, tly: KEYS_TLY, mmj: KEYS_MMJ, zslt: KEYS_ZSL, xfxs: KEYS_XFX, krdg: KEYS_KRD, qyfh: KEYS_QY, yyyf: KEYS_YY, bysc: KEYS_BY, qcgm: KEYS_QC_QCGM, fct: KEYS_QC_FCT, zjs: KEYS_QC_ZJS, jbt: KEYS_QC_JBT, cq: KEYS_QC_CQ, hqg: KEYS_QC_HQG, flz: KEYS_QC_FLZ, zsyl: KEYS_QC_ZSYL, czz: KEYS_QC_CZZ, syss: KEYS_QC_SYSS, qxz: KEYS_QC_QXZ, hhl: KEYS_QC_HHL, cxt: KEYS_QC_CXT };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度, 院子]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -309,6 +310,8 @@ const OBSTACLES = [
   [-1592, -1498, 1104, 1162, 17, true], // 长春仙馆岛上的院落（亭桥、院里的树约 10 米）
   [-1292, -1130, 1038, 1188, 18, true], // 勤政亲贤（富春楼、静鉴阁两层约 13 米，院里的树 10 米上下）
   [-1240, -1120, 1008, 1036, 22, true], // 勤政亲贤北面的土山和山上的树
+  [-1537, -1217, 1290, 1412, 18, true], // 大宫门一区（今天是林子，十几米高）
+  [-1570, -1480, 1185, 1290, 18, true], // 长春仙馆南岸到大宫门西段之间的树：从大宫门往长春仙馆飞时抬高
   [-1108, -935, 1016, 1160, 18, true], // 洞天深处（四所、书院；今天散着十几米高的树）
   [-1340, -1290, 1060, 1128, 19, true], // 正大光明东墙外到勤政亲贤西路土山之间的树：从洞天深处往西飞时抬高
   [-1292, -1130, 1188, 1216, 18, true], // 勤政亲贤南墙外的树
@@ -404,6 +407,7 @@ export const VIEWS = [
   { id: 'zd', name: '正大光明', zone: 'jz' },
   { id: 'jz', name: '九州清晏', zone: 'jz' },
   { id: 'qz', name: '勤政亲贤', zone: 'jz' },
+  { id: 'dgm', name: '大宫门', zone: 'jz', pos: [-1430, 40, 1408], tgt: [-1377, 4, 1306] }, // 扇面湖西南的半空东北望
   { id: 'dtsc', name: '洞天深处', zone: 'jz', pos: [-955, 42, 1232], tgt: [-1022, 3, 1088] }, // 福园门外东南的半空西北望
   { id: 'cc', name: '长春仙馆', zone: 'jz' },
   { id: 'hh', name: '后湖九岛', zone: 'jz' },

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { hall } from '../jz/hall.js';
-import { polyPavilion, flatBridge, zigzagBridge } from '../jz/compound.js';
+import { polyPavilion, flatBridge, zigzagBridge, twoStorey } from '../jz/compound.js';
 import { pailou } from '../fu/fanghu.js';
 import { lotusField } from '../fu/lotus.js';
 import { RNG } from '../../lib/rng.js';
@@ -21,7 +21,7 @@ import { yard } from '../xb/kit.js';
  *   池北一道溪，影像上都看得见。池的大小另有"南北四百余米、东西近一百五十米"一说（北京晚报），和影像对不上，这里照影像。
  * 【推定】桥长是照池宽定的（约 78 米）；九个券的大小、桥面的坡、桥宽 6.4 米、栏杆，都没有记载，是我定的。两座牌坊做成三间四柱三楼、
  *   黄瓦（样子没有记载，借的是福海一带牌坊的做法）。岛上各座房子的位置、开间，主殿和佛楼之间的游廊，后院和东厢，是照"庭院、前后交错、曲廊相接"配的。
- *   饮练长虹做成下层方、上层十二边的重檐亭。四围佳丽三间朝东、宁和镇城关的大小和样子、棕亭桥上的亭子（棕皮顶）都是示意。东楼门没有做。
+ *   饮练长虹做成下层方、上层十二边的重檐亭。四围佳丽三间朝东、宁和镇城关的大小和样子、棕亭桥上的亭子（棕皮顶）都是示意。东楼门 2026 年 12 月补，位置照方位推定、样子示意。
  */
 // 荷池（盛时是一整片；今天当中隔着一道土埂）
 const POND = [[-1128, 696], [-1110, 692], [-1085, 692], [-1068, 697], [-1060, 708], [-1056, 725], [-1054, 760], [-1054, 800], [-1053, 830], [-1052, 870], [-1053, 910], [-1058, 932], [-1070, 944], [-1090, 948], [-1108, 944], [-1119, 932], [-1123, 905], [-1123, 860], [-1126, 830], [-1131, 800], [-1133, 760], [-1134, 720], [-1132, 705]];
@@ -140,6 +140,15 @@ export const quyuan = {
       c.box(8.9, 0.5, 5.6, { y: 4.4, mat: 'stone', group: 'swqy', plain: true });
       for (const s of [-1, 1]) c.box(8.6, 0.9, 0.4, { y: 4.9, z: s * 2.5, ...brick, noShadow: true });
       c.at({ y: 4.9 }, (q) => hall(q, pieces, { group: 'swqy', bays: [1.8, 2.4, 1.8], deep: [2.6], colH: 2.4, plinth: 0.15, out: 0.3, roof: 'xieshan', rows: 4, tile: 0.4, paint: 'su', lattice: 1, doors: [1], backDoors: [1], stairs: [] }));
+    });
+    // 东楼门："（宁和镇）其东南为东楼门" —— 砖台门洞上一座两层的门楼（2026 年 12 月补；位置照方位推定，样子借宁和镇的做法放大）
+    b.at({ x: -990, z: 846 }, (c) => {
+      const brick = { mat: 'brick', group: 'swqy', plain: true };
+      for (const s of [-1, 1]) c.box(3.4, 5.2, 6.4, { x: s * 3.5, ...brick });
+      c.box(3.6, 1.5, 6.4, { y: 3.7, ...brick });
+      c.box(10.8, 0.5, 6.8, { y: 5.2, mat: 'stone', group: 'swqy', plain: true });
+      for (const s of [-1, 1]) c.box(10.4, 0.9, 0.4, { y: 5.7, z: s * 3.1, ...brick, noShadow: true });
+      c.at({ y: 5.7 }, (q) => twoStorey(q, pieces, 0, 0, { group: 'swqy', ry: 0, bays: [2.4, 3.0, 2.4], deep: [1.0, 3.2, 1.0], colH: 2.8, lattice: 1, plinth: 0.15, stairs: [] }));
     });
     // 四围佳丽：金鳌西南、河外的一室
     yard(pieces, { name: 'swqy', seed: 9603, origin: [-1165, 844], region: 'swQy', tilt: 0, phase: [0.28, 0.64], houses: [['B', 0, 0, 'e', 1]] });

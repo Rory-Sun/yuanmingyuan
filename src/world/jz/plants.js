@@ -86,7 +86,8 @@ export function plantJz(add, ground) {
     const near = dx < 230 && z > 640 && z < 1330 ? 1.5 : 1;
     if (rng.next() > d * 1.25 * near) continue;
     const far = dx > 260 || z < 760 || z > 1330;
-    if (mixed(x, z, rng, [1, 1], 9, 16, far)) n++;
+    const gate = inBox(J.dg, x, z); // 大宫门一区：盛时是门、朝房、广场和扇面湖，不长树；今天是林子
+    if (mixed(x, z, rng, [1, gate ? 0 : 1], 9, 16, far)) n++;
   }
 
   // ---- 后湖四岸：沿岸一圈树，隔水望过去是连成一线的 ----

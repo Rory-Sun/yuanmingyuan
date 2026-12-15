@@ -23,7 +23,7 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
   const S = J.shou;
   // 离中轴多远（远处的地形从三百米外起伏）；洞天深处在中轴以东三百多米，那一块另算成平地
   const axisDist = (x, z) => Math.min(Math.hypot(x - J.x, z - Math.min(1210, Math.max(640, z))), Math.hypot(x - J.dt.x, z - J.dt.z) + 170);
-  const ax = `vec2( ${J.x.toFixed(1)}, clamp( gp.y, 900.0, 1200.0 ) )`;
+  const ax = `vec2( ${J.x.toFixed(1)}, clamp( gp.y, 900.0, 1380.0 ) )`; // 南到扇面湖
   const dt = `vec2( ${J.dt.x.toFixed(1)}, ${J.dt.z.toFixed(1)} )`;
   return createZoneGround(parent, textures, mainUniforms, pave, {
     patch: J.patch,

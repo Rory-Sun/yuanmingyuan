@@ -9,6 +9,7 @@ import { changchun } from './changchun.js';
 import { qinzheng } from './qinzheng.js';
 import { houhu } from './houhu.js';
 import { dongtian } from './dongtian.js';
+import { dagong } from './dagong.js';
 import { makeSuhua } from './suhua.js';
 import { shared } from '../../core/shared.js';
 
@@ -26,7 +27,7 @@ export async function buildJz({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'jz';
-  const builders = [zhengda, jiuzhou, changchun, qinzheng, houhu, dongtian];
+  const builders = [zhengda, jiuzhou, changchun, qinzheng, houhu, dongtian, dagong];
   const ground = createJzGround(group, textures, mainGround.uniforms, (g) => {
     for (const b of builders) b.pave?.(g);
   });

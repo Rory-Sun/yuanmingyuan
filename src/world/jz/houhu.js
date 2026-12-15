@@ -3,7 +3,7 @@ import { Builder } from '../pieces.js';
 import { J } from './layout.js';
 import { buildCompound, houseRect, twoStorey, zigzagBridge, polyPavilion, flatBridge } from './compound.js';
 import { hall } from './hall.js';
-import { TYPES } from './jiuzhou.js';
+import { TYPES, taihuStone } from './jiuzhou.js';
 import { makeBamboo, makePeonies } from './reeds.js';
 
 /**
@@ -73,6 +73,14 @@ isle({
     twoStorey(b, pieces, -1385, 712, { group: 'cypu', region: 'hhN', bays: [3.2, 3.6, 3.2], deep: [1.2, 4.8, 1.2], lattice: 2 });
     // 三层的钟楼（"刻漏钟表在焉"）；画上是红柱的多角楼阁。六角是百科一说，层高推定
     polyPavilion(b, pieces, -1410, 703, { sides: 6, r: 2.6, colH: 3.6, group: 'cypu', region: 'hhN', plinth: 0.9, stories: 3, walls: true });
+    // 湖边的船形亭（画上临湖一座船样的小榭，2026 年 12 月补；大小、样子示意）：石船身一半探进湖里，上面一座敞亭
+    b.at({ x: -1360, z: 750, region: 'hhN' }, (c) => {
+      const k = { mat: 'stone', group: 'cypu', plain: true };
+      c.box(9, 1.5, 3.8, { y: -1.3, ...k });
+      c.box(2.7, 1.5, 2.7, { x: 4.5, y: -1.3, ry: Math.PI / 4, ...k }); // 船头收尖
+      c.box(1.2, 1.5, 3.2, { x: -4.9, y: -1.3, ...k });
+    });
+    polyPavilion(b, pieces, -1361, 750, { sides: 4, r: 2.0, colH: 2.7, group: 'cypu', region: 'hhN', plinth: 0.05, y: 0.2 });
   },
 });
 
@@ -93,6 +101,13 @@ isle({
   extra(b, pieces) {
     // 云岑亭：院西岩石上的一座方亭
     polyPavilion(b, pieces, -1309, 676, { sides: 4, r: 1.9, colH: 2.8, group: 'btsy', region: 'hhN', plinth: 0.5, y: pieces.groundY(-1309, 676) - 0.2 });
+    // 岩石西面挂下来的一道小瀑布，落进石下的小池（画上有；2026 年 12 月补，大小、位置示意。小池今天没有，attach 里盖平）
+    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
+    b.at({ x: -1317.5, z: 676, region: 'hhN' }, (c) => {
+      const top = pieces.groundY(-1314, 676);
+      for (let i = 0; i < 6; i++) c.add(stones[i % 3], { x: 1.2 + (i % 2) * 0.6, y: -0.4 + i * 0.7, z: -2.2 + (i % 3) * 2.2, sx: 1.8, sy: 1.5, sz: 1.8, ry: i * 1.3, mat: 'taihu', group: 'btsy' });
+      c.box(0.12, top + 0.6, 1.4, { x: 0.6, y: -0.5, mat: 'glass', group: 'btsy', plain: true, noShadow: true }); // 水帘
+    });
   },
 });
 
@@ -291,6 +306,11 @@ export const houhu = {
     this.fill.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2);
     this.fill.receiveShadow = true;
     group.add(this.fill);
+    // 碧桐书院岩下的小池（今天没有）
+    this.fill2 = new THREE.Mesh(new THREE.PlaneGeometry(10, 15).rotateX(-Math.PI / 2), ground.fillMaterial());
+    this.fill2.position.set(-1319.5, 0.03, 676);
+    this.fill2.receiveShadow = true;
+    group.add(this.fill2);
     // 天然图画庭前的竹林（"修篁萬竿"）
     this.bamboo = makeBamboo([-1246, 828, -1212, 876], 70, ground.groundY, () => false);
     const b2 = makeBamboo([-1244, 760, -1212, 800], 40, ground.groundY, () => false);
@@ -312,6 +332,10 @@ export const houhu = {
       const k = Math.min(1, Math.max(0, (p - 0.12) / 0.16));
       this.fill.position.y = 0.03 - k * k * (3 - 2 * k) * 2.6;
       this.fill.visible = k < 1;
+      if (this.fill2) {
+        this.fill2.position.y = this.fill.position.y;
+        this.fill2.visible = k < 1;
+      }
     }
     for (const m of [this.bamboo, this.bamboo2, this.peony]) {
       if (!m) continue;
