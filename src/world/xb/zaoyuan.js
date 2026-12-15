@@ -6,6 +6,7 @@ import { FACE } from '../jz/jiuzhou.js';
 import { X } from './layout.js';
 import { XB_THEN, XB_NOW } from './yards.js';
 import { yard, quad } from './kit.js';
+import { PARK_WALL } from '../northwall.js';
 
 /**
  * 藻园：圆明园西南角的一座园中园（不在四十景里），乾隆二十三年（1758 年）建东半、三十年（1765 年）建西半（一说，没有核对）。
@@ -52,21 +53,20 @@ export const zaoyuan = {
         [{ bays: [3.2, 3.6, 3.2], deep: [2.3, 2.3], colH: 3.4, roof: 'xuanshan', doors: [1], backDoors: [1], open: true }, -10, 88, 's', 3], // 藻园门
       ],
       walls: [
-        [-68, -90, -68, 88], // 西墙
-        [-68, 88, -16, 88], [-4, 88, 70, 88], // 南墙（当中留门；东头到进水口为止）
+        // 西墙、南墙就是园墙（下面另搭青砖的），这里不再砌白墙
         [-68, -90, 25, -90], // 北面内墙
       ],
       wall: { mat: 'whitewash' },
       lang: [[-10, -38, 26, -38]], // 旷然堂东去夕佳书屋的廊
     });
     const o = { group: 'xbzy', fate: 'rise', region: 'xbZy' };
-    // 西墙、南墙是园墙：换成虎皮石的高墙（盖在上面那道白墙外头）
-    yardWall(b, pieces, -2019, 1030, -2019, 1209, { group: 'xbzyl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
-    yardWall(b, pieces, -2019, 1209, -1967, 1209, { group: 'xbzyl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
-    yardWall(b, pieces, -1953, 1209, -1879, 1209, { group: 'xbzyl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
-    yardWall(b, pieces, -1857, 1209, -1835, 1209, { group: 'xbzyl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
+    // 西墙、南墙是园墙：青砖（用料、高矮照北墙，northwall.js）；南墙当中留藻园门，东头到进水口为止
+    yardWall(b, pieces, -2019, 1030, -2019, 1209, { group: 'xbzyl', ...PARK_WALL });
+    yardWall(b, pieces, -2019, 1209, -1967, 1209, { group: 'xbzyl', ...PARK_WALL });
+    yardWall(b, pieces, -1953, 1209, -1879, 1209, { group: 'xbzyl', ...PARK_WALL });
+    yardWall(b, pieces, -1857, 1209, -1835, 1209, { group: 'xbzyl', ...PARK_WALL });
     // 进水口上的一道石过梁（水门；样子示意）
-    b.box(24, 1.4, 1.4, { x: -1868, y: 3.4, z: 1209, mat: 'stone', ...o, plain: true });
+    b.box(24, 1.4, 1.4, { x: -1868, y: 2.4, z: 1209, mat: 'stone', ...o, plain: true });
     for (const x of [-1879, -1857]) b.box(1.6, 4.8, 1.6, { x, y: -0.6, z: 1209, mat: 'stone', ...o, plain: true });
 
     // ---- 船坞：十三间两层，沿湖西岸、朝东开向水面；底层前檐敞着，船从湖里直接开进去 ----

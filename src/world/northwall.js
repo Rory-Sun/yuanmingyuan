@@ -17,8 +17,12 @@ import { yardWall } from './jz/hall.js';
  *   和长春园格网偏的角度（约 4.5°～5°）一样 —— 照长春园的格网走的，当是两园分界的旧线。墙就照这条线。
  *   这条线从西洋楼最西头一院（谐奇趣、黄花阵）西墙外三到十几米擦过。
  * 【推定】盛时青砖、高 3.4 米、厚 0.7 米，照北墙；今天没有（影像上只是一条路，没见到墙）。
- *   福海景区搭东北角到福海南头（z≈780）；长春园景区里同一道墙就是它的西墙（z 104…822）。西洋楼景区不另搭。
+ *   福海景区搭东北角到福海南头（z≈780）；长春园景区里同一道墙就是它的西墙（z 104…822）；
+ *   西洋楼景区里搭从谐奇趣、黄花阵那一院望得见的两段：东墙东北角到 z 260，北墙 x -1040 到东北角（enclosure.js）。
  */
+/** 三园园墙盛时统一的做法：青砖、高 3.4 米、厚 0.7 米（照北墙；别处园墙的用料、高矮都没有查到，跟着北墙做，转角才接得上） */
+export const PARK_WALL = { h: 3.4, mat: 'brick', t: 0.7 };
+
 const A = [-2128, 21];
 const B = [-1183, -79];
 const K = (B[1] - A[1]) / (B[0] - A[0]);
@@ -50,7 +54,7 @@ export function northWall(pieces, x0, x1, { group, region, gaps = [], seed = 990
       const xb = a + ((c - a) * (i + 1)) / n;
       const y = Math.min(pieces.groundY(xa, northZ(xa)), pieces.groundY(xb, northZ(xb)), pieces.groundY((xa + xb) / 2, northZ((xa + xb) / 2))) - 0.1;
       b.at({ y }, (q) => {
-        yardWall(q, pieces, xa, northZ(xa), xb, northZ(xb), { h: 3.4, mat: 'brick', group, t: 0.7, fate: 'rise' });
+        yardWall(q, pieces, xa, northZ(xa), xb, northZ(xb), { ...PARK_WALL, group, fate: 'rise' });
         yardWall(q, pieces, xa, northZ(xa), xb, northZ(xb), { h: 3.4, mat: 'rubbleWall', group: `${group}-now`, t: 0.7, fate: 'rubble' });
       });
     }
@@ -81,7 +85,7 @@ export function eastWall(pieces, z0, z1, { group, region, seed = 9950, phase = [
     const za = z0 + ((z1 - z0) * i) / n;
     const zb = z0 + ((z1 - z0) * (i + 1)) / n;
     const y = Math.min(pieces.groundY(eastX(za), za), pieces.groundY(eastX(zb), zb), pieces.groundY(eastX((za + zb) / 2), (za + zb) / 2)) - 0.1;
-    b.at({ y }, (q) => yardWall(q, pieces, eastX(za), za, eastX(zb), zb, { h: 3.4, mat: 'brick', group, t: 0.7, fate: 'rise' }));
+    b.at({ y }, (q) => yardWall(q, pieces, eastX(za), za, eastX(zb), zb, { ...PARK_WALL, group, fate: 'rise' }));
   }
   return b;
 }

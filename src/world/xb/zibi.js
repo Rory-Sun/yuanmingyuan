@@ -7,7 +7,7 @@ import { ribbonGeometry } from '../jz/ribbon.js';
 import { X } from './layout.js';
 import { XB_THEN, XB_NOW, XB_PINES } from './yards.js';
 import { yard } from './kit.js';
-import { northZ, northWall } from '../northwall.js';
+import { northZ, northWall, PARK_WALL } from '../northwall.js';
 
 /**
  * 紫碧山房：圆明园西北角、全园最高的一座土山和山上散开的一组房子（不在四十景里）。雍正年间有，乾隆二十五年（1760 年）前后大修，
@@ -69,8 +69,8 @@ export const zibi = {
       found: FOUND.map(([x0, z0, x1, z1]) => [x0 - ZB.x, z0 - ZB.z, x1 - ZB.x, z1 - ZB.z]),
     });
     const o = { group: 'xbzb', fate: 'rise', region: 'xbZb' };
-    // 园墙：西墙（高、虎皮石）；北墙是整道"北大墙"的西头（northwall.js，一直搭到这一片地面的东边）；东墙（今天还留着一段墙根）
-    yardWall(b, pieces, -2140, northZ(-2140), -2140, 112.5, { group: 'xbzbl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
+    // 园墙：西墙（青砖，用料、高矮照北墙）；北墙是整道"北大墙"的西头（northwall.js，一直搭到这一片地面的东边）；东墙（今天还留着一段墙根）
+    yardWall(b, pieces, -2140, northZ(-2140), -2140, 112.5, { group: 'xbzbl', ...PARK_WALL });
     northWall(pieces, -2140.4, -1617, { group: 'xbnw', region: 'xbNw', seed: 7811 });
     yardWall(b, pieces, -2000, northZ(-2000), -2000, 112.5, { group: 'xbzbl', h: 3.2, mat: 'whitewash', t: 0.6 });
     yardWall(b, pieces, -1999.2, 30, -1999.2, 110, { group: 'xbzb-base', h: 0.9, mat: 'rubbleWall', t: 0.9, fate: 'survive' });

@@ -7,7 +7,7 @@ import { ribbonGeometry } from '../jz/ribbon.js';
 import { C } from './layout.js';
 import { CY_THEN } from './yards.js';
 import { yard } from '../xb/kit.js';
-import { eastWall, eastX } from '../northwall.js';
+import { eastWall, eastX, PARK_WALL } from '../northwall.js';
 
 /**
  * 长春园的几处小景和边角（2026 年 12 月补）。
@@ -19,7 +19,7 @@ import { eastWall, eastX } from '../northwall.js';
  *   「鑑園之後有船塢」；东宫门「南北朝房各三楹，其外為䕶河，有石橋」。
  * 【推定】以上各处具体的位置、大小、样子（文字只有先后方位）；护河的宽窄和走向；船坞的大小；
  *   长春园东墙、南墙的位置和走法（南墙在宫门一线，西段让开蒨园往南折）—— 园墙文献里没有尺寸，影像上也看不出。
- *   西墙就是圆明园的东墙，照影像上一条斜的旧路线（northwall.js）；青砖，和北墙一样。
+ *   西墙就是圆明园的东墙，照影像上一条斜的旧路线（northwall.js）。三面墙都做青砖、高 3.4 米，照圆明园北墙（唯一查到用料的一段）。
  *   护河、船坞的水今天没有（长春园东面今天是公园以外），"今天"那一面盖回平地；园墙只在盛时有。
  */
 const MOAT = [[520, 100], [520, 560], [520, 826]];
@@ -103,8 +103,9 @@ export const edges = {
     // ---- 东宫门外的护河和石桥 ----
     flatBridge(b, 520, 560, { ry: 0, len: 20, w: 6, kind: 'stone', group: 'ced', region: 'cySE' });
 
-    // ---- 园墙（虎皮石，盛时）：东墙（东宫门、船坞水口处断开）、南墙（宫门一线，西段让开蒨园往南折）----
-    const wall = { group: 'cedl', h: 4.2, mat: 'rubbleWall', t: 0.7 };
+    // ---- 园墙（青砖，盛时）：东墙（东宫门、船坞水口处断开）、南墙（宫门一线，西段让开蒨园往南折）----
+    // 高、厚、用料都照圆明园北墙（"大城砖砌筑"，northwall.js），和西墙（两园分界那道）一样，转角处接得上
+    const wall = { group: 'cedl', ...PARK_WALL };
     pieces.phase('cedl', 0.38, 0.74);
     for (const [x0, z0, x1, z1] of [
       [511.5, 104, 511.5, 544], [511.5, 576, 511.5, 643], [511.5, 661, 511.5, 788], // 东墙
