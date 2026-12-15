@@ -5,6 +5,7 @@ import { C, inBox } from './layout.js';
 import { viewPoints } from '../../core/director.js';
 import { SPOT_CAMS } from '../../ui.js';
 import { CY_YARDS, CY_THEN, CY_BOTH, CY_PINES } from './yards.js';
+import { nearEastWall } from '../northwall.js';
 
 // 镜头走廊：机位、自动运镜走过的一线、每个机位起落的头三十五米不长树（同中轴、福海）
 function flightCorridors() {
@@ -51,7 +52,7 @@ export function plantCy(add, ground) {
   let fixed = false;
   const inR = (x, z) => (r) => (typeof r[0] === 'number' ? x > r[0] && x < r[2] && z > r[1] && z < r[3] : inPoly(r, x, z));
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false) => {
-    if (CY_BOTH.some(inR(x, z))) return false;
+    if (CY_BOTH.some(inR(x, z)) || nearEastWall(x, z)) return false;
     if (!inYard && CY_THEN.some(inR(x, z))) {
       if (!life[0]) return false;
       life = [life[0], 0];

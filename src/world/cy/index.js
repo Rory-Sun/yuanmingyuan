@@ -29,7 +29,7 @@ export async function buildCy({ textures, materials, mainGround, vegetation, fou
   group.name = 'cy';
   const builders = [shoreCy, hanjing, haiyue, gate, scenesCy, lotusCy, edges];
   // 离长春园这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
-  const BX = { x: 85, z: 460, hx: 455, hz: 350 };
+  const BX = { x: 62.5, z: 460, hx: 477.5, hz: 350 }; // 西边到西墙外（x -415）
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
   const glslBox = `vec2( ${BX.x.toFixed(1)}, ${BX.z.toFixed(1)} )`;
   const ground = createZoneGround(group, textures, mainGround.uniforms, (g) => {

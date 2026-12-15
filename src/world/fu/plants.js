@@ -8,7 +8,7 @@ import { FU_YARDS } from './yards.js';
 import { PD } from './penglai.js';
 import { SCENES } from './scenes.js';
 import { houseRect } from '../jz/compound.js';
-import { nearNorthWall } from '../northwall.js';
+import { nearNorthWall, nearEastWall } from '../northwall.js';
 
 // 镜头走廊：机位、自动运镜走过的一线、每个机位起落的头三十五米不长树（同中轴，见 world/jz/plants.js）
 function flightCorridors() {
@@ -65,7 +65,7 @@ export function plantFu(add, ground) {
       return t > 0.15 && t < 1 && Math.hypot(x - ax - ux * t, z - az - uz * t) < r;
     });
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false) => {
-    if (bothRects.some(inR(x, z)) || nearNorthWall(x, z)) return false;
+    if (bothRects.some(inR(x, z)) || nearNorthWall(x, z) || nearEastWall(x, z)) return false;
     if (!inYard && (thenRects.some(inR(x, z)) || onSight(x, z))) {
       if (!life[0]) return false;
       life = [life[0], 0];

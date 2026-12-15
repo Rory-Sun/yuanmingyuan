@@ -8,7 +8,16 @@ import { yardWall } from './jz/hall.js';
  *   Esri 影像（2026 年 12 月量）上墙和墙北面的影子在 x -1700 处 z≈-26、大北门处 z≈-72，都落在这条线上下五米以内 ——
  *   墙就照这条线，往园里让 3 米。高 3.4 米、厚 0.7 米（和先前大北门两侧那段一样，没有查到尺寸）。
  * 【推定】盛时整道墙都是青砖；今天整道都做成复建的虎皮石墙（图说只说"在原址复建"，没说复建了多长）。
- *   东头只做到福海景区地面的东边（x≈-425）；东北角和东墙没有做。
+ *
+ * 东墙（圆明园和长春园之间那道墙）和东北角（2026 年 12 月补）：
+ * 【文】没有找到。两园之间这道墙在哪、什么样、明春门开在哪，文献、网上都没查到（明春门仍然没做）。
+ * 【遗址】今天福海东面有一条南北向的直路：北头贴着北墙从 (-442, -160) 起（路宽十几米，墙放在路的西沿），
+ *   往南经过黄花阵、谐奇趣西面（x≈-418, z 45；x≈-406, z 160），福海东岸以东是一溜双线的小路（x≈-383, z 410），
+ *   一直到绮春园北面那条东西路（x≈-350, z 806）。几处读数都落在一条直线上下五米以内：往南每走一米往东偏 0.087 米，
+ *   和长春园格网偏的角度（约 4.5°～5°）一样 —— 照长春园的格网走的，当是两园分界的旧线。墙就照这条线。
+ *   这条线从西洋楼最西头一院（谐奇趣、黄花阵）西墙外三到十几米擦过。
+ * 【推定】盛时青砖、高 3.4 米、厚 0.7 米，照北墙；今天没有（影像上只是一条路，没见到墙）。
+ *   福海景区搭东北角到福海南头（z≈780）；长春园景区里同一道墙就是它的西墙（z 104…822）。西洋楼景区不另搭。
  */
 const A = [-2128, 21];
 const B = [-1183, -79];
@@ -51,3 +60,29 @@ export function northWall(pieces, x0, x1, { group, region, gaps = [], seed = 990
 
 /** 景区搭建列表里用的一项：只搭这一段北墙 */
 export const northWallPart = (name, x0, x1, opts) => ({ name, build: (pieces) => northWall(pieces, x0, x1, opts) });
+
+// ---------------------------------------------------------------- 东墙
+const E0 = [-442, -160];
+const EK = 0.087;
+/** 东墙中线在 z 处的 x */
+export const eastX = (z) => E0[0] + (z - E0[1]) * EK;
+/** 东北角：北墙线和东墙线的交点 */
+const NE_Z = (A[1] + 3 + (E0[0] - E0[1] * EK - A[0]) * K) / (1 - EK * K);
+export const NE_CORNER = [eastX(NE_Z), NE_Z];
+/** 离东墙几米以内（种树要让开） */
+export const nearEastWall = (x, z, r = 4) => z > NE_CORNER[1] - r && Math.abs(x - eastX(z)) < r;
+
+/** 搭 z0…z1 这一段东墙：二十来米一段，每段落在两头、当中地面最低处；盛时有，今天没有 */
+export function eastWall(pieces, z0, z1, { group, region, seed = 9950, phase = [0.2, 0.55] }) {
+  pieces.phase(group, ...phase);
+  const b = new Builder(pieces, { mat: 'brick', group, region, seed });
+  const n = Math.max(1, Math.round((z1 - z0) / 22));
+  for (let i = 0; i < n; i++) {
+    const za = z0 + ((z1 - z0) * i) / n;
+    const zb = z0 + ((z1 - z0) * (i + 1)) / n;
+    const y = Math.min(pieces.groundY(eastX(za), za), pieces.groundY(eastX(zb), zb), pieces.groundY(eastX((za + zb) / 2), (za + zb) / 2)) - 0.1;
+    b.at({ y }, (q) => yardWall(q, pieces, eastX(za), za, eastX(zb), zb, { h: 3.4, mat: 'brick', group, t: 0.7, fate: 'rise' }));
+  }
+  return b;
+}
+export const eastWallPart = (name, z0, z1, opts) => ({ name, build: (pieces) => eastWall(pieces, z0, z1, opts) });
