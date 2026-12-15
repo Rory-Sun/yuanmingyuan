@@ -165,13 +165,19 @@ export const SCENES = [
     ],
     walls: [[-496, 700, -424, 700], [-496, 700, -496, 754], [-424, 700, -424, 754], [-496, 754, -478, 754], [-468, 754, -424, 754]],
     lang: [[-468.3, 728, -451.6, 729]],
-    rocks: [[-487, 738, 3, 5], [-432, 718, 2.5, 4]],
+    rocks: [[-489, 733, 3, 5], [-432, 718, 2.5, 4]],
     yards: [[-495, 701, -425, 753]],
-    paths: [[-475, 731, -471, 754], [-458, 712.5, -454, 727]],
-    pines: [[-482, 744], [-440, 716], [-462, 745], [-490, 706]],
+    paths: [[-475, 731, -471, 740], [-458, 712.5, -454, 727]],
+    pines: [[-491, 727], [-440, 716], [-452, 746], [-490, 706]],
     extra(b, pieces, o) {
       polyPavilion(b, pieces, -488, 716, { sides: 4, r: 2.4, colH: 3.3, group: o.group, region: o.region, plinth: 0.6, stories: 2, upper: 0.8, walls: 'lattice' });
       polyPavilion(b, pieces, -433, 744, { sides: 4, r: 2.1, colH: 3.0, group: o.group, region: o.region, plinth: 0.5 });
+      // 院当中的小池：一圈条石驳岸，南门进来的甬路上一座平板石桥过池（画上有池有桥；大小、样子推定）
+      const k = { group: o.group, fate: 'rise', plain: true, mat: 'stone' };
+      b.box(26.4, 0.5, 0.6, { x: -473.5, y: -0.35, z: 740.7, ...k });
+      b.box(26.4, 0.5, 0.6, { x: -473.5, y: -0.35, z: 750.3, ...k });
+      for (const x of [-486.4, -460.6]) b.box(0.6, 0.5, 9.6, { x, y: -0.35, z: 745.5, ...k });
+      flatBridge(b, -473, 745.5, { ry: -Math.PI / 2, len: 12, w: 2.6, kind: 'stone', group: o.group, region: o.region });
     },
   },
 ];
@@ -262,5 +268,19 @@ export const scenes = {
     flatBridge(bs, -548, 722, { ry: 0, len: 15, w: 3.2, kind: 'stone', group: 'fs-now', region: 'fuS', fate: 'rubble' });
     // 平湖秋月西面的河上一座桥（画上有）
     flatBridge(SCENES[0].b, -952, 168, { ry: 0, len: 18, kind: 'stone', group: 'fsphqy', region: 'fuNW' });
+  },
+  // 别有洞天院里的小池：今天没有，盖一层和四周一样的地面，复原时沉下去（同中轴天然图画岛南的池子）
+  attach(group, ground) {
+    const g = new THREE.PlaneGeometry(29, 13).rotateX(-Math.PI / 2);
+    this.fill = new THREE.Mesh(g, ground.fillMaterial());
+    this.fill.position.set(-473.5, 0.03, 745.5);
+    this.fill.receiveShadow = true;
+    group.add(this.fill);
+  },
+  setProgress(p) {
+    if (!this.fill) return;
+    const k = Math.min(1, Math.max(0, (p - 0.12) / 0.16));
+    this.fill.position.y = 0.03 - k * k * (3 - 2 * k) * 2.6;
+    this.fill.visible = k < 1;
   },
 };

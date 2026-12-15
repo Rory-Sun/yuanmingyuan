@@ -297,6 +297,7 @@ function regionOf() {
 function jzRegion(x, z) {
   if (inBox(J.cc, x, z)) return 'jzcc';
   if (inBox(J.qz, x, z)) return 'jzqz';
+  if (inBox(J.dtBox, x, z)) return 'jzdt';
   // 后湖一圈：湖面和八座岛（九州清晏岛本身除外）
   const I = J.island;
   if (inBox(J.hh, x, z) && !(x > I.x0 - 15 && x < I.x1 + 15 && z > I.z0 - 2)) return 'jzhh';

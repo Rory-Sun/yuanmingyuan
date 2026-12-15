@@ -14,6 +14,8 @@ import { yuedi } from './yuedi.js';
 import { shangao } from './shangao.js';
 import { wuling } from './wuling.js';
 import { huifang } from './huifang.js';
+import { zibi } from './zibi.js';
+import { zaoyuan } from './zaoyuan.js';
 
 /**
  * 圆明园西部景区（后湖以西：万方安和、武陵春色、山高水长、月地云居、鸿慈永祜、汇芳书院、日天琳宇）。
@@ -29,9 +31,9 @@ export async function buildXb({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'xb';
-  const builders = [shoreXb, wanfang, anyou, ritian, yuedi, shangao, wuling, huifang];
+  const builders = [shoreXb, wanfang, anyou, ritian, yuedi, shangao, wuling, huifang, zibi, zaoyuan];
   // 离西部这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
-  const BX = { x: -1862, z: 615, hx: 240, hz: 470 };
+  const BX = { x: -1888, z: 612, hx: 268, hz: 620 };
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
   const glslBox = `vec2( ${BX.x.toFixed(1)}, ${BX.z.toFixed(1)} )`;
   const ground = createZoneGround(group, textures, mainGround.uniforms, (g) => {

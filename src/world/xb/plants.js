@@ -82,7 +82,7 @@ export function plantXb(add, ground) {
   }
   // ---- 水边二十米以内：今天连成一线的柳和杂树；盛时稀一些（垂柳） ----
   const r2 = new RNG(9102);
-  for (let i = 0; i < 16000; i++) {
+  for (let i = 0; i < 23000; i++) {
     const x = r2.range(P.x0, P.x1);
     const z = r2.range(P.z0, P.z1);
     if (nearWater(x, z, 14) > 0.5) continue;
@@ -94,7 +94,7 @@ export function plantXb(add, ground) {
   // ---- 岸上：今天是成片的林子（草地那几片除外）；盛时是土山上的松和杂树，稀得多 ----
   const r3 = new RNG(9103);
   let n3 = 0;
-  for (let i = 0; i < 40000 && n3 < 4200; i++) {
+  for (let i = 0; i < 58000 && n3 < 6000; i++) {
     const x = r3.range(P.x0, P.x1);
     const z = r3.range(P.z0, P.z1);
     if (nearWater(x, z, 14) < 0.5) continue;

@@ -21,8 +21,10 @@ const smooth = (a, b, t) => {
  */
 export function createJzGround(parent, textures, mainUniforms, pave) {
   const S = J.shou;
-  const axisDist = (x, z) => Math.hypot(x - J.x, z - Math.min(1210, Math.max(640, z)));
+  // 离中轴多远（远处的地形从三百米外起伏）；洞天深处在中轴以东三百多米，那一块另算成平地
+  const axisDist = (x, z) => Math.min(Math.hypot(x - J.x, z - Math.min(1210, Math.max(640, z))), Math.hypot(x - J.dt.x, z - J.dt.z) + 170);
   const ax = `vec2( ${J.x.toFixed(1)}, clamp( gp.y, 900.0, 1200.0 ) )`;
+  const dt = `vec2( ${J.dt.x.toFixed(1)}, ${J.dt.z.toFixed(1)} )`;
   return createZoneGround(parent, textures, mainUniforms, pave, {
     patch: J.patch,
     waters: J.waters,
@@ -38,8 +40,9 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
       const k = 1 - d * d;
       return S.h * k * k * (0.78 + 0.22 * noise.fbm(x * 0.06 + 9, z * 0.06 + 3, 256, 3, 0.5));
     },
-    wood: `float gAx = length( gp - ${ax} ) - 60.0;`,
-    dist: `float gDist = max( 0.0, length( ( gp - ${ax} ) * vec2( 0.55, 1.0 ) ) - 20.0 );`,
+    wood: `float gAx = min( length( gp - ${ax} ), length( gp - ${dt} ) ) - 60.0;`,
+    // 复原从中轴往外漫开；洞天深处那一组晚一点，从它自己的中心漫开
+    dist: `float gDist = max( 0.0, min( length( ( gp - ${ax} ) * vec2( 0.55, 1.0 ) ) - 20.0, length( gp - ${dt} ) + 60.0 ) );`,
     key: 'ymy-ground-jz',
     coarse: [J.x, 1050],
   });

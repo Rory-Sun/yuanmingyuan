@@ -80,7 +80,7 @@ export const wuling = {
     flatBridge(b, -1648, 602, { ry: 0.1, len: 15, w: 2.6, kind: 'wood', group: 'xbwl', region: 'xbWlN' });
 
     // ---- 桃花洞：溪上一座叠石的水洞，船可以穿过去（高 3.5 米、宽 3 米、深 8 米，出自天津大学的激光扫描，转引）。
-    // 今天还在（"survive"）。放在东边那条溪往南的尽头：洞南面通到池子的那一段水，开放地图上没有，这里也没有做
+    // 今天还在（"survive"）。放在东边那条溪往南的尽头；洞南面通到池子的那一段水开放地图上没有，按最短的连法补上（layout.js 的 CANALS，走向推定）
     const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
     const bc = new Builder(pieces, { mat: 'taihu', group: 'xbwl-base', fate: 'survive', region: 'xbWl', seed: 7605 });
     bc.at({ x: -1633.2, z: 647.4, ry: 0.356 }, (c) => {

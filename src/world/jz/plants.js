@@ -5,6 +5,7 @@ import { J, inBox } from './layout.js';
 import { JZ } from './jiuzhou.js';
 import { changchun, CC } from './changchun.js';
 import { qinzheng } from './qinzheng.js';
+import { dongtian } from './dongtian.js';
 import { ISLANDS } from './houhu.js';
 import { houseRect } from './compound.js';
 import { MODERN } from './today.js';
@@ -78,7 +79,7 @@ export function plantJz(add, ground) {
     const dx = Math.abs(x - X);
     if (onIsland(x, z) || inCourt(x, z)) continue;
     if (inIsle(x, z)) continue; // 后湖各岛的院子：下面单独布
-    if (inBox(J.cc, x, z) || inBox(J.qz, x, z)) continue; // 两侧两组：下面单独布
+    if (inBox(J.cc, x, z) || inBox(J.qz, x, z) || inBox(J.dtBox, x, z)) continue; // 两侧两组、洞天深处：下面单独布
     if (dx < 150 && z > 925 && z < 1128) continue; // 前湖两岸和寿山：下面单独布
     const d = density.fbm(x * 0.012 + 5, z * 0.012 + 9, 256, 3, 0.5) * 0.5 + 0.5;
     // 靠近湖和院子的地方密一些：从水面望出去，岸上应当是连成一线的树
@@ -314,6 +315,23 @@ export function plantJz(add, ground) {
     if (kind === 'pine') put('pine', x, z, r8.range(7, 10.5), [0, 1], r8);
     else put('broadleaf', x, z, r8.range(7, 10.5), [0, 1], r8, r8.range(0.2, 0.7));
   }
+  fixed = false;
+
+  // 洞天深处：今天是草地上散着的树（2004 年整平后种的）；盛时四所院里几株，书院、四所以外的空地和水边一些。株数、位置是推定的
+  const r10 = new RNG(7013);
+  const D = J.dtBox;
+  const built = (x, z) => (x > -1035 && x < -935 && z > 1030 && z < 1150) || (x > -1085 && x < -1045 && z > 1040 && z < 1138) || z > 1149;
+  for (let i = 0; i < 1800; i++) {
+    const x = r10.range(D.x0, D.x1);
+    const z = r10.range(D.z0, D.z1);
+    const d = density.fbm(x * 0.025 + 11, z * 0.025 + 4, 256, 2, 0.5) * 0.5 + 0.5;
+    const then = !built(x, z) && r10.chance(0.06);
+    const today = r10.next() < 0.06 + d * 0.16; // 影像上是草地上散着的树，一行一行的几处
+    if (!today && !then) continue;
+    mixed(x, z, r10, [today ? 1 : 0, then ? 1 : 0], 8, 15);
+  }
+  fixed = true;
+  for (const [x, z, kind] of dongtian.trees) put(kind, x, z, r10.range(7, 10), [0, 1], r10, kind === 'pine' ? 0 : r10.range(0.2, 0.6));
   fixed = false;
 
 }
