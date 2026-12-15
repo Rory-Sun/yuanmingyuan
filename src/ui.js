@@ -1074,30 +1074,54 @@ export function createUI(api) {
   });
 
   // ---------- 机位 ----------
+  // 右上角三个小按钮：景区 / 机位 / 设置。平时收着不挡画面，点开出列表，选完、点别处或按 Esc 就收起
+  const picks = [...document.querySelectorAll('#side .pick')];
+  const closePops = () => {
+    for (const p of picks) {
+      p.setAttribute('aria-expanded', 'false');
+      $(p.dataset.pop).classList.remove('show');
+    }
+  };
+  for (const p of picks) {
+    p.addEventListener('click', () => {
+      const open = p.getAttribute('aria-expanded') !== 'true';
+      closePops();
+      if (open) {
+        p.setAttribute('aria-expanded', 'true');
+        $(p.dataset.pop).classList.add('show');
+      }
+    });
+  }
+  window.addEventListener('pointerdown', (e) => {
+    if (!$('side').contains(e.target)) closePops();
+  });
+
   const elViews = $('views');
-  // 两个景区各一组机位，顶上两个页签切换（切过去就是那一片的第一个机位）
+  // 每个景区一组机位；换景区就飞到那一片的第一个机位
   const ZONES = [['xyl', '西洋楼', 'hero'], ['jz', '中轴', 'jz'], ['fu', '福海', 'pdyt'], ['cy', '长春园', 'hjt'], ['xb', '西部', 'wfah'], ['xn', '北部', 'lxlc'], ['sw', '舍卫城', 'swc'], ['qc', '绮春园', 'qcgm']];
-  const elTabs = document.createElement('div');
-  elTabs.className = 'row tabs';
+  const elZones = $('zones');
+  const elZoneName = $('zone-name');
   const tabs = {};
   for (const [id, label, first] of ZONES) {
     const b = document.createElement('button');
     b.textContent = label;
     b.addEventListener('click', () => {
+      closePops();
       if (api.zone() !== id) {
         pendingArrive = performance.now();
         api.goView(first);
       }
     });
-    elTabs.appendChild(b);
+    elZones.appendChild(b);
     tabs[id] = b;
   }
-  elViews.appendChild(elTabs);
   const viewButtons = [];
   for (const v of VIEWS) {
     const b = document.createElement('button');
     b.textContent = v.name;
     b.addEventListener('click', () => {
+      closePops();
+      for (const [, x] of viewButtons) x.classList.toggle('on', x === b);
       pendingArrive = performance.now();
       api.goView(v.id);
     });
@@ -1109,9 +1133,13 @@ export function createUI(api) {
     if (z === lastZone) return;
     lastZone = z;
     for (const k of Object.keys(tabs)) tabs[k].classList.toggle('on', k === z);
+    elZoneName.textContent = ZONES.find((x) => x[0] === z)?.[1] ?? '';
     const place = document.querySelector('.place');
     if (place) place.textContent = z === 'jz' ? '圆明园 · 九州景区中轴' : z === 'fu' ? '圆明园 · 福海景区' : z === 'cy' ? '长春园 · 中式园林' : z === 'xb' ? '圆明园 · 西部' : z === 'xn' ? '圆明园 · 北部' : z === 'sw' ? '圆明园 · 舍卫城一带' : z === 'qc' ? '绮春园' : '圆明园 · 长春园西洋楼';
-    for (const [vz, b] of viewButtons) b.style.display = vz === z ? '' : 'none';
+    for (const [vz, b] of viewButtons) {
+      b.style.display = vz === z ? '' : 'none';
+      b.classList.remove('on');
+    }
   };
   showZone('xyl');
 
@@ -1214,6 +1242,7 @@ export function createUI(api) {
     } else if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('ui-off');
     else if (e.key === 'i' || e.key === 'I') guide.isOpen ? guide.close() : guide.open(gkey);
     else if (e.key === 'Escape') {
+      closePops();
       closeCard();
       guide.close();
     }

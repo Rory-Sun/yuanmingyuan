@@ -58,14 +58,22 @@
       #scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; background: #17130c; border: 1.5px solid var(--gold); transform: rotate(45deg); box-shadow: 0 0 12px rgba(216, 179, 106, 0.6); }
       #scrub::-moz-range-thumb { width: 12px; height: 12px; background: #17130c; border: 1.5px solid var(--gold); border-radius: 0; transform: rotate(45deg); }
 
-      /* ---------- 右侧：机位与设置 ---------- */
-      #side { position: fixed; right: clamp(12px, 2.4vw, 34px); top: 50%; z-index: 10; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-      #side .group { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
-      #side .head { font-size: 11.5px; letter-spacing: 0.4em; color: var(--gold-dim); text-align: right; margin: 6px 2px 2px; }
-      #side button { padding: 8px 14px 8px 16px; border: 1px solid var(--line); border-radius: 2px; background: var(--ink); font-size: 13.5px; letter-spacing: 0.22em; text-align: right; backdrop-filter: blur(6px); transition: border-color 0.25s, color 0.25s, background 0.25s; }
-      #side button:hover, #side button.on { border-color: var(--gold); color: var(--gold); background: rgba(30, 24, 12, 0.78); }
-      #side .row { display: flex; gap: 6px; justify-content: flex-end; }
-      #side .row button { padding: 7px 10px; letter-spacing: 0.1em; font-size: 12.5px; }
+      /* ---------- 右上角：景区 / 机位 / 设置，平时只是三个小按钮，点开才出列表，选完就收 ---------- */
+      #side { position: fixed; right: clamp(12px, 2.4vw, 34px); top: clamp(14px, 3vh, 36px); z-index: 11; display: flex; flex-direction: column; align-items: flex-end; }
+      #side .bar { display: flex; gap: 6px; }
+      #side button { padding: 7px 12px 7px 14px; border: 1px solid var(--line); border-radius: 2px; background: var(--ink); font-size: 13px; letter-spacing: 0.2em; text-align: right; white-space: nowrap; backdrop-filter: blur(6px); transition: border-color 0.25s, color 0.25s, background 0.25s; }
+      #side button:hover, #side button.on, #side .pick[aria-expanded='true'] { border-color: var(--gold); color: var(--gold); background: rgba(30, 24, 12, 0.78); }
+      #side .pick i { display: inline-block; margin-left: 1px; font-style: normal; font-size: 9px; color: var(--gold); transition: transform 0.25s; }
+      #side .pick[aria-expanded='true'] i { transform: rotate(180deg); }
+      #side .pop { position: absolute; right: 0; top: calc(100% + 6px); padding: 8px; background: rgba(13, 11, 9, 0.86); border: 1px solid var(--line); border-top: 2px solid var(--gold); backdrop-filter: blur(10px); opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity 0.22s, transform 0.22s, visibility 0s 0.22s; }
+      #side .pop.show { opacity: 1; visibility: visible; transform: none; transition: opacity 0.22s, transform 0.22s; }
+      #side .pop button { padding: 6px 12px; background: rgba(30, 24, 12, 0.35); backdrop-filter: none; }
+      #side .pop .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+      #side .pop .grid button { text-align: center; }
+      #side .pop .list { display: flex; flex-direction: column; gap: 4px; max-height: min(64vh, 560px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(216, 179, 106, 0.4) transparent; }
+      #side .row { display: flex; gap: 5px; justify-content: flex-end; }
+      #side .row + .row { margin-top: 5px; }
+      #side .row button { padding: 6px 10px; letter-spacing: 0.1em; font-size: 12.5px; }
 
       /* ---------- 景点标签与说明卡 ---------- */
       #spots { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
@@ -122,8 +130,6 @@
       #guide .g-switch { margin-top: 12px; padding: 0; border: 0; background: none; font-size: 13px; letter-spacing: 0.16em; color: var(--gold); }
       #cut { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: #0b0a09; color: var(--gold-dim); font-family: var(--kai); font-size: 20px; letter-spacing: 0.5em; opacity: 0; pointer-events: none; transition: opacity 0.36s; will-change: opacity; }
       #cut.on { opacity: 1; pointer-events: auto; }
-      #side .tabs { justify-content: stretch; margin-bottom: 4px; }
-      #side .tabs button { flex: 1; text-align: center; letter-spacing: 0.3em; }
       #note { position: fixed; right: clamp(12px, 2.4vw, 34px); bottom: 10px; z-index: 8; font-size: 11px; letter-spacing: 0.08em; color: rgba(243, 234, 216, 0.42); pointer-events: none; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
       #hint { position: fixed; left: 50%; top: clamp(14px, 3vh, 30px); z-index: 8; transform: translateX(-50%); font-size: 12px; letter-spacing: 0.3em; color: rgba(243, 234, 216, 0.6); pointer-events: none; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); transition: opacity 1s; }
 
@@ -131,9 +137,11 @@
       #title, #dock, #side, #note { transition: opacity 0.6s; }
 
       @media (max-width: 760px) {
-        #side { top: auto; bottom: 198px; transform: none; } /* 底栏高约 186：留出它，不压在"复原"按钮上 */
-        #side .head, #side .extra { display: none; }
+        /* 手机：三个小按钮放在底栏上面（底栏高约 186），列表往上弹 */
+        #side { top: auto; bottom: 198px; }
         #side button { padding: 6px 10px; font-size: 12px; }
+        #side .pop { top: auto; bottom: calc(100% + 6px); transform: translateY(6px); }
+        #side .pop .list { max-height: 46vh; }
         #caption { font-size: 13px; }
         #hint, #note { display: none; }
         #card { bottom: 198px; }
@@ -144,11 +152,6 @@
         body.guide-open #side { opacity: 0; pointer-events: none; }
         #guide .g-head { grid-template-columns: 1fr 112px; margin-right: 26px; }
         #guide h2 { font-size: 21px; }
-      }
-      /* 矮屏手机：机位按钮排成两列，免得一长条顶到左上角的标题说明 */
-      @media (max-width: 760px) and (max-height: 920px) {
-        #side .group:not(.extra) { display: grid; grid-template-columns: 1fr 1fr; }
-        #side .group:not(.extra) > .tabs { grid-column: 1 / -1; } /* 两个景区的页签占满一整行 */
       }
       /* 触屏：手指比鼠标粗，可点的地方至少四十像素见方（标签用看不见的外扩热区，不改变它在画面上的位置） */
       @media (pointer: coarse) {
@@ -192,11 +195,14 @@
     </aside>
 
     <nav id="side">
-      <div class="group" id="views">
-        <div class="head">机位</div>
+      <div class="bar">
+        <button class="pick" data-pop="pop-zone" aria-expanded="false" title="换景区"><span id="zone-name">西洋楼</span> <i>▼</i></button>
+        <button class="pick" data-pop="pop-views" aria-expanded="false" title="这一片的机位">机位 <i>▼</i></button>
+        <button class="pick" data-pop="pop-set" aria-expanded="false" title="画质 · 声音 · 全屏">设置 <i>▼</i></button>
       </div>
-      <div class="group extra">
-        <div class="head">设置</div>
+      <div class="pop" id="pop-zone"><div class="grid" id="zones"></div></div>
+      <div class="pop" id="pop-views"><div class="list" id="views"></div></div>
+      <div class="pop" id="pop-set">
         <div class="row" id="quality"></div>
         <div class="row">
           <button id="btn-sound" title="环境声">声音 · 关</button>
