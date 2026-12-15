@@ -12,6 +12,7 @@ import { zhengjue } from './zhengjue.js';
 import { isles } from './isles.js';
 import { mid } from './mid.js';
 import { west } from './west.js';
+import { more } from './more.js';
 
 /**
  * 绮春园（万春园）：宫门和敷春堂一路、正觉寺、鉴碧亭、涵秋馆、凤麟洲、展诗应律、春泽斋、生冬室、庄严法界，西半的清夏斋、含晖楼、四宜书屋。
@@ -27,7 +28,7 @@ export async function buildQc({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'qc';
-  const builders = [shoreQc, palace, zhengjue, isles, mid, west];
+  const builders = [shoreQc, palace, zhengjue, isles, mid, west, more];
   // 离这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
   const P = Q.patch;
   const BX = { x: (P.x0 + P.x1) / 2, z: (P.z0 + P.z1) / 2, hx: (P.x1 - P.x0) / 2, hz: (P.z1 - P.z0) / 2 };

@@ -13,6 +13,7 @@ import { wenyuan } from './wenyuan.js';
 import { shuimu } from './shuimu.js';
 import { danbo } from './danbo.js';
 import { yingshui } from './yingshui.js';
+import { ponds } from './ponds.js';
 
 /**
  * 圆明园北部景区（濂溪乐处、多稼如云、文源阁、水木明瑟、澹泊宁静、映水兰香）。
@@ -28,7 +29,7 @@ export async function buildXn({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'xn';
-  const builders = [shoreXn, lianxi, duojia, wenyuan, shuimu, danbo, yingshui];
+  const builders = [shoreXn, lianxi, duojia, wenyuan, shuimu, danbo, yingshui, ponds];
   // 离北部这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: -1477, z: 372, hx: 222, hz: 262 };
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
