@@ -8,7 +8,7 @@ import { FU_YARDS } from './yards.js';
 import { PD } from './penglai.js';
 import { SCENES } from './scenes.js';
 import { houseRect } from '../jz/compound.js';
-import { nearNorthWall, nearEastWall } from '../northwall.js';
+import { nearNorthWall, nearEastWall, nearNorthEnd } from '../northwall.js';
 
 // 镜头走廊：机位、自动运镜走过的一线、每个机位起落的头三十五米不长树（同中轴，见 world/jz/plants.js）
 function flightCorridors() {
@@ -52,6 +52,7 @@ export function plantFu(add, ground) {
     [-456, 524, -444, 536], [-469, 600, -459, 612], // 接秀山房两头的亭子
     [-499, 240, -482, 260], [-489, 269, -476, 283], [-461, 231, -451, 241], // 涵虚朗鉴的石台、楼、亭
   );
+  thenRects.push([-470, 321, -396, 335], [-470, 220, -406, 234], [-462, -16, -426, -6]); // 通明春门、隨墻門、蕊珠宫门的路
   // 两个时代都不长：夹镜鸣琴的桥头、广育宫、望瀛洲（镜头要从这几处看出去）
   const bothRects = [[-556, 722, -540, 736], [-526, 742, -506, 762], [-981, 312, -966, 324]];
   const inR = (x, z) => ([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1;
@@ -65,7 +66,7 @@ export function plantFu(add, ground) {
       return t > 0.15 && t < 1 && Math.hypot(x - ax - ux * t, z - az - uz * t) < r;
     });
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false) => {
-    if (bothRects.some(inR(x, z)) || nearNorthWall(x, z) || nearEastWall(x, z)) return false;
+    if (bothRects.some(inR(x, z)) || nearNorthWall(x, z) || nearEastWall(x, z) || nearNorthEnd(x, z)) return false;
     if (!inYard && (thenRects.some(inR(x, z)) || onSight(x, z))) {
       if (!life[0]) return false;
       life = [life[0], 0];

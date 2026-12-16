@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pieces } from '../pieces.js';
 import { F } from './layout.js';
+import { L } from '../layout.js';
 import { createZoneGround, createJzWater } from '../jz/ground.js';
 import { zoneLod, lodUpdate } from '../jz/index.js';
 import { makeSuhua } from '../jz/suhua.js';
@@ -12,7 +13,17 @@ import { fanghu } from './fanghu.js';
 import { lotus } from './lotus.js';
 import { scenes } from './scenes.js';
 import { boats } from './boats.js';
-import { northWallPart, eastWallPart, NE_CORNER } from '../northwall.js';
+import { northWallPart, eastWallPart, northEnd, xylOuterWall, NE_CORNER, NORTH_X1 } from '../northwall.js';
+
+// 东墙外面：西洋楼最西一院（谐奇趣、黄花阵）的红墙，从福海这边越过园墙望得见；院里的房子不在这一景区里，没有搭
+const xylOutside = {
+  name: 'xyl-outside',
+  build(pieces) {
+    northEnd(pieces, { group: 'fune', region: 'fuNe', seed: 4813 });
+    const { x0, x1, z0, z1 } = L.west2;
+    xylOuterWall(pieces, [[x1, z0, x0, z0], [x0, z0, x0, z1], [x0, z1, x1, z1], [x1, z1, x1, z0]], { group: 'fuxy', region: 'fuNe', seed: 4814 });
+  },
+};
 
 /**
  * 福海景区（福海、蓬岛瑶台、方壶胜境和湖岸一圈）。和中轴一样，第一次切过来时才搭，所有东西挂在一个组底下。
@@ -30,8 +41,9 @@ export async function buildFu({ textures, materials, mainGround, vegetation, fou
   const builders = [
     shore, penglai, fanghu, scenes, boats, lotus,
     // 园墙：北墙一直到东北角，东墙从东北角到福海南头（northwall.js）
-    northWallPart('northwall', -1038, NE_CORNER[0] + 0.35, { group: 'funw', region: 'fuNw', seed: 4811 }),
+    northWallPart('northwall', -1038, NORTH_X1 + 0.35, { group: 'funw', region: 'fuNw', seed: 4811 }),
     eastWallPart('eastwall', NE_CORNER[1] - 0.35, F.patch.z1, { group: 'fuew', region: 'fuEw', seed: 4812 }),
+    xylOutside,
   ];
   // 离湖心这一片（连湖岸各景）多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: F.cx, z: 330, hx: 300, hz: 440 };

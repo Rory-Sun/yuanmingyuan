@@ -137,15 +137,15 @@ export function installShot(app) {
  * 返回 { flights, hits: [[今0/盛1, 从, 到, 撞到什么, x, y, z], ...], maxLift, vertical（直上直下的趟数） }
  */
 export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, zones, inBox }) {
-  // zone：'jz' 中轴 | 'fu' 福海
+  // zone：'xyl' 西洋楼 | 'jz' 中轴 | 'fu' 福海 | 'cy' | 'xb' | 'xn' | 'sw' | 'qc'
   app.flightTest = async (zone = 'jz') => {
     const Z = zones[zone];
     await Z.ensure();
     app.setZone(zone);
     const jz = Z.get();
-    const ids = VIEWS.filter((v) => v.zone === zone).map((v) => v.id);
+    const ids = VIEWS.filter((v) => (v.zone || 'xyl') === zone).map((v) => v.id);
     // 长春园和西洋楼挨着：标了 zone 的卡只算本景区的，长春园里也不算别处的
-    const spots = SPOT_FLIGHTS.filter((s) => inBox(Z.patch, s.pos[0], s.pos[2]) && (s.zone ? s.zone === zone : zone !== 'cy' && zone !== 'xb' && zone !== 'xn' && zone !== 'sw' && zone !== 'qc'));
+    const spots = SPOT_FLIGHTS.filter((s) => inBox(Z.patch, s.pos[0], s.pos[2]) && (s.zone ? s.zone === zone : zone === 'xyl' || ((zone === 'jz' || zone === 'fu') && !inBox(zones.xyl.patch, s.pos[0], s.pos[2]))));
     const all = [...ids.map((id) => ({ id, view: true })), ...spots.map((s) => ({ id: s.name, ...s }))];
     const cam = new THREE.PerspectiveCamera(42, 1.6, 0.4, 2600);
     const ctl = { target: new THREE.Vector3(), addEventListener() {} };
@@ -232,7 +232,12 @@ export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, zones, inBox }) {
           }
           if (hit) out.hits.push([P, a.id, b.id, hit[0], ...hit.slice(1).map((v) => Math.round(v))]);
         }
-        await new Promise((r) => setTimeout(r, 0));
+        // 让出一下主线程。不用 setTimeout：页面藏在后台时浏览器把定时器压到一分钟一次，测试就停住了
+        await new Promise((r) => {
+          const ch = new MessageChannel();
+          ch.port1.onmessage = () => (ch.port1.close(), r());
+          ch.port2.postMessage(0);
+        });
       }
     }
     app.setProgress(prevP);

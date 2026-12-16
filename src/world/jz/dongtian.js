@@ -4,6 +4,7 @@ import { yardWall } from './hall.js';
 import { polyPavilion, flatBridge } from './compound.js';
 import { taihuStone } from './jiuzhou.js';
 import { ribbonGeometry } from './ribbon.js';
+import { PARK_WALL } from '../northwall.js';
 import { J } from './layout.js';
 import { yard, ringWall } from '../xb/kit.js';
 
@@ -98,10 +99,10 @@ export const dongtian = {
       name: 'jzdt', seed: 8120, origin: [-985, 1153], region: 'jzdt', phase: ph, tilt: 0,
       houses: [[{ bays: [3.2, 3.6, 3.2], deep: [2.3, 2.3], colH: 3.6, roof: 'xieshan', doors: [1], backDoors: [1], open: true }, 0, 0, 's', 3]], // 福园门
     });
-    // 园南墙（虎皮石）：福园门两边，书院前留出水口
-    yardWall(b, pieces, -1108, 1154, -1045, 1154, { group: 'jzdtl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
-    yardWall(b, pieces, -1035, 1154, -991, 1154, { group: 'jzdtl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
-    yardWall(b, pieces, -979, 1154, -936, 1154, { group: 'jzdtl', h: 4.2, mat: 'rubbleWall', t: 0.7 });
+    // 园南墙（青砖，照北墙，northwall.js）：福园门两边，书院前留出水口
+    yardWall(b, pieces, -1108, 1154, -1045, 1154, { group: 'jzdtl', ...PARK_WALL });
+    yardWall(b, pieces, -1035, 1154, -991, 1154, { group: 'jzdtl', ...PARK_WALL });
+    yardWall(b, pieces, -979, 1154, -936, 1154, { group: 'jzdtl', ...PARK_WALL });
   },
   // 书院的几道水今天没有：盖一层和四周一样的地面，复原时沉下去
   attach(group, ground) {

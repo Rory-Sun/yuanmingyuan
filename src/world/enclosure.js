@@ -1,7 +1,7 @@
 import { Builder } from './pieces.js';
 import { L } from './layout.js';
 import { yawOf } from './parts.js';
-import { northWall, eastWall, NE_CORNER } from './northwall.js';
+import { northWall, eastWall, northEnd, NE_CORNER, NORTH_X1 } from './northwall.js';
 
 /**
  * 西洋楼景区的围墙：红墙身、青灰瓦顶。
@@ -86,9 +86,10 @@ export function buildEnclosure(pieces) {
   seg('e-e0', E.x1, E.z0, E.x1, L.xf.z);
   seg('e-e1', E.x1, L.xf.z, E.x1, E.z1);
   // 圆明园的园墙（northwall.js）：从谐奇趣、黄花阵这一院往西、往北望得见的两段 ——
-  // 东墙（两园分界，在这一院西墙外三到十几米）和北墙的东头（东北角往西）。和别的景区里搭的是同一道墙
-  northWall(pieces, XY_WALLS.northX0, NE_CORNER[0] + 0.35, { group: 'xynw', region: 'xyNw', seed: 57, phase: [0.48, 0.74] });
-  eastWall(pieces, NE_CORNER[1] - 0.35, XY_WALLS.eastZ1, { group: 'xyew', region: 'xyEw', seed: 58, phase: [0.48, 0.74] });
+  // 东墙（两园分界，在这一院西墙外三到十几米）和北墙的东头（x -331 往西，再折回来接上这一院的东北角）。和别的景区里搭的是同一道墙
+  northWall(pieces, XY_WALLS.northX0, NORTH_X1 + 0.35, { group: 'xynw', region: 'xyNw', seed: 57, phase: [0.48, 0.74] });
+  eastWall(pieces, NE_CORNER[1] - 0.35, XY_WALLS.eastZ1, { group: 'xyew', region: 'xyEw', seed: 58, phase: [0.48, 0.74], water: false });
+  northEnd(pieces, { group: 'xyne', region: 'xyNe', seed: 59, phase: [0.48, 0.74] });
 }
 /** 西洋楼景区里搭的那两段圆明园园墙的范围（种树也照这个让开） */
 export const XY_WALLS = { northX0: -1040, eastZ1: 260 }; // 北墙往西接到远处雾里，断头才看不出来

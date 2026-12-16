@@ -277,8 +277,13 @@ export function yardWall(b, pieces, x0, z0, x1, z1, { h = 2.6, mat = 'whitewash'
   const ry = -Math.atan2(z1 - z0, x1 - x0);
   const opt = { group, fate };
   b.at({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, ry }, (c) => {
-    c.box(len, 0.7, t + 0.06, { mat: mat === 'rubbleWall' ? 'rubbleWall' : 'brick', plain: true, ...opt, order: 0.1 });
-    c.box(len, h - 0.7, t, { y: 0.7, mat, plain: true, ...opt, order: 0.3 });
+    if (mat === 'brick' || mat === 'rubbleWall') {
+      // 上下一种料的墙砌成一整块：下碱若像白粉墙那样凸出三厘米，那一线窄台面远看只有零点几个像素，会闪成一串白点
+      c.box(len, h, t, { mat, plain: true, ...opt, order: 0.2 });
+    } else {
+      c.box(len, 0.7, t + 0.06, { mat: 'brick', plain: true, ...opt, order: 0.1 });
+      c.box(len, h - 0.7, t, { y: 0.7, mat, plain: true, ...opt, order: 0.3 });
+    }
     const cap = pieces.geo('jz-wallcap', () => {
       const g = new THREE.CylinderGeometry(0.42, 0.42, 1, 3, 1, false);
       g.rotateZ(Math.PI / 2);

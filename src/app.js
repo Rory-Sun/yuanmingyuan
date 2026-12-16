@@ -846,6 +846,6 @@ if (import.meta.env.DEV) {
     VIEWS,
     SPOT_FLIGHTS,
     inBox,
-    zones: { jz: { patch: J.patch, ensure: ensureJz, get: () => jz }, fu: { patch: F.patch, ensure: ensureFu, get: () => fu }, cy: { patch: CY.patch, ensure: ensureCy, get: () => cy }, xb: { patch: XB.patch, ensure: ensureXb, get: () => xb }, xn: { patch: XN.patch, ensure: ensureXn, get: () => xn }, sw: { patch: SWL.patch, ensure: ensureSw, get: () => sw }, qc: { patch: QCL.patch, ensure: ensureQc, get: () => qc } },
+    zones: { xyl: { patch: { x0: -430, x1: 470, z0: -140, z1: 160 }, ensure: async () => {}, get: () => ({ group: zoneA, ground }) }, jz: { patch: J.patch, ensure: ensureJz, get: () => jz }, fu: { patch: F.patch, ensure: ensureFu, get: () => fu }, cy: { patch: CY.patch, ensure: ensureCy, get: () => cy }, xb: { patch: XB.patch, ensure: ensureXb, get: () => xb }, xn: { patch: XN.patch, ensure: ensureXn, get: () => xn }, sw: { patch: SWL.patch, ensure: ensureSw, get: () => sw }, qc: { patch: QCL.patch, ensure: ensureQc, get: () => qc } },
   });
 }

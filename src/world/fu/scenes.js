@@ -1,3 +1,4 @@
+import { eastX } from '../northwall.js';
 import * as THREE from 'three';
 import { buildCompound, houseRect, polyPavilion, flatBridge, twoStorey } from '../jz/compound.js';
 import { hall } from '../jz/hall.js';
@@ -215,6 +216,10 @@ export const scenes = {
       }
       for (const [x0, z0, x1, z1] of S.paths || []) R.rect(x0, z0, x1, z1);
     }
+    // 湖边通东墙上几座门的路（走法推定）：明春门、隨墻門、蕊珠宫门
+    R.line(-466, 325, eastX(330) + 5, 330, 3);
+    R.line(-466, 230, eastX(225) + 4, 225, 2.2);
+    R.line(-461, -11, eastX(-12) + 4, -12, 2.2);
     R.blur(0);
   },
   build(pieces) {

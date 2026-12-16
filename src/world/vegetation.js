@@ -3,7 +3,7 @@ import { RNG } from '../lib/rng.js';
 import { createNoise2D } from '../lib/noise.js';
 import { shared } from '../core/shared.js';
 import { L, distToAxis, inPool, hillOnPath } from './layout.js';
-import { nearNorthWall, nearEastWall, NE_CORNER } from './northwall.js';
+import { nearNorthWall, nearEastWall, nearNorthEnd, NORTH_X1 } from './northwall.js';
 import { XY_WALLS } from './enclosure.js';
 
 /**
@@ -1037,7 +1037,8 @@ export function createVegetation(scene, ground, groundUniforms) {
     (x < -306 && x > -357 && Math.abs(z - 90) < 8) || // 谐奇趣月台往东院起飞的一线
     (x > 5 && x < 64 && Math.abs(z - (50.6 - 0.343 * x)) < 5) || // 御座往东飞去线法山的一线
     (x >= 64 && x < 100 && z > 11.6 - (99 - x) * 0.42 && z < 23.6) || // 线法山门遗址往西起飞的一扇（正好是今天那条土路两边）
-    (x > 95 && x < 114 && z > 8.1 && z < 32.1); // 线法山门里、山脚前："线法山"机位站的地方
+    (x > 95 && x < 114 && z > 8.1 && z < 32.1) || // 线法山门里、山脚前："线法山"机位站的地方
+    (x < -234 && x > -262 && Math.abs((x + 236) * 0.351 - (z - 47) * 0.936) < 4); // 方外观的机位往谐奇趣、黄花阵起飞的一线（五竹亭遗址北面那片树里）
   const density = createNoise2D(4711);
   const W2 = L.west2;
   let w2Own = false;
@@ -1060,7 +1061,7 @@ export function createVegetation(scene, ground, groundUniforms) {
     if (life[1] === 1 && x > -328 && x < -304 && z > 108.5 && z < 128.5) return; // 谐奇趣机位往东起飞的一线（盛时）
     if (!eOwn && x > EA.x0 && x < EA.x1 + 3 && z > EA.z0 - 3 && z < EA.z1 + 3) return;
     // 圆明园的东墙、北墙东头（enclosure.js 里搭的那两段）上不长树
-    if ((nearNorthWall(x, z) && x > XY_WALLS.northX0 - 4 && x < NE_CORNER[0] + 4) || (nearEastWall(x, z) && z < XY_WALLS.eastZ1 + 4)) return;
+    if ((nearNorthWall(x, z) && x > XY_WALLS.northX0 - 4 && x < NORTH_X1 + 4) || nearNorthEnd(x, z) || (nearEastWall(x, z) && z < XY_WALLS.eastZ1 + 4)) return;
     list[kind][v].push(item);
   };
 

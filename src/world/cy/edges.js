@@ -7,7 +7,8 @@ import { ribbonGeometry } from '../jz/ribbon.js';
 import { C } from './layout.js';
 import { CY_THEN } from './yards.js';
 import { yard } from '../xb/kit.js';
-import { eastWall, eastX, PARK_WALL } from '../northwall.js';
+import { L } from '../layout.js';
+import { eastWall, eastX, sluiceToday, xylOuterWall, PARK_WALL, SLUICE_POND } from '../northwall.js';
 
 /**
  * 长春园的几处小景和边角（2026 年 12 月补）。
@@ -25,10 +26,24 @@ import { eastWall, eastX, PARK_WALL } from '../northwall.js';
 const MOAT = [[520, 100], [520, 560], [520, 826]];
 const SLIP = [497, 645, 517, 659]; // 鉴园船坞底下的水
 C.waters.push({ w: 10, line: MOAT }, [...SLIP, 1]);
+// 五空出水闸：福海的水从园墙底下流进来的一段和闸东面那片水（照影像，今天还在，见 northwall.js）
+C.waters.push({ w: 12, line: [[-466, 181], [-440, 177], [-414, 178], [-394, 177]] }, { poly: SLUICE_POND });
+// 明春门往东到流香渚的山路（「流香渚之西循山逕行即逹圓明園之明春門」；怎么弯是推定的）
+const TRAIL = [[eastX(330) + 3, 330], [-382, 333], [-364, 345], [-346, 350], [-331, 361]];
+for (let i = 0; i < TRAIL.length - 1; i++) {
+  const [ax, az] = TRAIL[i];
+  const [bx, bz] = TRAIL[i + 1];
+  CY_THEN.push([ax - 1, Math.min(az, bz) - 4, bx + 1, Math.max(az, bz) + 4]);
+}
 CY_THEN.push([-336, 598, -306, 684], [338, 160, 412, 276], [-226, 744, -214, 758], [-214, 798, -186, 818], [495, 642, 512, 662], [509, 100, 545, 830]);
 
 export const edges = {
   name: 'edges',
+  pave({ R }) {
+    R.blur(1);
+    for (let i = 0; i < TRAIL.length - 1; i++) R.line(...TRAIL[i], ...TRAIL[i + 1], 2.4);
+    R.blur(0);
+  },
   build(pieces) {
     const ph = [0.3, 0.68];
     // ---- 得全阁一组：思永斋西面河外，北远风楼、当中得全阁、南宝云楼，都朝东临河 ----
@@ -112,7 +127,10 @@ export const edges = {
       [511.5, 788, 226, 788], [186, 788, 150, 788], [150, 788, 150, 822], [150, 822, eastX(822), 822], // 南墙
     ]) yardWall(b, pieces, x0, z0, x1, z1, wall);
     // 西墙就是圆明园的东墙（两园分界，照影像上那条斜的旧路线，见 northwall.js）
-    eastWall(pieces, 104, 822.35, { group: 'cyew', region: 'cyEw', seed: 9305, phase: [0.38, 0.74] });
+    eastWall(pieces, 0, 822.35, { group: 'cyew', region: 'cyEw', seed: 9305, phase: [0.38, 0.74] });
+    sluiceToday(pieces, { group: 'cyew-now', region: 'cyEw' });
+    // 西洋楼最西一院的西墙、南墙（到塔院跟前为止）
+    xylOuterWall(pieces, [[L.west2.x0, 0, L.west2.x0, L.west2.z1], [L.west2.x0, L.west2.z1, -328, L.west2.z1]], { group: 'cyxy', region: 'cyEw', seed: 9306 });
   },
   // 护河、船坞的水今天没有：盖一层和四周一样的地面，复原时沉下去
   attach(group, ground) {
