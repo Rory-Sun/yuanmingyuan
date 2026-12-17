@@ -264,6 +264,7 @@ export function buildWestGardens(pieces) {
   const gLatWide = G('lattice-wide', () => latticeGeo(8, 3));
   const gBracket = G('dougong', bracketGeo);
   const QING = new THREE.Color(0.07, 0.15, 0.42);
+  const PLAT = new THREE.Color(0.6, 0.54, 0.44); // 台阶顶上平台的铺面：压暗、偏暖（隔着二层的窗看是一大片，不能白得像没贴图）
   const LV = new THREE.Color(0.06, 0.3, 0.2);
   const floorTint = new THREE.Color(0.42, 0.5, 0.5);
 
@@ -403,7 +404,7 @@ export function buildWestGardens(pieces) {
       for (const s of [-1, 1]) {
         // 两侧的实心墙垛（上面是台阶到顶后的平台）
         b.at({ x: s * (HW + 0.7), y: 0, z: -2.85, ry: Math.PI / 2 }, (bb) => bb.wall(8.7, Y1 - 0.22, 1.4, { mat: 'stone', group: 'fwg-wall', course: (Y1 - 0.22) / 8, block: 1.1, ruin: { h: 0.3, vary: 0.3, debris: 0.1 } }));
-        b.box(1.4, 0.22, 8.7, { x: s * (HW + 0.7), y: Y1 - 0.22, z: -2.85, group: 'fwg-wall', fate: 'rise' });
+        b.box(1.4, 0.22, 8.7, { x: s * (HW + 0.7), y: Y1 - 0.22, z: -2.85, mat: 'paving', tint: PLAT, group: 'fwg-wall', fate: 'rise' }); // 平台面铺条石（从二层东西窗里看出去正对着它）
       }
       const rail = { y: Y1, bay: 1.7, group: 'fwg-top', fate: [0, 0.03] };
       const ex = GX - 0.17;
@@ -449,7 +450,7 @@ export function buildWestGardens(pieces) {
           I.torchere(b, { x: s * 1.5, y: ST, z: Z0 + 0.6 });
           I.chandelier(b, { x: s * 3.2, y: ST + GH, z: ZC, s: 0.8, drop: 0.95, rose: false });
         }
-        I.tapestry(b, { x: -IX + 0.06, y: ST + 0.7, z: ZC, ry: Math.PI / 2, w: 3.2, h: 2.0, art: 5 }); // 西间墙上的"西洋毯"
+        I.hanging(b, { x: -IX + 0.06, y: ST + 0.7, z: ZC, ry: Math.PI / 2, w: 3.2, h: 2.0 }); // 西间墙上的"西洋毯"
         I.clock(b, { x: IX - 0.45, y: ST, z: ZC, ry: -Math.PI / 2 });
         I.carpet(b, { x: 0, y: ST, z: ZC + 0.6, w: 3.4, d: 5.2 });
         // 楼上
@@ -459,7 +460,7 @@ export function buildWestGardens(pieces) {
         for (const s of [-1, 1]) {
           I.chandelier(b, { x: s * 3.6, y: Y1 + UH, z: ZC + 0.6, s: 0.75, drop: 1.0, rose: false });
           // 东西墙：两窗之间并排两幅挂屏（一面墙两幅，共四幅）
-          for (const dz of [-0.72, 0.72]) I.tapestry(b, { x: s * (IX - 0.06), y: Y1 + 1.15, z: ZC + dz, ry: (-s * Math.PI) / 2, w: 0.95, h: 1.6, art: 29 + (s > 0 ? 0 : 2) + (dz > 0 ? 1 : 0) }); // 绢地半身像，四扇各不相同
+          for (const dz of [-0.72, 0.72]) I.tapestry(b, { x: s * (IX - 0.06), y: Y1 + 1.15, z: ZC + dz, ry: (-s * Math.PI) / 2, w: 0.95, h: 1.6, art: 100 + (s > 0 ? 0 : 2) + (dz > 0 ? 1 : 0) }); // 绢地半身像，四扇各不相同
           I.curio(b, { x: s * 5.2, y: Y1, z: Z1 - 0.7, ry: Math.PI, kind: s > 0 ? 0 : 3 });
           I.chair(b, { x: s * 3.0, y: Y1, z: Z1 - 0.7, ry: Math.PI });
         }

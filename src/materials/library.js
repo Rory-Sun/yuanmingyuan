@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { patchSurface } from './patch.js';
 import { shared } from '../core/shared.js';
 import { L } from '../world/layout.js';
-import { makeCarpets, makeChecker, makeDamask, makeInteriorArt, makeParquet } from './interiortex.js';
+import { makeCarpets, makeTapestries, makeChecker, makeDamask, makeInteriorArt, makeParquet } from './interiortex.js';
 
 /**
  * 材质库。颜色取自实物与史料：
@@ -244,8 +244,8 @@ export function createMaterials() {
     float fz = abs( fract( az ) - 0.5 );
     vec3 sky = mix( vec3( 1.9, 2.1, 2.3 ), vec3( 0.5, 0.95, 2.1 ), smoothstep( 0.1, 1.75, hy ) );
     sky = mix( sky, vec3( 2.4, 2.4, 2.35 ), 0.55 * smoothstep( 0.35, 0.8, sin( az * 3.1 + hy * 0.6 ) * sin( hy * 9.0 + az * 1.3 ) ) * smoothstep( 0.5, 0.9, hy ) );
-    float tr = hy - 0.1 - 0.13 * abs( sin( az * 7.0 + 0.4 ) ) - 0.08 * abs( sin( az * 17.0 + 1.3 ) ) - 0.05 * abs( sin( az * 41.0 ) ) - 0.03 * abs( sin( az * 97.0 + 0.7 ) ) - 0.02 * sin( az * 211.0 );
-    vec3 outv = mix( mix( vec3( 0.13, 0.22, 0.1 ), vec3( 0.36, 0.5, 0.27 ), clamp( smoothstep( -0.45, 0.0, tr ) + 0.25 * sin( az * 53.0 ) * sin( hy * 31.0 ) + 0.15 * sin( az * 131.0 + hy * 17.0 ), 0.0, 1.0 ) ), sky, smoothstep( -0.02, 0.05, tr ) );
+    float tr = hy - 0.16 - 0.1 * sin( az * 5.0 + 0.4 ) - 0.07 * sin( az * 11.0 + 1.3 ) - 0.04 * sin( az * 23.0 );
+    vec3 outv = mix( mix( vec3( 0.13, 0.22, 0.1 ), vec3( 0.36, 0.5, 0.27 ), clamp( smoothstep( -0.45, 0.0, tr ) + 0.25 * sin( az * 53.0 ) * sin( hy * 31.0 ) + 0.15 * sin( az * 131.0 + hy * 17.0 ), 0.0, 1.0 ) ), sky, smoothstep( -0.06, 0.1, tr ) );
     outv = mix( vec3( 0.9, 0.86, 0.7 ), outv, smoothstep( -0.7, -0.5, hy ) );
     outv *= mix( 0.1, 1.0, bar > 0.6 ? 1.0 : 0.0 );
     wall = mix( wall, outv, win );
@@ -286,7 +286,7 @@ export function createMaterials() {
       );
     };
     const key = mat.customProgramCacheKey;
-    mat.customProgramCacheKey = () => key() + '-inside11-${mat.metalness > 0.5 ? 1 : 0}-' + spec + '-' + mat.roughness;
+    mat.customProgramCacheKey = () => key() + '-inside12-${mat.metalness > 0.5 ? 1 : 0}-' + spec + '-' + mat.roughness;
     return mat;
   };
   const art = makeInteriorArt();
@@ -297,6 +297,7 @@ export function createMaterials() {
   M.inParquet = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, map: makeParquet() }), flat, 1.0);
   M.inChecker = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, map: makeChecker() }), flat, 1.0);
   M.inArt = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: art }), flat, 0.3);
+  M.inTap = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: makeTapestries() }), { detailScale: 0, macroScale: 0, bump: 0, mottle: 0 }, 0.12);
   M.inCarpet = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: makeCarpets() }), { detailScale: 3, bump: 0.1, mottle: 0.06 }, 0.12);
   M.inGlow = inside(new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 1, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 1.5 }), flat, 0);
   M.inWood = inside(new THREE.MeshStandardMaterial({ color: 0x3a2318, roughness: 0.25 }), flat, 1.0);
@@ -343,10 +344,10 @@ export function createMaterials() {
     const rt = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     rt.texture.mapping = THREE.CubeRefractionMapping;
     const m = new THREE.MeshBasicMaterial({ envMap: rt.texture, color: new THREE.Color(2.1, 2.1, 2.1), refractionRatio: 1, fog: false });
-    m.customProgramCacheKey = () => 'inwin-clamp4';
+    m.customProgramCacheKey = () => 'inwin-clamp14';
     // 取小一级的那层（略微失焦，树叶的锯齿边就化开了），再褪掉两成颜色：隔着玻璃看亮处，本来就是发白的
     m.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_fragment>', THREE.ShaderChunk.envmap_fragment.replace('textureCube( envMap, envMapRotation * reflectVec )', '( textureCube( envMap, envMapRotation * reflectVec, 1.0 ) * 0.4 + ( textureCube( envMap, envMapRotation * ( reflectVec + vec3( 0.003, 0.002, -0.003 ) ), 1.0 ) + textureCube( envMap, envMapRotation * ( reflectVec + vec3( -0.003, 0.002, 0.003 ) ), 1.0 ) + textureCube( envMap, envMapRotation * ( reflectVec + vec3( 0.002, -0.003, 0.003 ) ), 1.0 ) + textureCube( envMap, envMapRotation * ( reflectVec + vec3( -0.002, -0.003, -0.003 ) ), 1.0 ) ) * 0.15 )') + '\noutgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.3, 0.55, 0.15 ) ) ), outgoingLight, 0.78 );\n// 逆光那一面的水面反光在贴图里是成片的极亮点，隔着窗会糊成一片白雾：把亮度压在天空那一档\n{ float yL = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ); float yK = reflectVec.y < -0.02 ? 1.5 : 9.0; if ( yL > yK ) { outgoingLight *= ( yK + 0.04 * ( yL - yK ) ) / yL; if ( reflectVec.y < -0.02 ) outgoingLight = mix( outgoingLight, vec3( 0.62, 0.72, 0.84 ) * yK, 0.7 ); } }');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_fragment>', THREE.ShaderChunk.envmap_fragment.replace('textureCube( envMap, envMapRotation * reflectVec )', '( textureCube( envMap, envMapRotation * vec3( reflectVec.x, max( reflectVec.y, -0.2 * length( reflectVec.xz ) ), reflectVec.z ), ( 1.0 + 3.2 * smoothstep( 0.15, 0.215, -reflectVec.y / max( length( reflectVec.xz ), 0.001 ) ) ) ) * 0.4 + ( textureCube( envMap, envMapRotation * ( vec3( reflectVec.x, max( reflectVec.y, -0.2 * length( reflectVec.xz ) ), reflectVec.z ) + vec3( 0.003, 0.0005, -0.003 ) ), ( 1.0 + 3.2 * smoothstep( 0.15, 0.215, -reflectVec.y / max( length( reflectVec.xz ), 0.001 ) ) ) ) + textureCube( envMap, envMapRotation * ( vec3( reflectVec.x, max( reflectVec.y, -0.2 * length( reflectVec.xz ) ), reflectVec.z ) + vec3( -0.003, 0.0005, 0.003 ) ), ( 1.0 + 3.2 * smoothstep( 0.15, 0.215, -reflectVec.y / max( length( reflectVec.xz ), 0.001 ) ) ) ) + textureCube( envMap, envMapRotation * ( vec3( reflectVec.x, max( reflectVec.y, -0.2 * length( reflectVec.xz ) ), reflectVec.z ) + vec3( 0.0005, -0.0005, 0.003 ) ), ( 1.0 + 3.2 * smoothstep( 0.15, 0.215, -reflectVec.y / max( length( reflectVec.xz ), 0.001 ) ) ) ) + textureCube( envMap, envMapRotation * ( vec3( reflectVec.x, max( reflectVec.y, -0.2 * length( reflectVec.xz ) ), reflectVec.z ) + vec3( -0.0005, -0.0005, -0.003 ) ), ( 1.0 + 3.2 * smoothstep( 0.15, 0.215, -reflectVec.y / max( length( reflectVec.xz ), 0.001 ) ) ) ) ) * 0.15 )') + '\noutgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.3, 0.55, 0.15 ) ) ), outgoingLight, 0.78 );\n// 朝下看的那一段（贴图里近处地面被裁掉、是空的）：换成一片匀的底色 —— 取压平方向上很糊的一级，再把被空洞冲淡的颜色拉回来、压暗一点\n{ float kD = smoothstep( 0.15, 0.215, -reflectVec.y / max( length( reflectVec.xz ), 0.001 ) ); if ( kD > 0.0 ) { vec3 cF = textureCube( envMap, envMapRotation * vec3( reflectVec.x, max( reflectVec.y, -0.11 * length( reflectVec.xz ) ), reflectVec.z ), 6.0 ).rgb; float lF = dot( cF, vec3( 0.3, 0.55, 0.15 ) ); cF = max( mix( vec3( lF ), cF, 1.45 ), 0.0 ) * 0.82; outgoingLight = mix( outgoingLight, cF, kD ); } }\n// 逆光那一面的水面反光在贴图里是成片的极亮点，隔着窗会糊成一片白雾：把亮度压在天空那一档\n{ float yL = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ); float yK = reflectVec.y < -0.02 ? 1.5 : 9.0; if ( yL > yK ) { outgoingLight *= ( yK + ( reflectVec.y < -0.02 ? 0.3 * log( 1.0 + ( yL - yK ) * 2.0 ) : 0.04 * ( yL - yK ) ) ) / yL; if ( reflectVec.y < -0.02 ) outgoingLight = mix( outgoingLight, vec3( 0.62, 0.72, 0.84 ) * yK, 0.4 ); } }');
     };
     m.userData.cube = rt;
     M['inWin_' + r] = m;

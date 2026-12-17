@@ -955,6 +955,8 @@ function createBlades(scene, groundUniforms) {
         bH *= 1.0 - smoothstep( bT * 0.34, bT * 0.48, bD ); // 方砖的边上渐渐矮下去，看不出边界
         bH *= 1.0 - smoothstep( 96.0, 104.0, length( bC - vec2( clamp( bC.x, ${(L.apronX + 10).toFixed(1)}, 0.0 ), ${L.hyt.z.toFixed(1)} ) ) ); // 场地之外是起伏的土山
         bH *= 1.0 - step( uTer.x - uTerM, bC.x ) * step( bC.x, uTer.z + uTerM ) * step( uTer.y - uTerM, bC.y ) * step( bC.y, uTer.w + uTerM );
+        // 复原后的海晏堂一层地面就在地坪上：楼里不长草（遗址状态下楼基里照旧长荒草）
+        bH *= 1.0 - bL * step( ${(L.hyt.x - L.hyt.d / 2 - 0.5).toFixed(1)}, bC.x ) * step( bC.x, ${(L.hyt.x + L.hyt.d / 2 + 0.5).toFixed(1)} ) * step( ${(L.hyt.z - L.hyt.w / 2 - 0.5).toFixed(1)}, bC.y ) * step( bC.y, ${(L.hyt.z + L.hyt.w / 2 + 0.5).toFixed(1)} );
         float bA = aSeed.w * 6.2832;
         float bCa = cos( bA );
         float bSa = sin( bA );
@@ -972,7 +974,7 @@ function createBlades(scene, groundUniforms) {
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = vBCol;\ntotalEmissiveRadiance += vBCol * uAmbient * 0.9;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 );\nnormal = normalize( vNormal );');
   };
-  mat.customProgramCacheKey = () => 'ymy-blades';
+  mat.customProgramCacheKey = () => 'ymy-blades2';
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
