@@ -401,11 +401,12 @@ export function buildHaiyantang(pieces, scene, materials) {
         b.box(0.5, 0.025, 0.105, { ...I.base, x: px, y: GH1 - 0.74, z: HD - 0.9 - 0.08, mat: 'inGold' });
       }
       for (const s of [-1, 1]) I.clock(b, { x: s * (x0 - 1.5), y: 0, z: 0, ry: (-s * Math.PI) / 2 });
-      // 正中一组：条案上一座钟，两边椅子、烛台
-      I.curio(b, { x: 0, y: 0, z: HD - 1.45, ry: Math.PI, kind: 8 });
+      // 正中一组：条案、一对花尊，两边椅子、烛台
+      I.table(b, { x: 0, y: 0, z: HD - 1.5, w: 2.6, d: 0.8, marble: true });
       for (const k of [-1, 1]) {
-        I.chair(b, { x: k * 1.3, y: 0, z: HD - 1.5, ry: Math.PI });
-        I.torchere(b, { x: k * 2.6, y: 0, z: HD - 1.4 });
+        I.vase(b, { x: k * 1.9, y: 0, z: HD - 1.5, euro: true });
+        I.chair(b, { x: k * 3.0, y: 0, z: HD - 1.5, ry: Math.PI });
+        I.torchere(b, { x: k * 4.2, y: 0, z: HD - 1.4 });
       }
       // 大挂屏底下：两头各一把椅子、一只烛台
       for (const k of [-1, 1]) {

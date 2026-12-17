@@ -236,7 +236,6 @@ export function buildXieqiqu(pieces) {
         I.room(b, { x0: -IX + 0.12, x1: IX - 0.12, z0: -IZ + 0.12, z1: IZ - 0.12, y: ST, h: GH, floor: 'stone', dado: 0, wall: I.C(1.0, 1.06, 1.06), lights: [...both([...wingX, -3.6, 3.6], 1.7, 2.9, 0.5), ...ends([-2.4, 2.4], 1.7, 2.9, 0.5)] });
         for (const sx of [-1, 1]) {
           for (const sz of [-1, 1]) I.vase(b, { x: sx * 5.6, y: ST, z: sz * (IZ - 0.7) });
-          I.table(b, { x: sx * 9.2, y: ST, z: sx * 2.4, w: 2.2, d: 1.1, marble: true }); // 让开中轴，不挡尽端的落地钟
           I.chandelier(b, { x: sx * 6.4, y: ST + GH, z: 0, s: 1.0, drop: 1.1 });
           I.clock(b, { x: sx * (IX - 0.55), y: ST, z: 0, ry: (-sx * Math.PI) / 2 });
           I.torchere(b, { x: sx * 1.9, y: ST, z: -IZ + 0.7 });
