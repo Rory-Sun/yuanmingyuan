@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { extrudeOutline, merge, xf } from '../geo/kit.js';
 import { baluster as balusterGeo, baseProfile, capital, columnBase, corniceProfile, ringMolding, roundShaft } from '../geo/classical.js';
 import { carvedGrapeShaft } from '../geo/carved.js';
+import { mergeR, panel, plain } from '../geo/reliefgeo.js';
 
 // 各处通用的建筑部件：栏杆、柱子、壁柱、拱券门窗、钟面。
 
@@ -144,6 +145,41 @@ export function archSurroundGeo(w = 2.6, h = 5.2, t = 0.42, depth = 0.4) {
   return merge(parts);
 }
 
+/**
+ * 刻花的拱券门窗套：石套本身同上，朝外的一面沿两根门框、绕着券顶走一道连续的卷草，券心石上一个团窠。
+ * 用带浮雕的汉白玉材质（marbleRelief）。卷草是浮雕图集里现成的"檐壁卷草"，缩到门框那么宽；
+ * 铜版画上门窗套确是刻花的，但刻的什么花看不清 —— 花样是我配的。
+ */
+export function carvedSurroundGeo(w = 2.6, h = 5.2, t = 0.42, depth = 0.4) {
+  const r = w / 2;
+  const sy = h - r;
+  const z = depth + 0.004;
+  const bw = t * 0.8; // 卷草带的宽
+  const period = 2.4 * (bw / 0.5); // 图集里一段卷草 2.4 × 0.5 米，按带宽等比缩小后一个循环多长
+  const parts = [plain(archSurroundGeo(w, h, t, depth))];
+  let u = 0;
+  const band = (len, cx, cy, rot) => {
+    const g = panel(len, bw, 0, 0, 0, 'frieze', { uRepeat: Math.max(1.0001, len / period) });
+    const uv = g.attributes.uv.array;
+    const k = len / period / Math.max(1.0001, len / period);
+    for (let i = 0; i < uv.length; i += 2) uv[i] = uv[i] * k + u;
+    u += len / period;
+    g.rotateZ(rot);
+    g.translate(cx, cy, z);
+    parts.push(g);
+  };
+  const rm = r + t / 2;
+  const jamb = sy - 0.24;
+  band(jamb, -rm, 0.22 + jamb / 2, Math.PI / 2); // 左框：从下往上
+  const N = 10;
+  for (let i = 0; i < N; i++) {
+    const a = Math.PI - ((i + 0.5) / N) * Math.PI; // 从左往右翻过券顶
+    band(2 * rm * Math.sin(Math.PI / N / 2) + 0.012, Math.cos(a) * rm, sy + Math.sin(a) * rm, a - Math.PI / 2);
+  }
+  band(jamb, rm, 0.22 + jamb / 2, -Math.PI / 2); // 右框：从上往下
+  parts.push(panel(0.44, 0.66, 0, h + t * 0.5, depth + 0.144, 'cartouche'));
+  return mergeR(parts);
+}
 /** 拱券洞口里的玻璃（一片深色的面） */
 export function archGlassGeo(w = 2.6, h = 5.2) {
   const r = w / 2;

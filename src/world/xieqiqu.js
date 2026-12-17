@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { Builder } from './pieces.js';
+import { interiorKit } from './interior.js';
 import { L } from './layout.js';
 import { extrudeOutline, flatShape, lathe, merge, sweep } from '../geo/kit.js';
 import { corniceProfile, urn } from '../geo/classical.js';
 import { tiledRoof } from '../geo/roof.js';
-import { archGlassGeo, archSurroundGeo, balustrade, column, muntinGeo, pilasterGeo, yawOf } from './parts.js';
+import { archGlassGeo, balustrade, carvedSurroundGeo, column, muntinGeo, yawOf } from './parts.js';
+import { carvedFrieze, carvedPilaster } from '../geo/carved.js';
+import { mergeR, panel, plain } from '../geo/reliefgeo.js';
 import { RIM, arcWall, polyRoof, ringOf } from './fangwaiguan.js';
 
 /**
@@ -69,14 +72,14 @@ export function buildXieqiqu(pieces) {
   const mk = (w, h, door) => ({
     w,
     h,
-    sur: G(`xqq-sur-${w}-${h}`, () => archSurroundGeo(w, h, 0.3, 0.3)),
+    sur: G(`xqq-sur-${w}-${h}`, () => carvedSurroundGeo(w, h, 0.3, 0.3)),
     glass: G(`xqq-glass-${w}-${h}`, () => archGlassGeo(w, h)),
     mun: G(`xqq-mun-${w}-${h}-${door}`, () => muntinGeo(w, h, 0.4, door)),
   });
   const opening = (bb, d, x, y, z = 0, crest = 0) => {
     bb.add(d.glass, { x, y, z: z + 0.05, mat: 'glass', group: 'xqq-wall', fate: 'rise' });
     bb.add(d.mun, { x, y, z: z + 0.1, mat: 'marble', group: 'xqq-wall', fate: 'rise' });
-    bb.add(d.sur, { x, y, z, mat: 'marble', group: 'xqq-order', fate: [0, 0.3] });
+    bb.add(d.sur, { x, y, z, mat: 'marbleRelief', group: 'xqq-order', fate: [0, 0.3] });
     if (crest) bb.add(gCrest, { x, y: y + d.h + 0.2, z: z + 0.14, s: crest, group: 'xqq-top', fate: 'pop' });
   };
   // 池沿下的水面：一圈石头围着
@@ -155,25 +158,25 @@ export function buildXieqiqu(pieces) {
       b.add(G('xqq-cornice-1c', () => sweep(corniceProfile(0.42, 0.28), CEN, { closed: true })), { y: Y1 - 0.42, group: 'xqq-wall', fate: 'rise', order: 0.95 });
 
       // ---- 二层：抹灰墙、壁柱分间、券窗
-      const gPil = G('xqq-pil-u', () => pilasterGeo(0.62, 0.2, UH - 0.75));
-      const gPilT = G('xqq-pil-t', () => pilasterGeo(0.56, 0.18, TH - 0.7));
+      const gPil = G('xqq-pil-u', () => carvedPilaster(0.62, 0.2, UH - 0.75)); // 壁柱面上一挂垂饰（花样同远瀛观，是通用的；画上看不清刻的什么）
+      const gPilT = G('xqq-pil-t', () => carvedPilaster(0.56, 0.18, TH - 0.7));
       for (let i = 0; i < 4; i++) along(OUT, i, Y1, (bb, len) => bb.box(len, UH, 0.5, { x: len / 2, z: -0.27, mat: 'plaster', group: 'xqq-wall', fate: 'rise' }));
       for (const i of [0, 2]) {
         along(CEN, i, Y1, (bb, len) => bb.box(len, UH, PJ, { x: len / 2, z: -PJ / 2 - 0.02, mat: 'plaster', group: 'xqq-wall', fate: 'rise' }));
         along(OUT, i, 0, (bb, len) => {
           wingX.forEach((x) => opening(bb, dU, len / 2 + x, Y1 + 0.45, 0));
-          for (const x of [-12.45, -9.25, -6.05, 6.05, 9.25, 12.45]) bb.add(gPil, { x: len / 2 + x, y: Y1, z: 0.0, fate: [0, 0.25] });
+          for (const x of [-12.45, -9.25, -6.05, 6.05, 9.25, 12.45]) bb.add(gPil, { x: len / 2 + x, y: Y1, z: 0.0, mat: 'marbleRelief', fate: [0, 0.25] });
         });
         along(CEN, i, 0, (bb, len) => {
           cenX.forEach((x) => opening(bb, x === 0 ? dDoor : dU, len / 2 + x, Y1 + (x === 0 ? 0.05 : 0.45), 0, 0.42));
           // 【铜版画·北面】正中三间用成对的柱子分间
-          for (const x of [-5.35, -1.8, 1.8, 5.35]) for (const dx of [-0.36, 0.36]) if (Math.abs(x + dx) < CW) bb.add(gPil, { x: len / 2 + x + dx, y: Y1, z: 0, sx: 0.8, fate: [0, 0.25] });
+          for (const x of [-5.35, -1.8, 1.8, 5.35]) for (const dx of [-0.36, 0.36]) if (Math.abs(x + dx) < CW) bb.add(gPil, { x: len / 2 + x + dx, y: Y1, z: 0, sx: 0.8, mat: 'marbleRelief', fate: [0, 0.25] });
         });
       }
       for (const i of [1, 3]) {
         along(OUT, i, 0, (bb, len) => {
           [-2.4, 2.4].forEach((x) => opening(bb, dU, len / 2 + x, Y1 + 0.45, 0));
-          for (const x of [-4.65, 0, 4.65]) bb.add(gPil, { x: len / 2 + x, y: Y1, z: 0, fate: [0, 0.25] });
+          for (const x of [-4.65, 0, 4.65]) bb.add(gPil, { x: len / 2 + x, y: Y1, z: 0, mat: 'marbleRelief', fate: [0, 0.25] });
         });
       }
       const ENT = [[0, 0], [0.05, 0], [0.05, 0.14], [0.09, 0.14], [0.09, 0.3], [0.04, 0.32], [0.04, 0.5], [0.1, 0.54], [0.16, 0.62], [0.3, 0.68], [0.38, 0.75], [0.38, 0.8], [0, 0.8]];
@@ -197,7 +200,7 @@ export function buildXieqiqu(pieces) {
           const xs = i % 2 === 0 ? cenX : [-2.9, 2.9];
           xs.forEach((x) => opening(bb, dT, len / 2 + x, 0.5, 0));
           const ps = i % 2 === 0 ? [-5.4, -1.8, 1.8, 5.4] : [-5.5, 0, 5.5];
-          for (const x of ps) bb.add(gPilT, { x: len / 2 + x, z: 0, group: 'xqq-order', fate: 'pop' });
+          for (const x of ps) bb.add(gPilT, { x: len / 2 + x, z: 0, mat: 'marbleRelief', group: 'xqq-order', fate: 'pop' });
         });
       }
       b.add(G('xqq-entab-3', () => sweep(ENT, TOP, { closed: true })), { y: Y3 - 0.8, group: 'xqq-wall', fate: 'rise', order: 0.97 });
@@ -214,6 +217,45 @@ export function buildXieqiqu(pieces) {
         bb.add(gCrest, { y: 3.25, s: 0.7, mat: 'gold', group: 'xqq-top', fate: 'pop', order: 1 });
       });
 
+      // ---- 室内（见 interior.js）。【文献】谐奇趣是演奏中西音乐的地方 —— 二层正厅按"音乐厅"布置：一架管风琴、几排坐椅；
+      // 琴是什么琴、厅在哪一层都没有记载，全是示意。一层是石地面的门厅，三层是一间小阁
+      {
+        const I = interiorKit(pieces, 'xqq-wall', 'xqqIn');
+        const IX = HW - 0.5;
+        const IZ = D2 - 0.5;
+        const ls = (side, xs, w, h, sill) => xs.map((at) => ({ side, at, w, h, sill }));
+        const both = (xs, w, h, sill) => [...ls('s', xs, w, h, sill), ...ls('n', xs, w, h, sill)];
+        const ends = (zs, w, h, sill) => [...ls('e', zs, w, h, sill), ...ls('w', zs, w, h, sill)];
+        I.room(b, { x0: -IX + 0.12, x1: IX - 0.12, z0: -IZ + 0.12, z1: IZ - 0.12, y: ST, h: GH, floor: 'stone', dado: 0, wall: I.C(1.0, 1.06, 1.06), lights: [...both([...wingX, -3.6, 3.6], 1.7, 2.9, 0.5), ...ends([-2.4, 2.4], 1.7, 2.9, 0.5)] });
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) I.vase(b, { x: sx * 5.6, y: ST, z: sz * (IZ - 0.6) });
+          I.table(b, { x: sx * 9.2, y: ST, z: 0, w: 2.2, d: 1.1 });
+          I.chandelier(b, { x: sx * 6.4, y: ST + GH, z: 0, s: 1.0, drop: 1.1 });
+        }
+        I.room(b, { x0: -IX, x1: IX, z0: -IZ, z1: IZ, y: Y1, h: UH, slab: 0.1, wall: I.C(0.86, 0.98, 1.06), lights: [...both([...wingX, -3.6, 3.6], 1.8, 3.2, 0.45), ...both([0], 2.0, 3.3, 0.05), ...ends([-2.4, 2.4], 1.8, 3.2, 0.45)] });
+        I.organ(b, { x: -IX + 0.75, y: Y1, z: 0, ry: Math.PI / 2 });
+        for (let r = 0; r < 3; r++) for (const z of [-2.4, -1.2, 1.2, 2.4]) I.chair(b, { x: -7.6 + r * 1.3, y: Y1, z, ry: -Math.PI / 2 });
+        I.carpet(b, { x: 0, y: Y1, z: 0, w: 5.4, d: 5.6 });
+        for (const x of [-7.4, 0, 7.4]) I.chandelier(b, { x, y: Y1 + UH, z: 0, s: 1.15, drop: 1.05 });
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) {
+            I.mirror(b, { x: sx * 5.62, y: Y1 + 0.9, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.9, h: 2.3 });
+            I.mirror(b, { x: sx * 9.25, y: Y1 + 0.9, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.9, h: 2.3 });
+          }
+        }
+        I.table(b, { x: 8.4, y: Y1, z: 0, w: 1.1, d: 2.2 });
+        for (const z of [-1.7, 1.7]) I.chair(b, { x: 8.4, y: Y1, z, ry: z > 0 ? Math.PI : 0 });
+        I.clock(b, { x: IX - 0.4, y: Y1, z: 0, ry: -Math.PI / 2 });
+        // 三层：只有正中三间
+        const TX = CW - 0.5;
+        const TZ = D2 + PJ - 0.5;
+        I.room(b, { x0: -TX, x1: TX, z0: -TZ, z1: TZ, y: Y2, h: TH, slab: 0.1, wall: I.C(1.0, 0.96, 0.84), lights: [...both(cenX, 1.6, 2.6, 0.5), ...ends([-2.9, 2.9], 1.6, 2.6, 0.5)] });
+        I.carpet(b, { x: 0, y: Y2, z: 0, w: 4.4, d: 5, tint: I.C(0.3, 0.42, 0.36) });
+        I.table(b, { x: 0, y: Y2, z: 0, w: 1.6, d: 1.6 });
+        for (let k = 0; k < 4; k++) I.chair(b, { x: Math.sin((k * Math.PI) / 2) * 1.35, y: Y2, z: Math.cos((k * Math.PI) / 2) * 1.35, ry: (k * Math.PI) / 2 + Math.PI });
+        I.chandelier(b, { x: 0, y: Y2 + TH, z: 0, s: 1.0, drop: 0.95 });
+        for (const sx of [-1, 1]) I.vase(b, { x: sx * (TX - 0.6), y: Y2, z: 0 });
+      }
       // ---- 南面：左右两道弧形大台阶，绕上二层正门前的平台（【铜版画·南面】）
       const LW = 2.6; // 平台半宽
       const LZ0 = D2 + PJ;
@@ -464,6 +506,163 @@ export function buildXieqiqu(pieces) {
     pieces.rubble(190, 'xqq', { seed: 1860, group: 'xqq-rubble', min: 0.4, max: 2.1, region: 'xqq' });
   }
 
+  // ====================================================================== 谐奇趣的蓄水楼
+  // 【文献】谐奇趣的喷泉由楼西北的一座蓄水楼供水。
+  // 【铜版画·第三幅《蓄水楼东面》】从东往西看：两层五间的楼，庑殿顶、脊上立着脊饰；下层正中开门，其余是带花框的长方窗；
+  //   楼的北头接出一段只有一层的平顶房，顶上一圈栏杆；门前一条甬路笔直朝东，两旁是修剪成一层层的树。
+  // 【推定】位置（只知道"在西北"；遗址上这一带是树林，量不出来）、所有尺寸（按画上"间宽 : 层高"的比例和谐奇趣的层高定的）、
+  //   瓦色（照谐奇趣）、平顶上放着水柜（画上只见栏杆；水得存在高处，放在这里是我的推断）、窗框上刻的花。
+  {
+    const Q = L.xqq;
+    const RX = Q.x - 37; // 楼的中心
+    const RZ = Q.z - 18.5;
+    pieces.zone('xqqRes', { cx: RX, cz: RZ, rx: 9, rz: 11 });
+    for (const g of ['xres-wall', 'xres-order', 'xres-roof', 'xres-top']) pieces.patina(g, 0.2);
+    pieces.phase('xres-wall', 0.3, 0.58);
+    pieces.phase('xres-order', 0.34, 0.62);
+    pieces.phase('xres-roof', 0.56, 0.78);
+    pieces.phase('xres-top', 0.7, 0.88);
+    const root = new Builder(pieces, { mat: 'marble', group: 'xres-order', zone: 'xqqRes', seed: 1752, fate: 'rise', region: 'xqq' });
+    // 局部坐标：+z 朝东（正面），+x 朝北（接平顶房的一头）
+    root.at({ x: RX, z: RZ, ry: Math.PI / 2 }, (b) => {
+      const ST = 0.5;
+      const GH = 3.7;
+      const UH = 3.5;
+      const HW = 6.6; // 五间，间宽 2.64
+      const D2 = 3.9;
+      const Y1 = ST + GH;
+      const Y2 = Y1 + UH;
+      const BAY = (2 * HW) / 5;
+      const OUT = [[-HW, D2], [HW, D2], [HW, -D2], [-HW, -D2]];
+      const along = (poly, i, y, fn) => {
+        const a = poly[i];
+        const c = poly[(i + 1) % poly.length];
+        const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        b.at({ x: a[0], y, z: a[1], ry: yawOf(c[0] - a[0], c[1] - a[1]) }, (bb) => fn(bb, len, i));
+      };
+      // 长方窗：石框（上有窗楣、下有窗台），框的上槛刻一道卷草；窗楣上一块团窠
+      const rectWin = (w, h, door) => {
+        const t = 0.24;
+        const dp = 0.24;
+        const b0 = door ? 0 : 0.14;
+        return {
+          w, h,
+          sur: G(`xres-sur-${w}-${h}-${door}`, () => {
+            const outer = [[-w / 2 - t, 0], [w / 2 + t, 0], [w / 2 + t, h + t], [-w / 2 - t, h + t]];
+            const inner = [[-w / 2, b0], [-w / 2, h], [w / 2, h], [w / 2, b0]];
+            const frame = extrudeOutline(outer, dp, { bevel: 0.025, holes: [inner] });
+            frame.translate(0, 0, dp / 2);
+            const head = new THREE.BoxGeometry(w + 2 * t + 0.3, 0.16, dp + 0.14);
+            head.translate(0, h + t + 0.08, (dp + 0.14) / 2);
+            const sill = new THREE.BoxGeometry(w + 2 * t + 0.24, 0.16, dp + 0.16);
+            sill.translate(0, door ? -0.08 : 0.08, (dp + 0.16) / 2);
+            const bandW = w + 2 * t - 0.08;
+            return mergeR([
+              plain(merge([frame, head, sill])),
+              panel(bandW, t * 0.8, 0, h + t / 2, dp + 0.004, 'frieze', { uRepeat: Math.max(1.0001, bandW / (2.4 * ((t * 0.8) / 0.5))) }),
+              panel(0.5, 0.5, 0, h + t + 0.16 + 0.27, 0.012, 'cartouche'),
+            ]);
+          }),
+          glass: G(`xres-glass-${w}-${h}`, () => {
+            const g = new THREE.BoxGeometry(w, h - b0, 0.05);
+            g.translate(0, (h + b0) / 2, 0);
+            return g;
+          }),
+          mun: G(`xres-mun-${w}-${h}-${door}`, () => {
+            const parts = [];
+            const nx = Math.max(2, Math.round(w / 0.4));
+            const ny = Math.max(2, Math.round(h / 0.42));
+            for (let i = 0; i <= nx; i++) {
+              const bar = new THREE.BoxGeometry(i === nx / 2 ? 0.1 : 0.045, h - b0, 0.05);
+              bar.translate(-w / 2 + (i / nx) * w, (h + b0) / 2, 0);
+              parts.push(bar);
+            }
+            for (let j = 1; j < ny; j++) {
+              const bar = new THREE.BoxGeometry(w, 0.045, 0.05);
+              bar.translate(0, b0 + (j / ny) * (h - b0), 0);
+              parts.push(bar);
+            }
+            if (door) {
+              const skirt = new THREE.BoxGeometry(w, 0.85, 0.06);
+              skirt.translate(0, 0.425, 0);
+              parts.push(skirt);
+            }
+            return merge(parts);
+          }),
+        };
+      };
+      const win = (bb, d, x, y, group = 'xres-wall') => {
+        bb.add(d.glass, { x, y, z: 0.05, mat: 'glass', group });
+        bb.add(d.mun, { x, y, z: 0.1, mat: 'marble', group });
+        bb.add(d.sur, { x, y, z: 0, mat: 'marbleRelief', group: 'xres-order' });
+      };
+      const dWin = rectWin(1.3, 2.1, false);
+      const dWinU = rectWin(1.3, 1.9, false);
+      const dDoor = rectWin(1.6, 2.7, true);
+
+      // ---- 台明、下层条石墙、上层抹灰墙
+      b.box(2 * HW + 1.2, ST, 2 * D2 + 1.2, { mat: 'stone', group: 'xres-wall' });
+      for (let k = 0; k < 3; k++) b.box(3.2 + k * 0.5, ST - (k + 1) * 0.12, 0.36, { z: D2 + 0.6 + (k + 0.5) * 0.36, mat: 'stone', group: 'xres-wall' });
+      for (let i = 0; i < 4; i++) {
+        along(OUT, i, ST, (bb, len) => bb.wall(len, GH, 0.5, { x: len / 2, z: -0.25, mat: 'stone', group: 'xres-wall', course: GH / 8, block: 1.1, fate: 'rise' }));
+        along(OUT, i, Y1, (bb, len) => bb.box(len, UH, 0.46, { x: len / 2, z: -0.25, mat: 'plaster', group: 'xres-wall' }));
+      }
+      const gPil = G('xres-pil', () => carvedPilaster(0.5, 0.16, UH - 0.7));
+      for (const i of [0, 2]) {
+        along(OUT, i, 0, (bb, len) => {
+          for (let k = 0; k < 5; k++) {
+            const x = (k + 0.5) * BAY;
+            // 【铜版画】只有朝东的正面正中是门
+            if (i === 0 && k === 2) win(bb, dDoor, x, ST);
+            else win(bb, dWin, x, ST + 0.9);
+            win(bb, dWinU, x, Y1 + 0.75);
+          }
+          for (let k = 0; k <= 5; k++) bb.add(gPil, { x: Math.min(len - 0.3, Math.max(0.3, k * BAY)), y: Y1, mat: 'marbleRelief' });
+        });
+      }
+      along(OUT, 3, 0, (bb, len) => {
+        for (const x of [len / 2 - 1.9, len / 2 + 1.9]) {
+          win(bb, dWin, x, ST + 0.9);
+          win(bb, dWinU, x, Y1 + 0.75);
+        }
+      });
+      along(OUT, 1, 0, (bb, len) => [len / 2 - 1.9, len / 2 + 1.9].forEach((x) => win(bb, dWinU, x, Y1 + 0.75)));
+      b.add(G('xres-cornice-1', () => sweep(corniceProfile(0.36, 0.24), OUT, { closed: true })), { y: Y1 - 0.36, group: 'xres-wall', order: 0.95 });
+      b.add(G('xres-cornice-2', () => sweep(corniceProfile(0.5, 0.36), OUT, { closed: true })), { y: Y2 - 0.5, group: 'xres-wall', order: 0.96 });
+      // ---- 庑殿顶
+      b.at({ y: Y2, group: 'xres-roof' }, (bb) => {
+        const spec = { w: 2 * HW + 2.0, d: 2 * D2 + 2.0, topW: 6.4, topD: 0, rise: 2.7, tile: 0.34, rows: 9, seed: 53 };
+        let made = null;
+        const get = () => (made ||= tiledRoof(spec));
+        bb.add(G('xres-roof-soffit', () => get().soffit), { y: 0.05, mat: 'soffit' });
+        bb.add(G('xres-roof-tiles', () => get().tiles), { y: 0.05, mat: 'tileBlue', order: 0.8 });
+        bb.add(G('xres-roof-hips', () => get().hips), { y: 0.05, mat: 'glazeYellow', order: 0.9 });
+        bb.add(G('xres-roof-ridge', () => get().ridge), { y: 0.05, mat: 'gold', order: 1 });
+        // 【铜版画】正脊两头、四条垂脊的下端各立一只宝瓶
+        for (const sx of [-1, 1]) bb.add(gUrn, { x: sx * 3.0, y: 2.75, s: 0.7, mat: 'gold', group: 'xres-top', order: 1 });
+      });
+
+      // ---- 北头的平顶房：一层三间，顶上一圈栏杆，栏杆里是水柜
+      const WL = 8.2;
+      const WD = 3.3;
+      const WH = ST + GH;
+      const WX0 = HW;
+      const WING = [[WX0, WD], [WX0 + WL, WD], [WX0 + WL, -WD], [WX0, -WD]];
+      b.box(WL + 0.6, ST, 2 * WD + 1.2, { x: WX0 + WL / 2 + 0.3, mat: 'stone', group: 'xres-wall' });
+      for (const i of [0, 1, 2]) along(WING, i, ST, (bb, len) => bb.wall(len, GH, 0.5, { x: len / 2, z: -0.25, mat: 'stone', group: 'xres-wall', course: GH / 8, block: 1.1, fate: 'rise' }));
+      for (const i of [0, 2]) along(WING, i, 0, (bb, len) => { for (let k = 0; k < 3; k++) win(bb, dWin, (k + 0.5) * (len / 3), ST + 0.9); });
+      along(WING, 1, 0, (bb, len) => win(bb, dWin, len / 2, ST + 0.9));
+      b.add(G('xres-wing-cornice', () => sweep(corniceProfile(0.36, 0.24), WING)), { y: WH - 0.36, group: 'xres-wall', order: 0.95 });
+      b.box(WL + 0.2, 0.2, 2 * WD + 0.3, { x: WX0 + WL / 2, y: WH - 0.02, mat: 'stone', group: 'xres-wall' });
+      balustrade(b, [[WX0 + 0.3, WD - 0.15], [WX0 + WL - 0.15, WD - 0.15], [WX0 + WL - 0.15, -WD + 0.15], [WX0 + 0.3, -WD + 0.15]], { y: WH + 0.18, bay: 2.0, lod: true, group: 'xres-top', fate: 'rise' });
+      b.box(WL - 1.6, 0.9, 2 * WD - 1.6, { x: WX0 + WL / 2, y: WH + 0.18, mat: 'stone', group: 'xres-top', plain: true });
+      b.box(WL - 2.0, 0.04, 2 * WD - 2.0, { x: WX0 + WL / 2, y: WH + 1.06, mat: 'tankWater', group: 'xres-top', plain: true, noShadow: true });
+
+      // ---- 门前的甬路两旁：修剪成塔形的树（【铜版画】画上是一层层的大树，这里用现成的塔形盆栽，放大一些）
+      for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) potted(b, sx * 3.4, D2 + 4.5 + k * 5.2, 'cone', 1.7);
+      for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) potted(b, sx * 7.6, D2 + 7.1 + k * 5.2, 'cone', 1.45);
+    });
+  }
   // ====================================================================== 黄花阵
   {
     const M = L.maze;
@@ -553,11 +752,20 @@ export function buildXieqiqu(pieces) {
 
       // ---- 砌墙：灰砖墙身、石压顶（今天重建的阵墙高约 1.2 米）
       const WH = 1.2;
+      const gMazeCarve = G('maze-carve', () => carvedFrieze(2.4, 0.5));
+      const brickCarve = new THREE.Color(0.5, 0.51, 0.53);
       for (const [x0, z0, x1, z1] of runs) {
         const len = Math.hypot(x1 - x0, z1 - z0);
         const o = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, ry: yawOf(x1 - x0, z1 - z0), region: regionOfZ((z0 + z1) / 2) };
         b.box(len + 0.4, WH, 0.42, { ...o, tint: brick, plain: true });
         b.box(len + 0.5, 0.12, 0.56, { ...o, y: WH, tint: brickCap, group: 'maze-top', plain: true });
+        // 墙身两面各一道砖雕的卷草带（史料说阵墙是"雕花砖墙"；雕的什么花没有查到，用的是通用的卷草）。
+        // 一块 2.4 米的雕花板沿墙排过去，零头摊在每块上：全阵共用一份几何体，只多一次绘制
+        const nP = Math.max(1, Math.round(len / 2.4));
+        const sx = len / nP / 2.4;
+        b.at(o, (bb) => {
+          for (let k = 0; k < nP; k++) for (const sd of [1, -1]) bb.add(gMazeCarve, { x: sd * (-len / 2 + k * 2.4 * sx), y: 0.36, z: sd * 0.214, ry: sd > 0 ? 0 : Math.PI, sx, mat: 'marbleRelief', tint: brickCarve });
+        });
       }
       // 阵里的地面：今天也是墁着砖的
       for (const [z0, z1, reg] of [[13, ZS + 1.2, 'mazeS'], [-19, 13, 'mazeC'], [ZN - 1.2, -19, 'mazeN']]) {

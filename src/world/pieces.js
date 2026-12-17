@@ -245,6 +245,7 @@ export class Pieces {
       old: !!opts.old, // 幸存构件：一直露天留在原地，遗址态里要老旧得多（着色器里另有一档）
       tint: opts.tint || null,
       noShadow: !!opts.noShadow,
+      inside: !!opts.inside, // 室内的东西：不接受阴影（屋里晒不到太阳，全靠环境光会又暗又冷；让它照常受光，见 interior.js）
       region: opts.region || 'east', // 所在的区：东院（大水法）或西院（海晏堂）
     });
   }
@@ -305,6 +306,12 @@ export class Pieces {
     }
     const sink = halfUp * rng.range(0.25, 1.1);
     pos.set(x, this.groundY(x, z) + halfUp - sink + pile, z);
+  }
+
+  /** 室内的批次：镜头离那座楼十几米以外就整批不画（外面的窗玻璃不透明，从外头本来也看不见屋里）。每帧调一次 */
+  cullInside(camera) {
+    if (!this.inside) return;
+    for (const m of this.inside) m.visible = m.boundingSphere.center.distanceTo(camera.position) < m.boundingSphere.radius + 15;
   }
 
   /** 生成所有批次（同几何体同材质的构件合成一次绘制），并排定每个构件的出场时间 */
@@ -383,7 +390,8 @@ export class Pieces {
       mesh.boundingSphere = REGIONS[list[0].region] || REGIONS.east;
       mesh.userData.region = list[0].region;
       mesh.castShadow = !list[0].noShadow;
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = !list[0].inside;
+      if (list[0].inside) (this.inside ||= []).push(mesh);
       mesh.customDepthMaterial = getRevealDepthMaterial();
 
       const b = {

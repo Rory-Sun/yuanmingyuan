@@ -6,6 +6,7 @@ import { mirrorX, pierCap, shellFan, urn } from '../geo/classical.js';
 import { carvedCartouche, carvedFrieze, carvedPilaster } from '../geo/carved.js';
 import { mergeR, panel as panelR, plain as plainR } from '../geo/reliefgeo.js';
 import { dragonFish } from '../geo/dragonfish.js';
+import { interiorKit } from './interior.js';
 import { bracketGeo, paintedBand, tiledRoof } from '../geo/roof.js';
 import { archGlassGeo, archSurroundGeo, balustrade, muntinGeo, pilasterGeo, yawOf } from './parts.js';
 import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP } from '../geo/statues.js';
@@ -369,6 +370,50 @@ export function buildHaiyantang(pieces, scene, materials) {
       balustrade(b, [[Math.min(xa, xb), HD + 1.7], [Math.max(xa, xb), HD + 1.7]], { y: F1, bay: 2.2, lod: true, group: 'hyt-top', fate: [0, 0.03] });
     }
 
+    // =====================================================================  室内（见 interior.js）
+    // 【文献】西洋楼各处陈设西洋钟表、镜子、玩器；海晏堂里具体摆了什么、怎么隔间没有查到。
+    // 这里二层通做一座大厅（正门从月台进来就是）：正中靠后一张宝座，两翼是长厅，镜子和钟沿后墙排开 —— 全是示意。一层只铺了石地面
+    {
+      const I = interiorKit(pieces, 'hyt-wall', 'hytIn');
+      const HH = F2 + ENT - 0.4;
+      const Z0 = -HD + 0.5;
+      const ZW = HD - 0.5;
+      const ls = (side, xs, w, h, sill) => xs.map((at) => ({ side, at, w, h, sill }));
+      const backX = Array.from({ length: 11 }, (_, k) => x0 - (0.5 + ((k + 0.5) * (W - 1)) / 11));
+      const sideZ = [0.25, 0.5, 0.75].map((t) => EZ - (EZ + HD) * t);
+      I.room(b, { x0: -x0 + 0.9, x1: x0 - 0.9, z0: -HD + 0.9, z1: HD - 0.9, y: 0, h: F1 - 0.34, floor: 'stone', dado: 0, wall: I.C(1.0, 1.05, 1.05), lights: [...ls('n', backX, 2.0, 3.3, 0.6), ...ls('e', sideZ, 2.0, 3.3, 0.6), ...ls('w', sideZ, 2.0, 3.3, 0.6)] });
+      // 二层正中三间：一直通到正门
+      I.room(b, {
+        x0: -CWH, x1: CWH, z0: Z0, z1: CZ - 0.5, y: F1, h: HH, slab: 0.1, wall: I.C(1.0, 0.97, 0.84), open: 'ew',
+        lights: [{ side: 's', at: 0, w: 2.9, h: 5.0, sill: 0.05 }, ...ls('s', [-3.4, 3.4], 2.2, 4.3, 0.9), ...ls('n', backX.filter((x) => Math.abs(x) < CWH), 2.2, 4.3, 0.9)],
+      });
+      I.throne(b, { x: 0, y: F1, z: Z0 + 2.3 });
+      I.carpet(b, { x: 0, y: F1, z: 3.2, w: 5, d: 8.4 });
+      I.chandelier(b, { x: 0, y: F1 + HH, z: 2.6, s: 1.9, drop: 1.3 });
+      for (const s of [-1, 1]) {
+        const xa = s > 0 ? CWH : -x0 + 0.5;
+        const xb = s > 0 ? x0 - 0.5 : -CWH;
+        const wingF = [0, 1, 2].map((k) => s * (CWH + 0.5 + ((k + 0.5) * (xe - CWH - 1)) / 3));
+        I.room(b, {
+          x0: xa, x1: xb, z0: Z0, z1: ZW, y: F1, h: HH, slab: 0.1, wall: I.C(0.86, 0.98, 1.04), open: s > 0 ? 'w' : 'e',
+          lights: [...ls('n', backX.filter((x) => x * s > CWH), 2.2, 4.3, 0.9), ...ls('s', wingF, 2.2, 4.3, 0.9), ...ls(s > 0 ? 'e' : 'w', sideZ.filter((z) => z < ZW - 1.2), 2.2, 4.3, 0.9)],
+        });
+        for (const x of [9.5, 15.5]) I.chandelier(b, { x: s * x, y: F1 + HH, z: 0, s: 1.5, drop: 1.5 });
+        I.carpet(b, { x: s * 13.5, y: F1, z: 0, w: 12, d: 5.4, tint: I.C(0.3, 0.36, 0.56) });
+        // 后墙上，窗与窗之间：镜子和钟轮着排
+        for (let k = 0; k < 5; k++) {
+          const x = s * ((Math.abs(backX[k]) + Math.abs(backX[k + 1])) / 2);
+          if (Math.abs(x) < CWH + 0.6) continue;
+          if (k % 2) I.clock(b, { x, y: F1, z: Z0 + 0.3 });
+          else I.mirror(b, { x, y: F1 + 1.0, z: Z0 + 0.07, w: 1.0, h: 3.2 });
+        }
+        I.table(b, { x: s * 12, y: F1, z: 0.4, w: 2.6, d: 1.2 });
+        for (const k of [-1, 1]) I.chair(b, { x: s * 12 + k * 1.9, y: F1, z: 0.4, ry: (-k * Math.PI) / 2 });
+        I.table(b, { x: s * 18, y: F1, z: -1, w: 1.2, d: 2.4 });
+        for (const z of [-4.6, 4.6]) I.vase(b, { x: s * 21.4, y: F1, z });
+        I.vase(b, { x: s * (CWH - 0.7), y: F1, z: CZ - 1.2 });
+      }
+    }
     // =====================================================================  屋顶
     const roofY = TOP;
     // 女儿墙栏杆：两翼与背面的平顶
@@ -1047,7 +1092,7 @@ export function buildHaiyantang(pieces, scene, materials) {
     }
     b.add(G('hyt-pool-floor', () => flatShape(pool, 0.04)), { ...front, mat: 'paving', fate: 'rise', order: 0, noShadow: true, tint: new THREE.Color(0.42, 0.5, 0.5) });
     waters.push({ outline: pool.map(([x, z]) => toWorld(x, z)), level: WATER, floor: 0.05 });
-    // 池沿正中、水盆脚下的一对涡卷。画上整道池沿都是卷草，两边各卧一条鱼龙 —— 那些没有做，池沿是素的
+    // 池沿正中、水盆脚下的一对涡卷。画上整道池沿都是卷草（已刻，见上），两边各卧一条鱼龙 —— 池沿上的这两条没有做（石台外端的鱼龙做了）
     for (const s of [-1, 1]) {
       const p = frontAt(s * 0.12);
       b.add(gVolute[1], { ...front, x: p[0], y: 0.64, z: p[1] + 0.3, ry: s > 0 ? Math.PI : 0, s: 0.8, group: 'hyt-top', fate: [0, 0.3] });

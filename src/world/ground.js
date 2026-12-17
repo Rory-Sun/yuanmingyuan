@@ -110,6 +110,8 @@ function drawMask() {
   disc(gR, Q.x, Q.fountainZ, 9.2);
   rect(gR, Q.x - 2.2, Q.fountainZ, Q.x + 2.2, Q.z - 5); // 圆池到楼北台阶
   rect(gR, Q.x - 14, Q.z - 10.5, Q.x + 14, Q.z - 5); // 楼北台阶落脚处
+  rect(gR, Q.x - 32.6, Q.z - 20.1, Q.x - 2, Q.z - 16.9); // 蓄水楼门前朝东的甬路
+  rect(gR, Q.x - 33.2, Q.z - 22.5, Q.x - 30, Q.z - 14.5);
   rect(gR, MZ.x - 2, gateZ, MZ.x + 2, Y.z); // 往北到花园门
   rect(gR, MZ.x - 9, gateZ, MZ.x + 9, gateZ + 5);
   rect(gR, Q.x - 30, Q.z + 5, Q.x + 30, Q.z + 30); // 楼前月台

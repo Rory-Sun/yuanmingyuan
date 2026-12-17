@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { Builder } from './pieces.js';
+import { interiorKit } from './interior.js';
 import { L } from './layout.js';
 import { flatShape, lathe, merge, sweep, xf } from '../geo/kit.js';
 import { corniceProfile, obelisk, urn } from '../geo/classical.js';
 import { bracketGeo, paintedBand, tiledRoof, withColor } from '../geo/roof.js';
-import { archGlassGeo, archSurroundGeo, balustrade, column, muntinGeo, pilasterGeo, yawOf } from './parts.js';
+import { archGlassGeo, balustrade, carvedSurroundGeo, column, muntinGeo, pilasterGeo, yawOf } from './parts.js';
 
 /**
  * 海晏堂以西的三处：方外观、五竹亭、养雀笼（都建于乾隆二十四年前后）。
@@ -363,14 +364,14 @@ export function buildWestGardens(pieces) {
       b.box(5.2, ST, 2.4, { z: 1.7, mat: 'stone', group: 'fwg-base', fate: [0.5, 0.2] });
       // 正门：券门，门头一只蚌壳式的冠饰
       const mk = (w, h, door) => ({
-        sur: G(`fwg-sur-${w}-${h}`, () => archSurroundGeo(w, h, 0.3, 0.3)),
+        sur: G(`fwg-sur-${w}-${h}`, () => carvedSurroundGeo(w, h, 0.3, 0.3)),
         glass: G(`fwg-glass-${w}-${h}`, () => archGlassGeo(w, h)),
         mun: G(`fwg-mun-${w}-${h}-${door}`, () => muntinGeo(w, h, 0.36, door)),
       });
       const opening = (bb, d, x, y, z = 0) => {
         bb.add(d.glass, { x, y, z: z + 0.05, mat: 'glass', group: 'fwg-wall', fate: 'rise' });
         bb.add(d.mun, { x, y, z: z + 0.1, mat: 'marble', group: 'fwg-wall', fate: 'rise' });
-        bb.add(d.sur, { x, y, z, mat: 'marble', group: 'fwg-order', fate: [0, 0.3] });
+        bb.add(d.sur, { x, y, z, mat: 'marbleRelief', group: 'fwg-order', fate: [0, 0.3] });
       };
       const dDoor = mk(1.7, 2.9, true);
       const dWin = mk(1.5, 2.5, false);
@@ -424,6 +425,35 @@ export function buildWestGardens(pieces) {
       const ENT = [[0, 0], [0.05, 0], [0.05, 0.14], [0.09, 0.14], [0.09, 0.3], [0.04, 0.32], [0.04, 0.56], [0.1, 0.6], [0.16, 0.68], [0.3, 0.76], [0.38, 0.84], [0.38, 0.9], [0, 0.9]];
       b.add(G('fwg-entab', () => sweep(ENT, OUT, { closed: true })), { y: Y2 - 0.9, group: 'fwg-wall', fate: 'rise', order: 0.96 });
 
+      // ---- 室内（见 interior.js）。【文献】方外观后来改作容妃做礼拜的地方，里面有两块刻着阿拉伯文的石碑（碑已不存，拓片存世）。
+      // 这里二层按礼拜殿布置：满铺地毯，西墙正中（朝着麦加的方向）一座壁龛，垂着几盏灯；两块碑立在一层。碑文没有刻
+      // （拓片的字我做不出来），碑放在哪儿、礼拜殿在哪一层都没有记载 —— 布置全是示意
+      {
+        const I = interiorKit(pieces, 'fwg-wall', 'fwgIn');
+        const IX = HW - 0.6;
+        const Z0 = -D + 0.6;
+        const Z1 = -0.6;
+        const ZC = -D / 2;
+        const ls = (side, xs, w, h, sill) => xs.map((at) => ({ side, at, w, h, sill }));
+        I.room(b, { x0: -IX, x1: IX, z0: Z0, z1: Z1, y: ST, h: GH, floor: 'stone', dado: 0, wall: I.C(1.0, 1.05, 1.02), lights: [{ side: 's', at: 0, w: 1.7, h: 2.9 }, ...ls('s', [-4.4, 4.4], 1.1, 1.7, 1.05)] });
+        for (const s of [-1, 1]) {
+          I.stele(b, { x: s * 2.6, y: ST, z: Z0 + 1.2 });
+          I.vase(b, { x: s * 5.4, y: ST, z: Z1 - 0.8, mat: 'paintGreen' });
+        }
+        I.carpet(b, { x: 0, y: ST, z: ZC + 1.2, w: 3, d: 5 });
+        I.chandelier(b, { x: 0, y: ST + GH, z: ZC, s: 0.9, drop: 0.9 });
+        I.room(b, { x0: -IX, x1: IX, z0: Z0, z1: Z1, y: Y1, h: UH, slab: 0.1, dado: 0.7, wall: I.C(0.96, 1.06, 0.98), lights: [...ls('s', [-4.4, 0, 4.4], 1.5, 2.5, 0.5), ...ls('n', [-4.4, 0, 4.4], 1.5, 2.5, 0.5), ...ls('e', [ZC - 2.2, ZC + 2.2], 1.5, 2.5, 0.5), ...ls('w', [ZC - 2.2, ZC + 2.2], 1.5, 2.5, 0.5)] });
+        for (const x of [-4.1, 0, 4.1]) {
+          I.carpet(b, { x, y: Y1, z: ZC, w: 3.7, d: 6.6, tint: x === 0 ? I.C(0.6, 0.18, 0.15) : I.C(0.2, 0.36, 0.3) });
+          I.chandelier(b, { x, y: Y1 + UH, z: ZC, s: 0.7, drop: 1.2 });
+        }
+        // 壁龛：西墙正中，两窗之间
+        b.at({ x: -IX + 0.06, y: Y1 + 0.2, z: ZC, ry: Math.PI / 2 }, (bb) => {
+          bb.box(1.5, 2.9, 0.08, { ...I.base, mat: 'gold', plain: true });
+          bb.box(1.2, 2.6, 0.1, { ...I.base, y: 0.1, mat: 'paintGreen', plain: true });
+          bb.box(0.7, 1.9, 0.12, { ...I.base, y: 0.3, mat: 'paintBlue', plain: true });
+        });
+      }
       // ---- 屋顶：重檐庑殿（画上是中式的瓦顶，脊上、角上立着西洋卷草式的脊饰）。瓦的颜色画上看不出 —— 绿瓦黄剪边是我定的
       b.at({ y: Y2, z: -D / 2, group: 'fwg-roof' }, (bb) => {
         const bx = HW + 0.1;
@@ -744,26 +774,26 @@ export function buildWestGardens(pieces) {
       const gPil = G('yql-pilaster', () => pilasterGeo(0.56, 0.18, H1 - 1.1));
       for (let i = 1; i < NSEG - 1; i++) along(i, (bb, len) => [0.34, len - 0.34].forEach((x) => bb.add(gPil, { x, fate: 'pop' })));
       // 正门
-      const gSur = G('yql-gate-sur', () => archSurroundGeo(2.4, 4.4, 0.36, 0.36));
+      const gSur = G('yql-gate-sur', () => carvedSurroundGeo(2.4, 4.4, 0.36, 0.36));
       const gGlass = G('yql-gate-glass', () => archGlassGeo(2.4, 4.4));
       const gGrille = G('yql-gate-grille', () => muntinGeo(2.4, 4.4, 0.24, true));
       const gate = (bb, x, z) => {
         bb.add(gGlass, { x, z: z + 0.05, mat: 'glass', group: 'yql-wall' });
         bb.add(gGrille, { x, z: z + 0.12, mat: 'gold', group: 'yql-top', fate: 'pop' });
-        bb.add(gSur, { x, z });
+        bb.add(gSur, { x, z, mat: 'marbleRelief' });
       };
       along(4, (bb, len) => {
         gate(bb, len / 2, 0);
         bb.add(gCrest, { x: len / 2, y: 4.4 + 0.3, z: 0.25, s: 0.72, group: 'yql-top', fate: 'pop' });
       });
       // 壁龛喷泉
-      const gNiche = G('yql-niche-sur', () => archSurroundGeo(1.2, 2.8, 0.24, 0.3));
+      const gNiche = G('yql-niche-sur', () => carvedSurroundGeo(1.2, 2.8, 0.24, 0.3));
       const gNicheGlass = G('yql-niche-glass', () => archGlassGeo(1.2, 2.8));
       const gVase = G('yql-vase', () => urn(1.0, 0.34));
       for (const i of [2, 6]) {
         along(i, (bb, len, P) => {
           bb.add(gNicheGlass, { x: len / 2, y: 1.0, z: 0.04, mat: 'glass', group: 'yql-wall' });
-          bb.add(gNiche, { x: len / 2, y: 1.0 });
+          bb.add(gNiche, { x: len / 2, y: 1.0, mat: 'marbleRelief' });
           bb.box(0.7, 1.0, 0.6, { x: len / 2, z: 0.5 });
           bb.add(gVase, { x: len / 2, y: 1.0, z: 0.5, group: 'yql-top', fate: 'pop' });
           const p = toWorld(...P(len / 2, 0.5));
@@ -797,7 +827,7 @@ export function buildWestGardens(pieces) {
         w.add(G('yql-band-c2', () => paintedBand(4.62, 0.44, 0.36)), { y: 5.6, z: 0.32, mat: 'caihua', group: 'yql-wall' });
         gate(w, 0, 0.1);
         roofOn(w, 'yql-roof-c', { w: 7.0, d: 3.2, topW: 5.6, topD: 0, rise: 1.0, tile: 0.3, rows: 5, seed: 51, orn: 0.6 }, { y: 6.2, z: 0.32, tiles: 'tileYellow', hips: 'glazeGreen', group: 'yql-roof' });
-        const gWinS = G('yql-win-sur', () => archSurroundGeo(2.2, 3.3, 0.3, 0.3));
+        const gWinS = G('yql-win-sur', () => carvedSurroundGeo(2.2, 3.3, 0.3, 0.3));
         const gWinG = G('yql-win-glass', () => archGlassGeo(2.2, 3.3));
         const gWinM = G('yql-win-mun', () => muntinGeo(2.2, 3.3, 0.22, false));
         for (const s of [-1, 1]) {
@@ -805,7 +835,7 @@ export function buildWestGardens(pieces) {
           w.add(G('yql-band-s', () => paintedBand(4.35, 0.44, 0.4)), { x, y: 4.2, z: 0.32, mat: 'caihua', group: 'yql-wall' });
           w.add(gWinG, { x, y: 0.7, z: 0.15, mat: 'glass', group: 'yql-wall' });
           w.add(gWinM, { x, y: 0.7, z: 0.21, mat: 'bamboo', group: 'yql-wall' });
-          w.add(gWinS, { x, y: 0.7, z: 0.1 });
+          w.add(gWinS, { x, y: 0.7, z: 0.1, mat: 'marbleRelief' });
           roofOn(w, 'yql-roof-s', { w: 6.2, d: 2.9, topW: 4.9, topD: 0, rise: 1.0, tile: 0.3, rows: 4, seed: 53, orn: 0.55 }, { x, y: 5.0, z: 0.32, tiles: 'tileYellow', hips: 'glazeGreen', group: 'yql-roof' });
           // 窗前的喷泉：石座上一只石瓶
           w.box(1.0, 1.1, 1.0, { x, z: 2.7 });

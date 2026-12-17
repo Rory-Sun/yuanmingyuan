@@ -166,7 +166,8 @@ export function carvedPilaster(w = 0.8, proj = 0.2, h = 6.2) {
   parts.push(box(w + 0.26, 0.3, proj + 0.13, h - 0.5));
   parts.push(box(w + 0.4, 0.2, proj + 0.2, h - 0.2));
   const [, th] = tileSize('pilaster');
-  parts.push(panel(w - 0.2, th, 0, 0.42 + (h - 1.08) / 2, proj + SKIN, 'pilaster'));
+  // 矮壁柱（谐奇趣上两层的）柱身不到图样那么长：把垂饰压短一些
+  parts.push(panel(w - 0.2, Math.min(th, h - 1.24), 0, 0.42 + (h - 1.08) / 2, proj + SKIN, 'pilaster'));
   return mergeR(parts);
 }
 

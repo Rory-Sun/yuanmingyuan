@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Builder } from './pieces.js';
+import { interiorKit } from './interior.js';
 import { L } from './layout.js';
 import { extrudeOutline, lathe, merge, spiralBand, sweep, xf } from '../geo/kit.js';
 import { corniceProfile, mirrorX, pierCap, ringMolding, shellFan, urn } from '../geo/classical.js';
@@ -185,6 +186,38 @@ export function buildYuanyingguan(pieces) {
     for (const i of [2, 10]) along(i, (bb, len) => crestAt(bb, len / 2, PL + 0.25 + 4.5 + 0.55));
     for (const i of [3, 9]) along(i, (bb, len) => [len * 0.27, len * 0.73].forEach((x) => crestAt(bb, x, PL + 0.25 + 4.5 + 0.55)));
 
+    // ---------- 室内（陈设见 interior.js：挂毯有文字依据 —— 远瀛观里挂着法王路易十六送的博韦挂毯；其余的样子、位置都是示意） ----------
+    {
+      const I = interiorKit(pieces, 'yyg-wall', 'yygIn');
+      const HH = WALL - 0.3;
+      const win = { w: 2.3, h: 4.5, sill: PL + 0.25 };
+      I.room(b, {
+        x0: -CW, x1: CW, z0: -CD + 0.5, z1: CD - 0.5, y: ST, h: HH, wall: I.C(0.84, 1.0, 0.9), open: 'ew',
+        lights: [{ side: 's', at: 0, w: 2.7, h: 5.3 }, { side: 's', at: -5.6, w: 2.5, h: 5.0 }, { side: 's', at: 5.6, w: 2.5, h: 5.0 }, ...[-5.1, 0, 5.1].map((at) => ({ side: 'n', at, ...win }))],
+      });
+      I.throne(b, { x: 0, y: ST, z: -CD + 2.4 });
+      I.carpet(b, { x: 0, y: ST, z: 1.6, w: 4.6, d: 5.2 });
+      for (const s of [-1, 1]) {
+        I.chandelier(b, { x: s * 4.6, y: ST + HH, z: 0, s: 1.6, drop: 1.7 });
+        I.tapestry(b, { x: s * 2.55, y: ST + 1.5, z: -CD + 0.56, w: 1.7, h: 3.6, tint: s > 0 ? I.C(0.32, 0.4, 0.66) : I.C(0.62, 0.24, 0.2) });
+        I.vase(b, { x: s * 7.4, y: ST, z: -CD + 1.1 });
+        // 两翼各一间：东西两头的外墙上开窗，北墙上挂毯
+        const x0 = s > 0 ? CW : -WX + 0.5;
+        const x1 = s > 0 ? WX - 0.5 : -CW;
+        I.room(b, {
+          x0, x1, z0: WZ0 + 0.5, z1: WZ1 - 0.5, y: ST, h: HH, wall: I.C(1.0, 0.98, 0.86), open: s > 0 ? 'w' : 'e',
+          lights: [{ side: 's', at: s * WCX, ...win }, { side: s > 0 ? 'e' : 'w', at: 6.8, ...win }, { side: s > 0 ? 'e' : 'w', at: 2.2, ...win }],
+        });
+        I.tapestry(b, { x: s * 11.4, y: ST + 1.4, z: WZ0 + 0.56, w: 2.6, h: 3.8, tint: s > 0 ? I.C(0.3, 0.5, 0.42) : I.C(0.5, 0.3, 0.56) });
+        I.tapestry(b, { x: s * 15.4, y: ST + 1.4, z: WZ0 + 0.56, w: 2.6, h: 3.8, tint: s > 0 ? I.C(0.62, 0.5, 0.24) : I.C(0.3, 0.42, 0.62) });
+        I.chandelier(b, { x: s * WCX, y: ST + HH, z: WCZ, s: 1.3, drop: 1.9 });
+        I.carpet(b, { x: s * WCX, y: ST, z: WCZ, w: 5, d: 4, tint: I.C(0.3, 0.36, 0.56) });
+        I.table(b, { x: s * WCX, y: ST, z: WCZ, w: 2.0, d: 1.0 });
+        for (const k of [-1, 1]) I.chair(b, { x: s * WCX + k * 1.5, y: ST, z: WCZ, ry: (-k * Math.PI) / 2 });
+        I.clock(b, { x: s * (WX - 0.85), y: ST, z: 4.5, ry: (-s * Math.PI) / 2 });
+        I.mirror(b, { x: s * (CW + 0.56), y: ST + 1.1, z: 7.5, ry: (s * Math.PI) / 2, w: 1.4, h: 2.8 });
+      }
+    }
     // ---------- 两翼：女儿墙栏杆 + 小钟楼 ----------
     const roofY = ST + WALL;
     const gClock = { face: G('clock-face', () => clockGeo(1.0).face), gilt: G('clock-gilt', () => clockGeo(1.0).gilt) };

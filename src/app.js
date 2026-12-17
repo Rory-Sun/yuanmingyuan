@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Roam } from './core/roam.js';
 // 整个应用。由 main.js 在首屏画出来之后载入
 import { Pipeline, QUALITY } from './core/pipeline.js';
 import { PlanarReflection } from './core/reflection.js';
@@ -552,7 +553,8 @@ const ui = createUI({
   playing: () => (anim ? Math.sign(anim.to - anim.from) : 0),
   toggle() {
     // 人在哪个院子，镜头就走哪个院子的复原运镜
-    director.takeOver(regionOf());
+    // 步行中不接管：人站在哪儿，就在哪儿看着它复原
+    if (!roam.walk) director.takeOver(regionOf());
     if (anim ? anim.to > anim.from : progress >= 0.5) play(0, 14);
     else play(1, 22);
   },
@@ -570,7 +572,11 @@ const ui = createUI({
   target: () => controls.target,
   setQuality,
   toggleSound: () => ambience.toggle(),
+  toggleWalk: () => roam.toggle(),
 });
+// 自由漫游：点哪去哪、步行、键盘平移（见 core/roam.js）
+const zoneGround = () => (zone === 'jz' ? jz : zone === 'fu' ? fu : zone === 'cy' ? cy : zone === 'xb' ? xb : zone === 'xn' ? xn : zone === 'sw' ? sw : zone === 'qc' ? qc : null)?.ground || ground;
+const roam = new Roam({ camera, controls, director, renderer, pipeline, canvas, groundY: (x, z) => zoneGround().groundY(x, z), onMode: (walk) => ui.setWalk(walk) });
 
 function resize() {
   pipeline.setSize(window.innerWidth, window.innerHeight);
@@ -740,10 +746,12 @@ function step() {
     }
   }
   director.update(dt, progress);
+  roam.update(dt);
   controls.update();
   env.update(dt);
   fountain.update(pipeline.height * pipeline.dpr);
   vegetation.update(camera);
+  pieces.cullInside(camera);
   if (zone === 'jz' && jz) jz.update(camera);
   if (zone === 'fu' && fu) fu.update(camera);
   if (zone === 'cy' && cy) cy.update(camera);
@@ -821,7 +829,7 @@ window.__app = {
   get zone() {
     return zone;
   },
-  boot, THREE, renderer, scene, camera, controls, pipeline, env, reflection, renderFrame, relief, shared, pieces, ground, materials, fountain, vegetation, director, ui, setProgress, play, setQuality, refresh, ENV_KEYS,
+  boot, THREE, renderer, scene, camera, controls, pipeline, env, reflection, renderFrame, relief, shared, pieces, ground, materials, fountain, vegetation, director, roam, ui, setProgress, play, setQuality, refresh, ENV_KEYS,
   get progress() {
     return progress;
   },

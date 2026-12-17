@@ -1059,6 +1059,7 @@ export function createVegetation(scene, ground, groundUniforms) {
     // 东段（线法山、方河、线法画）同样另行布置
     if (x > 38 && x < 102 && Math.abs(z - L.xf.z) < 4.2) return; // 出东墙通线法山门的那条路
     if (life[1] === 1 && x > -328 && x < -304 && z > 108.5 && z < 128.5) return; // 谐奇趣机位往东起飞的一线（盛时）
+    if (life[1] === 1 && x > L.xqq.x - 46 && x < L.xqq.x - 4 && z > L.xqq.z - 37 && z < L.xqq.z - 10) return; // 谐奇趣的蓄水楼和它门前的甬路（盛时）
     if (!eOwn && x > EA.x0 && x < EA.x1 + 3 && z > EA.z0 - 3 && z < EA.z1 + 3) return;
     // 圆明园的东墙、北墙东头（enclosure.js 里搭的那两段）上不长树
     if ((nearNorthWall(x, z) && x > XY_WALLS.northX0 - 4 && x < NORTH_X1 + 4) || nearNorthEnd(x, z) || (nearEastWall(x, z) && z < XY_WALLS.eastZ1 + 4)) return;

@@ -1294,11 +1294,27 @@ export function createUI(api) {
   const hideHint = () => {
     hint.style.opacity = '0';
   };
-  setTimeout(hideHint, 9000);
+  let hintTimer = setTimeout(hideHint, 9000);
   window.addEventListener('pointerdown', hideHint, { once: true });
+  // 步行 / 俯瞰：换了走法，把怎么操作再提示一遍
+  const elWalk = $('btn-walk');
+  elWalk.addEventListener('click', () => {
+    closePops();
+    api.toggleWalk();
+  });
+  const setWalk = (walk) => {
+    elWalk.textContent = walk ? '升空' : '步行';
+    elWalk.title = walk ? '升到半空俯瞰（F 键）' : '落到地上走着看，可以进屋（F 键）';
+    elWalk.classList.toggle('on', walk);
+    hint.textContent = walk ? '拖动环顾 · 点哪里走到哪里 · 滚轮进退 · WASD 移动 · Q / E 降升' : '拖动旋转 · 滚轮缩放 · 点一下画面就过去 · WASD 移动';
+    hint.style.opacity = '1';
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(hideHint, 7000);
+  };
 
   const tmp = new THREE.Vector3();
   return {
+    setWalk,
     ready() {
       $('veil').classList.add('gone');
       // 第一次打开：等片头褪掉，先讲一讲圆明园是什么

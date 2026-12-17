@@ -553,7 +553,8 @@ export class Director {
     return Math.min(lift, 70);
   }
 
-  flyTo(pos, tgt, seconds = 0) {
+  /** straight：走直线、不抬高（自由漫游里点一下走过去用，见 roam.js） */
+  flyTo(pos, tgt, seconds = 0, straight = false) {
     this.auto = false;
     const p0 = this.camera.position.clone();
     const p1 = new THREE.Vector3(...pos);
@@ -579,12 +580,13 @@ export class Director {
       t0: this.controls.target.clone(),
       p1,
       t1: new THREE.Vector3(...tgt),
-      up0: boxedIn(p0, p1),
-      down1: boxedIn(p1, p0),
+      up0: !straight && boxedIn(p0, p1),
+      down1: !straight && boxedIn(p1, p0),
+      roam: straight,
     };
     // 直上直下多了两段，时间也放长一点
     if (!seconds && (tw.up0 || tw.down1)) tw.dur += 0.8;
-    tw.lift = this._lift(tw);
+    tw.lift = straight ? 0 : this._lift(tw);
     this.tween = tw;
   }
 
