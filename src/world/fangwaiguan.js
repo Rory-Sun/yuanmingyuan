@@ -459,7 +459,7 @@ export function buildWestGardens(pieces) {
         for (const s of [-1, 1]) {
           I.chandelier(b, { x: s * 3.6, y: Y1 + UH, z: ZC + 0.6, s: 0.75, drop: 1.0, rose: false });
           // 东西墙：两窗之间并排两幅挂屏（一面墙两幅，共四幅）
-          for (const dz of [-0.72, 0.72]) I.tapestry(b, { x: s * (IX - 0.06), y: Y1 + 1.15, z: ZC + dz, ry: (-s * Math.PI) / 2, w: 0.95, h: 1.6, art: 20 }); // 绢地人物
+          for (const dz of [-0.72, 0.72]) I.tapestry(b, { x: s * (IX - 0.06), y: Y1 + 1.15, z: ZC + dz, ry: (-s * Math.PI) / 2, w: 0.95, h: 1.6, art: 29 + (s > 0 ? 0 : 2) + (dz > 0 ? 1 : 0) }); // 绢地半身像，四扇各不相同
           I.curio(b, { x: s * 5.2, y: Y1, z: Z1 - 0.7, ry: Math.PI, kind: s > 0 ? 0 : 3 });
           I.chair(b, { x: s * 3.0, y: Y1, z: Z1 - 0.7, ry: Math.PI });
         }

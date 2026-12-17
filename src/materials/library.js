@@ -285,7 +285,7 @@ export function createMaterials() {
   M.inChecker = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, map: makeChecker() }), flat, 1.0);
   M.inArt = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: art }), flat, 0.3);
   M.inGlow = inside(new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 1, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 1.5 }), flat, 0);
-  M.inWood = inside(new THREE.MeshStandardMaterial({ color: 0x2c1810, roughness: 0.25 }), flat, 1.0);
+  M.inWood = inside(new THREE.MeshStandardMaterial({ color: 0x3a2318, roughness: 0.25 }), flat, 1.0);
   M.inGold = inside(new THREE.MeshStandardMaterial({ color: 0xcfa954, roughness: 0.24, metalness: 0.9 }), flat, 1.0);
   M.inFabric = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide }), { detailScale: 3, bump: 0.16, mottle: 0.1 }, 0.3);
   M.inMirror = inside(new THREE.MeshStandardMaterial({ color: 0xc4c9c6, roughness: 0.03, metalness: 1 }), flat, 0.9);

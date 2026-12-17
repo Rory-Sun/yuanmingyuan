@@ -388,7 +388,15 @@ export function buildHaiyantang(pieces, scene, materials) {
       const YEL = I.C(0.6, 0.5, 0.29); // 旧金黄的缎子
       I.room(b, { x0: -x0 + 0.9, x1: x0 - 0.9, z0: -HD + 0.9, z1: HD - 0.9, y: 0, h: F1 - 0.34, floor: 'stone', dado: 0, wall: I.C(1.0, 1.05, 1.05), drape: null, lights: [...ls('n', backX, 2.0, 3.3, 0.6), ...ls('e', sideZ.filter((z) => z < HD - 2), 2.0, 3.3, 0.6), ...ls('w', sideZ.filter((z) => z < HD - 2), 2.0, 3.3, 0.6)] });
       // "南楼下"：一层的南头（本地 +x 是南）。大挂屏挂在朝里的那面墙上
-      I.woodScreen(b, { x: x0 - 6.5, y: 1.5, z: HD - 0.96, ry: Math.PI, w: 3.4, h: 2.0 });
+      I.woodScreen(b, { x: x0 - 6.5, y: 1.2, z: HD - 0.96, ry: Math.PI, w: 5.4, h: 2.7 }); // "大挂屏"：做大
+      // 一层其余的陈设是我配的（档案只说海晏堂有钟表、西洋瓷花尊一类）：中间一路地毯，两头各一座落地钟，墙边几把椅子、几对烛台，窗间小几上摆钟表仪器
+      for (const x of [-15, 0, 15]) I.carpet(b, { x, y: 0, z: 0, w: 9, d: 4.6, tint: x ? null : I.C(0.3, 0.36, 0.56) });
+      for (const s of [-1, 1]) {
+        I.clock(b, { x: s * (x0 - 1.5), y: 0, z: 0, ry: (-s * Math.PI) / 2 });
+        for (const x of [3.2, 20.4]) I.torchere(b, { x: s * x, y: 0, z: HD - 1.4 });
+        for (const x of [1.2, 5.2, 18.6]) I.chair(b, { x: s * x, y: 0, z: HD - 1.5, ry: Math.PI });
+      }
+      backX.forEach((x, k) => { if (k % 2 === 0 && k < 10) I.curio(b, { x: x - (backX[0] - backX[1]) / 2, y: 0, z: -HD + 1.6, kind: (k / 2) % 4 }); });
       for (const x of [-16, -5.5, 5.5, 16]) I.chandelier(b, { x, y: F1 - 0.34, z: 0, s: 1.1, drop: 1.0 });
       for (const s of [-1, 1]) {
         I.table(b, { x: s * 10.5, y: 0, z: HD - 1.5, w: 2.6, d: 0.8, marble: true });

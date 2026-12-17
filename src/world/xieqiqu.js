@@ -265,8 +265,8 @@ export function buildXieqiqu(pieces) {
         const TZ = D2 + PJ - 0.5;
         I.room(b, { x0: -TX, x1: TX, z0: -TZ, z1: TZ, y: Y2, h: TH, slab: 0.1, wall: I.C(1.0, 0.96, 0.84), lights: [...both(cenX, 1.6, 2.6, 0.5), ...ends([-2.9, 2.9], 1.6, 2.6, 0.5)] });
         I.carpet(b, { x: 0, y: Y2, z: 0, w: 4.0, d: 5, tint: I.C(0.3, 0.42, 0.36) });
-        I.table(b, { x: 0, y: Y2, z: 0, w: 1.6, d: 1.6 });
-        for (let k = 0; k < 4; k++) I.chair(b, { x: Math.sin((k * Math.PI) / 2) * 1.35, y: Y2, z: Math.cos((k * Math.PI) / 2) * 1.35, ry: (k * Math.PI) / 2 + Math.PI });
+        I.table(b, { x: 0, y: Y2, z: 0, w: 1.25, d: 1.25, marble: true });
+        for (let k = 0; k < 4; k++) I.chair(b, { x: Math.sin((k * Math.PI) / 2) * 1.2, y: Y2, z: Math.cos((k * Math.PI) / 2) * 1.2, ry: (k * Math.PI) / 2 + Math.PI });
         I.chandelier(b, { x: 0, y: Y2 + TH, z: 0, s: 1.0, drop: 0.95 });
         for (const sx of [-1, 1]) I.vase(b, { x: sx * (TX - 0.6), y: Y2, z: 0 });
       }
@@ -400,7 +400,18 @@ export function buildXieqiqu(pieces) {
             // 【文献·二手转引】乾隆二十五年清单：西八方亭"风琴时钟"，东八方楼下"水银筋斗人"（一种靠水银流动翻跟头的机械人偶，样子是我配的）
             {
               const I = interiorKit(pieces, 'xqq-wall', 'xqqIn');
-              I.carpet(p, { x: 0, y: ST - 0.03, z: 0, w: 4.2, d: 4.2, tint: s > 0 ? null : I.C(0.3, 0.36, 0.56) });
+              // 内墙面：八面各一段裱糊的墙、一扇券窗（朝游廊那面是门）；石地面、白顶。装修是我配的
+              const ai = ap - 0.47;
+              const il = 2 * ai * Math.tan(Math.PI / 8);
+              for (let j = 0; j < 8; j++) {
+                const a = Math.PI / 4 + (j / 8) * Math.PI * 2;
+                p.at({ x: Math.cos(a) * ai, z: Math.sin(a) * ai, ry: (3 * Math.PI) / 2 - a }, (f) =>
+                  I.room(f, { x0: -il / 2, x1: il / 2, z0: 0, z1: 0.02, y: ST, h: H1 - 0.1, open: 'swe', ceil: false, dado: 0, drape: null, wall: I.C(1.0, 1.04, 1.0), lights: [{ side: 'n', at: 0, w: 1.3, h: 2.4, sill: j === 5 ? 0.05 : 0.6 }] }));
+              }
+              p.add(G('xqq-pav-infloor', () => new THREE.CylinderGeometry(ai / Math.cos(Math.PI / 8), ai / Math.cos(Math.PI / 8), 0.04, 8).rotateY(Math.PI / 8)), { ...I.base, y: ST + 0.005, mat: 'inMarble' });
+              p.add(G('xqq-pav-inceil', () => new THREE.CylinderGeometry(ai / Math.cos(Math.PI / 8), ai / Math.cos(Math.PI / 8), 0.06, 8).rotateY(Math.PI / 8)), { ...I.base, y: ST + H1 - 0.16 });
+              I.chandelier(p, { x: 0, y: ST + H1 - 0.1, z: 0, s: 0.7, drop: 0.8 });
+              I.carpet(p, { x: 0, y: ST + 0.0, z: 0, w: 4.2, d: 4.2, tint: s > 0 ? null : I.C(0.3, 0.36, 0.56) });
               if (s < 0) I.organClock(p, { x: 0, y: ST, z: -1.6 });
               else for (const k of [-1, 0, 1]) I.curio(p, { x: k * 1.2, y: ST, z: -1.5 + Math.abs(k) * 0.5, kind: k + 1 }); // 清单上这里是"水银筋斗人"：不知道样子，没有做，摆的是几件钟表仪器
             }
