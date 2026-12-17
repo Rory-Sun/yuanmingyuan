@@ -1344,69 +1344,210 @@ function emboss(g, S, draw, mid, k = 1) {
   put(0, 0, mid);
 }
 
-/** 西洋装束的男子：三角帽、假发、收腰的长外套、及膝裤和长袜，手里一根手杖 */
+/** 西洋装束的男子：三角帽、假发和发辫、收腰的长外套、及膝裤、长袜（看得出小腿肚）、带扣的鞋；一手叉腰，一手拄手杖。f 是他脸朝的方向 */
 function gentleman(g, x, y, s, f) {
-  for (const sx of [-1, 1]) {
-    g.fillRect(x + sx * s * 0.075 - s * 0.035, y - s * 0.44, s * 0.07, s * 0.42);
-    ell(g, x + sx * s * 0.075 + f * s * 0.03, y - s * 0.01, s * 0.07, s * 0.025);
+  for (const dx of [-f * 0.075, f * 0.06]) {
+    const lx = x + dx * s;
+    g.beginPath();
+    g.moveTo(lx - s * 0.05, y - s * 0.46);
+    g.lineTo(lx + s * 0.05, y - s * 0.46);
+    g.quadraticCurveTo(lx + s * 0.045, y - s * 0.31, lx + s * 0.03, y - s * 0.275);
+    g.quadraticCurveTo(lx + s * 0.056, y - s * 0.18, lx + s * 0.02, y - s * 0.035);
+    g.lineTo(lx - s * 0.02, y - s * 0.035);
+    g.quadraticCurveTo(lx - s * 0.05, y - s * 0.18, lx - s * 0.03, y - s * 0.275);
+    g.quadraticCurveTo(lx - s * 0.045, y - s * 0.31, lx - s * 0.05, y - s * 0.46);
+    g.fill();
+    g.beginPath();
+    g.moveTo(lx - f * s * 0.035, y - s * 0.045);
+    g.quadraticCurveTo(lx + f * s * 0.05, y - s * 0.06, lx + f * s * 0.105, y - s * 0.008);
+    g.lineTo(lx + f * s * 0.105, y);
+    g.lineTo(lx - f * s * 0.04, y);
+    g.closePath();
+    g.fill();
   }
+  // 外套：肩宽、腰收、下摆撒开到膝上
   g.beginPath();
-  g.moveTo(x - s * 0.17, y - s * 0.97);
-  g.lineTo(x + s * 0.17, y - s * 0.97);
-  g.quadraticCurveTo(x + s * 0.1, y - s * 0.72, x + s * 0.26, y - s * 0.38);
-  g.lineTo(x - s * 0.26, y - s * 0.38);
-  g.quadraticCurveTo(x - s * 0.1, y - s * 0.72, x - s * 0.17, y - s * 0.97);
+  g.moveTo(x - s * 0.15, y - s * 0.955);
+  g.quadraticCurveTo(x, y - s * 1.0, x + s * 0.15, y - s * 0.955);
+  g.quadraticCurveTo(x + s * 0.085, y - s * 0.74, x + s * 0.1, y - s * 0.68);
+  g.quadraticCurveTo(x + s * 0.2, y - s * 0.52, x + s * 0.23, y - s * 0.34);
+  g.quadraticCurveTo(x, y - s * 0.3, x - s * 0.23, y - s * 0.34);
+  g.quadraticCurveTo(x - s * 0.2, y - s * 0.52, x - s * 0.1, y - s * 0.68);
+  g.quadraticCurveTo(x - s * 0.085, y - s * 0.74, x - s * 0.15, y - s * 0.955);
   g.fill();
   g.lineCap = 'round';
-  g.lineWidth = s * 0.075;
+  g.lineJoin = 'round';
+  // 后头那只手叉在腰上
+  g.lineWidth = s * 0.07;
   g.beginPath();
-  g.moveTo(x + f * s * 0.15, y - s * 0.92);
-  g.quadraticCurveTo(x + f * s * 0.3, y - s * 0.8, x + f * s * 0.34, y - s * 0.6);
+  g.moveTo(x - f * s * 0.14, y - s * 0.92);
+  g.lineTo(x - f * s * 0.25, y - s * 0.74);
+  g.lineTo(x - f * s * 0.13, y - s * 0.64);
   g.stroke();
-  g.lineWidth = s * 0.02;
+  // 前头那只手抬起来拄着手杖，袖口翻出一圈宽边
   g.beginPath();
-  g.moveTo(x + f * s * 0.35, y - s * 0.62);
-  g.lineTo(x + f * s * 0.4, y);
+  g.moveTo(x + f * s * 0.14, y - s * 0.92);
+  g.lineTo(x + f * s * 0.23, y - s * 0.74);
+  g.lineTo(x + f * s * 0.33, y - s * 0.66);
   g.stroke();
-  ell(g, x - f * s * 0.03, y - s * 1.07, s * 0.105, s * 0.12);
-  ell(g, x, y - s * 1.1, s * 0.08, s * 0.1);
+  g.lineWidth = s * 0.1;
   g.beginPath();
-  g.moveTo(x - s * 0.21, y - s * 1.17);
-  g.quadraticCurveTo(x, y - s * 1.22, x + s * 0.21, y - s * 1.17);
-  g.lineTo(x + s * 0.06, y - s * 1.3);
-  g.lineTo(x - s * 0.06, y - s * 1.3);
-  g.closePath();
+  g.moveTo(x + f * s * 0.285, y - s * 0.695);
+  g.lineTo(x + f * s * 0.32, y - s * 0.668);
+  g.stroke();
+  ell(g, x + f * s * 0.36, y - s * 0.645, s * 0.03, s * 0.026);
+  g.lineWidth = s * 0.018;
+  g.beginPath();
+  g.moveTo(x + f * s * 0.36, y - s * 0.68);
+  g.lineTo(x + f * s * 0.39, y);
+  g.stroke();
+  // 颈、假发、脸（鼻子朝 f）、脑后一条系着结的发辫
+  g.fillRect(x - s * 0.03, y - s * 1.03, s * 0.06, s * 0.06);
+  ell(g, x - f * s * 0.045, y - s * 1.08, s * 0.085, s * 0.1);
+  ell(g, x + f * s * 0.012, y - s * 1.09, s * 0.072, s * 0.092);
+  g.beginPath();
+  g.moveTo(x + f * s * 0.07, y - s * 1.11);
+  g.lineTo(x + f * s * 0.105, y - s * 1.065);
+  g.lineTo(x + f * s * 0.07, y - s * 1.05);
+  g.fill();
+  g.lineWidth = s * 0.03;
+  g.beginPath();
+  g.moveTo(x - f * s * 0.1, y - s * 1.0);
+  g.quadraticCurveTo(x - f * s * 0.15, y - s * 0.94, x - f * s * 0.13, y - s * 0.84);
+  g.stroke();
+  ell(g, x - f * s * 0.115, y - s * 0.985, s * 0.035, s * 0.016, 0.5 * f);
+  // 三角帽
+  g.beginPath();
+  g.moveTo(x - s * 0.2, y - s * 1.15);
+  g.quadraticCurveTo(x, y - s * 1.2, x + s * 0.2, y - s * 1.15);
+  g.quadraticCurveTo(x + s * 0.12, y - s * 1.2, x + s * 0.07, y - s * 1.29);
+  g.quadraticCurveTo(x, y - s * 1.25, x - s * 0.07, y - s * 1.29);
+  g.quadraticCurveTo(x - s * 0.12, y - s * 1.2, x - s * 0.2, y - s * 1.15);
   g.fill();
 }
-/** 西洋装束的女子：高发髻、紧身上衣、两边撑开的大裙子，手里一把扇子 */
+/** 西洋装束的女子：高发髻、紧身上衣、肘上一圈花边、两边撑开的大裙子；一手提裙，一手举扇 */
 function lady(g, x, y, s, f) {
+  // 裙：腰下立刻撑开，下摆一道波浪边
   g.beginPath();
   g.moveTo(x - s * 0.07, y - s * 0.64);
-  g.bezierCurveTo(x - s * 0.5, y - s * 0.62, x - s * 0.46, y - s * 0.2, x - s * 0.44, y);
-  g.lineTo(x + s * 0.44, y);
-  g.bezierCurveTo(x + s * 0.46, y - s * 0.2, x + s * 0.5, y - s * 0.62, x + s * 0.07, y - s * 0.64);
+  g.bezierCurveTo(x - s * 0.5, y - s * 0.63, x - s * 0.46, y - s * 0.2, x - s * 0.45, y - s * 0.02);
+  for (let k = 0; k < 9; k++) g.quadraticCurveTo(x - s * 0.45 + (k + 0.5) * s * 0.1, y + (k % 2 ? -0.03 : 0.012) * s, x - s * 0.45 + (k + 1) * s * 0.1, y - s * 0.02);
+  g.bezierCurveTo(x + s * 0.46, y - s * 0.2, x + s * 0.5, y - s * 0.63, x + s * 0.07, y - s * 0.64);
   g.fill();
+  ell(g, x + f * s * 0.2, y - s * 0.005, s * 0.055, s * 0.02); // 裙下露出的鞋尖
+  // 上衣：倒三角，腰尖
   g.beginPath();
-  g.moveTo(x - s * 0.14, y - s * 0.97);
-  g.lineTo(x + s * 0.14, y - s * 0.97);
-  g.lineTo(x + s * 0.06, y - s * 0.6);
-  g.lineTo(x - s * 0.06, y - s * 0.6);
+  g.moveTo(x - s * 0.135, y - s * 0.955);
+  g.quadraticCurveTo(x, y - s * 0.93, x + s * 0.135, y - s * 0.955);
+  g.quadraticCurveTo(x + s * 0.07, y - s * 0.76, x + s * 0.02, y - s * 0.58);
+  g.lineTo(x - s * 0.02, y - s * 0.58);
+  g.quadraticCurveTo(x - s * 0.07, y - s * 0.76, x - s * 0.135, y - s * 0.955);
   g.fill();
   g.lineCap = 'round';
-  g.lineWidth = s * 0.06;
+  g.lineJoin = 'round';
+  // 后头那只手垂下去提着裙子
+  g.lineWidth = s * 0.055;
   g.beginPath();
-  g.moveTo(x + f * s * 0.13, y - s * 0.93);
-  g.quadraticCurveTo(x + f * s * 0.26, y - s * 0.78, x + f * s * 0.3, y - s * 0.86);
+  g.moveTo(x - f * s * 0.125, y - s * 0.93);
+  g.lineTo(x - f * s * 0.2, y - s * 0.76);
+  g.lineTo(x - f * s * 0.27, y - s * 0.6);
   g.stroke();
+  ell(g, x - f * s * 0.2, y - s * 0.755, s * 0.055, s * 0.032, -0.6 * f);
+  // 前头那只手弯起来举着扇子
+  g.beginPath();
+  g.moveTo(x + f * s * 0.125, y - s * 0.93);
+  g.lineTo(x + f * s * 0.2, y - s * 0.77);
+  g.lineTo(x + f * s * 0.3, y - s * 0.86);
+  g.stroke();
+  ell(g, x + f * s * 0.2, y - s * 0.765, s * 0.055, s * 0.032, 0.6 * f);
   g.beginPath();
   g.moveTo(x + f * s * 0.3, y - s * 0.86);
-  g.arc(x + f * s * 0.3, y - s * 0.86, s * 0.14, f > 0 ? -1.9 : -Math.PI + 0.3, f > 0 ? -0.3 : -Math.PI + 1.9);
+  g.arc(x + f * s * 0.3, y - s * 0.86, s * 0.15, f > 0 ? -1.9 : -Math.PI + 0.3, f > 0 ? -0.3 : -Math.PI + 1.9);
   g.closePath();
   g.fill();
-  ell(g, x, y - s * 1.09, s * 0.075, s * 0.095);
-  ell(g, x - f * s * 0.01, y - s * 1.23, s * 0.085, s * 0.12);
+  // 颈、脸（鼻子朝 f）、高髻、脑后垂下的一绺卷发
+  g.fillRect(x - s * 0.025, y - s * 1.02, s * 0.05, s * 0.08);
+  ell(g, x + f * s * 0.008, y - s * 1.085, s * 0.068, s * 0.088);
+  g.beginPath();
+  g.moveTo(x + f * s * 0.062, y - s * 1.105);
+  g.lineTo(x + f * s * 0.094, y - s * 1.062);
+  g.lineTo(x + f * s * 0.062, y - s * 1.048);
+  g.fill();
+  ell(g, x - f * s * 0.025, y - s * 1.2, s * 0.085, s * 0.12, -0.25 * f);
+  for (let k = 0; k < 3; k++) ell(g, x - f * s * (0.085 + k * 0.012), y - s * (1.03 - k * 0.05), s * 0.028, s * 0.028);
 }
-/** 起得高、边上带圆的浮雕：形先在另一张画布上做出"朝光的一边亮、背光的一边暗"，再连同一道投影盖到底子上。draw(ctx) 只管描形 */
+const gentLines = (g, x, y, s, f) => {
+  const L = (a, b, c, d) => {
+    g.beginPath();
+    g.moveTo(x + a * s, y - b * s);
+    g.lineTo(x + c * s, y - d * s);
+    g.stroke();
+  };
+  L(f * 0.03, 0.97, f * 0.045, 0.33); // 对襟
+  for (let k = 0; k < 7; k++) ell(g, x + f * (0.065 + k * 0.004) * s, y - (0.9 - k * 0.075) * s, s * 0.009, s * 0.009); // 一排扣子
+  for (const sx of [-1, 1]) {
+    L(sx * 0.1, 0.66, sx * 0.17, 0.36); // 下摆的褶
+    L(sx * 0.12, 0.62, sx * 0.21, 0.38);
+    L(sx * 0.1, 0.6, sx * 0.19, 0.585); // 袋盖
+    L(sx * 0.1, 0.56, sx * 0.19, 0.545);
+  }
+  for (const dx of [-f * 0.075, f * 0.06]) {
+    L(dx - 0.035, 0.285, dx + 0.035, 0.285); // 膝下的裤口
+    g.strokeRect(x + (dx + f * 0.02) * s - s * 0.014, y - s * 0.05, s * 0.028, s * 0.022); // 鞋上的方扣
+  }
+  L(f * 0.275, 0.715, f * 0.31, 0.64); // 翻袖口
+  L(-0.19, 1.165, 0.19, 1.165); // 帽檐
+  L(f * 0.0, 1.0, f * 0.05, 0.93); // 领巾
+  L(f * 0.06, 1.0, f * 0.02, 0.92);
+  for (let k = 0; k < 4; k++) {
+    g.beginPath();
+    g.arc(x - f * s * 0.07, y - s * (1.13 - k * 0.035), s * 0.03, f > 0 ? 1.8 : -0.6, f > 0 ? 3.7 : 1.3); // 假发的卷
+    g.stroke();
+  }
+  ell(g, x + f * s * 0.04, y - s * 1.1, s * 0.008, s * 0.006); // 眼
+};
+const ladyLines = (g, x, y, s, f) => {
+  for (let k = -4; k <= 4; k++) {
+    g.beginPath();
+    g.moveTo(x + k * s * 0.016, y - s * 0.6);
+    g.quadraticCurveTo(x + k * s * 0.085, y - s * 0.4, x + k * s * 0.105, y - s * 0.1);
+    g.stroke();
+  }
+  for (const yy of [0.1, 0.17]) {
+    g.beginPath();
+    g.moveTo(x - s * 0.44, y - s * (yy + 0.02));
+    g.quadraticCurveTo(x, y - s * (yy - 0.05), x + s * 0.44, y - s * (yy + 0.02));
+    g.stroke();
+  }
+  for (let k = 0; k < 11; k++) {
+    g.beginPath();
+    g.arc(x - s * 0.4 + k * s * 0.08, y - s * 0.115, s * 0.03, 0.2, Math.PI - 0.2); // 花边
+    g.stroke();
+  }
+  for (const sx of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(x + sx * s * 0.12, y - s * 0.95);
+    g.lineTo(x, y - s * 0.62);
+    g.stroke();
+  }
+  for (let k = 0; k < 4; k++) {
+    g.beginPath();
+    g.moveTo(x - s * (0.05 - k * 0.01), y - s * (0.88 - k * 0.06)); // 胸前的系带
+    g.lineTo(x + s * (0.05 - k * 0.01), y - s * (0.88 - k * 0.06));
+    g.stroke();
+  }
+  for (const r of [0.07, 0.11]) {
+    g.beginPath();
+    g.arc(x + f * s * 0.3, y - s * 0.86, s * r, f > 0 ? -1.9 : -Math.PI + 0.3, f > 0 ? -0.3 : -Math.PI + 1.9);
+    g.stroke();
+  }
+  for (let k = 0; k < 4; k++) {
+    g.beginPath();
+    g.arc(x - f * s * 0.025, y - s * 1.2, s * (0.025 + k * 0.022), Math.PI * 1.05, Math.PI * 1.95);
+    g.stroke();
+  }
+  ell(g, x + f * s * 0.035, y - s * 1.095, s * 0.008, s * 0.006);
+};/** 起得高、边上带圆的浮雕：形先在另一张画布上做出"朝光的一边亮、背光的一边暗"，再连同一道投影盖到底子上。draw(ctx) 只管描形 */
 function raised(g, S, draw, tone, k = 1) {
   const mk = () => {
     const c = document.createElement('canvas');
@@ -1433,8 +1574,8 @@ function raised(g, S, draw, tone, k = 1) {
   const m = M.getContext('2d');
   shape(m, 0, 0, tone[2]);
   m.globalCompositeOperation = 'destination-out';
-  m.filter = `blur(${d * 0.45}px)`;
-  shape(m, d * 0.8, d * 0.8, '#000');
+  m.filter = `blur(${d * 0.3}px)`;
+  shape(m, d * 0.5, d * 0.5, '#000');
   lg.drawImage(M, 0, 0);
   g.save();
   g.filter = `blur(${d * 0.9}px)`;
@@ -1458,52 +1599,6 @@ function engrave(g, S, draw) {
   draw(g);
   g.restore();
 }
-const gentLines = (g, x, y, s, f) => {
-  const L = (a, b, c, d) => {
-    g.beginPath();
-    g.moveTo(x + a * s, y - b * s);
-    g.lineTo(x + c * s, y - d * s);
-    g.stroke();
-  };
-  L(f * 0.01, 0.95, f * 0.03, 0.4); // 对襟
-  for (let k = 0; k < 6; k++) ell(g, x + f * (0.035 + k * 0.003) * s, y - (0.9 - k * 0.085) * s, s * 0.009, s * 0.009);
-  for (const sx of [-1, 1]) {
-    L(sx * 0.09, 0.7, sx * 0.17, 0.4); // 下摆的褶
-    L(sx * 0.13, 0.72, sx * 0.22, 0.42);
-    L(sx * 0.11, 0.6, sx * 0.19, 0.6); // 袋盖
-    L(sx * 0.11, 0.24, sx * 0.04, 0.24); // 袜口
-  }
-  L(-0.2, 1.185, 0.2, 1.185); // 帽檐
-  L(-0.03, 0.97, 0.03, 0.9); // 领巾
-  L(0.03, 0.97, -0.03, 0.9);
-  for (let k = 0; k < 3; k++) L(-f * 0.1, 1.1 - k * 0.04, -f * 0.13, 1.08 - k * 0.04); // 假发的卷
-};
-const ladyLines = (g, x, y, s, f) => {
-  for (let k = -3; k <= 3; k++) {
-    g.beginPath();
-    g.moveTo(x + k * s * 0.02, y - s * 0.6);
-    g.quadraticCurveTo(x + k * s * 0.1, y - s * 0.4, x + k * s * 0.13, y - s * 0.04);
-    g.stroke();
-  }
-  g.beginPath();
-  g.moveTo(x - s * 0.43, y - s * 0.1);
-  g.quadraticCurveTo(x, y - s * 0.03, x + s * 0.43, y - s * 0.1);
-  g.stroke();
-  for (const sx of [-1, 1]) {
-    g.beginPath();
-    g.moveTo(x + sx * s * 0.13, y - s * 0.96);
-    g.lineTo(x, y - s * 0.66);
-    g.stroke();
-  }
-  g.beginPath();
-  g.arc(x + f * s * 0.3, y - s * 0.86, s * 0.1, f > 0 ? -1.9 : -Math.PI + 0.3, f > 0 ? -0.3 : -Math.PI + 1.9);
-  g.stroke();
-  for (let k = 0; k < 3; k++) {
-    g.beginPath();
-    g.arc(x, y - s * 1.24, s * (0.03 + k * 0.025), Math.PI * 1.1, Math.PI * 1.9);
-    g.stroke();
-  }
-};
 /** 紫檀雕板的一块：深底子上起地的西洋人物（【文献】"紫檀雕西洋人物大挂屏"；雕的是谁、什么场面没有记载）。只画灰度，用的时候染成紫檀色 */
 function reliefPanel(g, S, kind) {
   g.fillStyle = '#3e3e3e';
@@ -1540,10 +1635,18 @@ function reliefPanel(g, S, kind) {
   // 地面
   raised(g, S, (c) => c.fillRect(S * 0.06, S * 0.86, S * 0.88, S * 0.07), LOW, 0.6);
   // 人物：起得高
-  const who = [[[gentleman, 0.34, 0.47, 1], [lady, 0.66, 0.44, -1]], [[lady, 0.33, 0.45, 1], [gentleman, 0.68, 0.47, -1]], [[gentleman, 0.25, 0.44, 1], [lady, 0.52, 0.42, 1], [gentleman, 0.79, 0.45, -1]]][kind];
-  for (const [fn, fx, fs, ff] of who) {
-    raised(g, S, (c) => fn(c, S * fx, S * 0.875, S * fs, ff), HIGH, 1.25);
-    engrave(g, S, (c) => (fn === lady ? ladyLines : gentLines)(c, S * fx, S * 0.875, S * fs, ff));
+  // 人物分前后两层：后头的先雕、起得低一点，前头的压住它一角
+  const MID = ['#484848', '#808080', '#d0d0d0'];
+  HIGH[2] = '#ffffff';
+  const who = [
+    [[gentleman, 0.36, 0.5, 1, 0], [lady, 0.62, 0.47, -1, 1]],
+    [[gentleman, 0.66, 0.5, -1, 0], [lady, 0.4, 0.47, 1, 1]],
+    [[gentleman, 0.25, 0.47, 1, 0], [gentleman, 0.8, 0.48, -1, 0], [lady, 0.52, 0.45, 1, 1]],
+  ][kind];
+  for (const [fn, fx, fs, ff, front] of who) {
+    const gy = S * (front ? 0.885 : 0.87);
+    raised(g, S, (c) => fn(c, S * fx, gy, S * fs, ff), front ? HIGH : MID, front ? 1.3 : 0.95);
+    engrave(g, S, (c) => (fn === lady ? ladyLines : gentLines)(c, S * fx, gy, S * fs, ff));
   }
   // 一圈雕花边：两道线夹一串卷草
   raised(g, S, (c) => {
@@ -1671,7 +1774,19 @@ function portrait(g, S, v) {
   g.globalAlpha = 0.85;
   g.fillRect(0, S * 0.5, S, S * 0.5);
   g.globalAlpha = 1;
-  // 衣褶：从肩头往下的几道暗影和亮棱
+  // 衣褶：先铺几道宽的软影（肩窝、臂弯、胸前），再勾暗影和亮棱
+  g.filter = `blur(${S * 0.012}px)`;
+  for (const [ax, ay, bx, by, w, c] of [[0.3, 0.64, 0.22, 1.0, 0.05, P.dark], [0.7, 0.64, 0.8, 1.0, 0.06, P.dark], [0.5, 0.7, 0.46, 1.0, 0.04, P.dark], [0.4, 0.66, 0.34, 1.0, 0.035, P.lite], [0.6, 0.68, 0.64, 1.0, 0.03, P.lite]]) {
+    g.strokeStyle = c;
+    g.globalAlpha = c === P.dark ? 0.55 : 0.4;
+    g.lineWidth = S * w;
+    g.beginPath();
+    g.moveTo(S * ax, S * ay);
+    g.lineTo(S * bx, S * by);
+    g.stroke();
+  }
+  g.filter = 'none';
+  g.globalAlpha = 1;
   for (let k = 0; k < 9; k++) {
     const x0 = S * (0.16 + k * 0.085 + R() * 0.02);
     g.strokeStyle = k % 2 ? P.dark : P.lite;
@@ -1709,8 +1824,12 @@ function portrait(g, S, v) {
   g.beginPath();
   g.ellipse(cx, S * 0.565, S * 0.055, S * 0.018, 0, 0, Math.PI);
   g.stroke();
-  // 脸：鹅蛋形，下巴收一点；背光的一侧罩一层暗
+  // 脸：鹅蛋形，下巴收一点；背光的一侧罩一层暗。整个头压扁一点、往下落一点（脸别太长，脖子别太长）
   const fy = S * 0.36;
+  g.save();
+  g.translate(0, fy + S * 0.082);
+  g.scale(1.1, 0.9);
+  g.translate(0, -fy);
   const face = () => {
     g.beginPath();
     g.moveTo(cx - S * 0.086, fy - S * 0.02);
@@ -1746,38 +1865,82 @@ function portrait(g, S, v) {
     g.fillRect(cx - S * 0.1, fy - S * 0.02, S * 0.2, S * 0.12);
   }
   g.restore();
-  // 五官：细眉、一线上眼睑、小瞳仁、鼻侧一道淡影、两色的小嘴
+  // 五官（西法：先铺明暗，再勾线）：眼窝、鼻梁的亮棱、鼻底和唇下的暗
+  g.save();
+  face();
+  g.clip();
   for (const sx of [-1, 1]) {
-    const k = sx === t ? 0.82 : 1; // 远的那只眼睛窄一点
+    const so = g.createRadialGradient(ex + sx * S * 0.036, fy - S * 0.004, 0, ex + sx * S * 0.036, fy - S * 0.004, S * 0.03);
+    so.addColorStop(0, 'rgba(120,78,60,0.13)');
+    so.addColorStop(1, 'rgba(120,78,60,0)');
+    g.fillStyle = so;
+    g.fillRect(cx - S * 0.1, fy - S * 0.05, S * 0.2, S * 0.1);
+  }
+  g.filter = `blur(${S * 0.004}px)`;
+  g.strokeStyle = 'rgba(255,248,236,0.6)';
+  g.lineWidth = S * 0.008;
+  g.beginPath();
+  g.moveTo(ex - t * S * 0.004, fy - S * 0.01);
+  g.lineTo(ex - t * S * 0.003, fy + S * 0.042);
+  g.stroke();
+  g.strokeStyle = 'rgba(110,68,52,0.38)';
+  g.lineWidth = S * 0.009;
+  g.beginPath();
+  g.moveTo(ex + t * S * 0.012, fy - S * 0.012);
+  g.quadraticCurveTo(ex + t * S * 0.02, fy + S * 0.03, ex + t * S * 0.016, fy + S * 0.05);
+  g.stroke();
+  g.fillStyle = 'rgba(110,68,52,0.5)';
+  ell(g, ex + t * S * 0.004, fy + S * 0.06, S * 0.02, S * 0.006);
+  ell(g, ex, fy + S * 0.1, S * 0.018, S * 0.006);
+  g.fillStyle = 'rgba(255,248,236,0.4)';
+  ell(g, ex - t * S * 0.045, fy + S * 0.025, S * 0.022, S * 0.014);
+  ell(g, ex - t * S * 0.01, fy - S * 0.07, S * 0.04, S * 0.02);
+  ell(g, ex - t * S * 0.006, fy + S * 0.112, S * 0.014, S * 0.008);
+  g.filter = 'none';
+  g.restore();
+  for (const sx of [-1, 1]) {
+    const k = sx === t ? 0.8 : 1; // 远的那只眼睛窄一点
     const exx = ex + sx * S * 0.036 * (sx === t ? 0.9 : 1);
-    g.strokeStyle = 'rgba(40,28,22,0.85)';
-    g.lineWidth = S * 0.0035;
-    g.beginPath();
-    g.moveTo(exx - S * 0.017 * k, fy + S * 0.002);
-    g.quadraticCurveTo(exx, fy - S * 0.008, exx + S * 0.017 * k, fy + S * 0.002);
-    g.stroke();
-    g.fillStyle = '#241a16';
-    ell(g, exx, fy + S * 0.001, S * 0.0058, S * 0.005);
-    g.strokeStyle = 'rgba(40,28,22,0.6)';
+    g.fillStyle = '#e9e0d2';
+    ell(g, exx, fy, S * 0.0135 * k, S * 0.0052);
+    g.fillStyle = '#3a271c';
+    ell(g, exx + t * S * 0.002, fy, S * 0.0052, S * 0.0052);
+    g.fillStyle = '#120c0a';
+    ell(g, exx + t * S * 0.002, fy, S * 0.003, S * 0.003);
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    ell(g, exx + t * S * 0.002 - S * 0.0025, fy - S * 0.0025, S * 0.0014, S * 0.0014);
+    g.strokeStyle = 'rgba(36,24,18,0.85)';
     g.lineWidth = S * 0.003;
     g.beginPath();
-    g.moveTo(exx - S * 0.022 * k, fy - S * 0.024);
-    g.quadraticCurveTo(exx, fy - S * 0.034, exx + S * 0.024 * k, fy - S * 0.022);
+    g.moveTo(exx - S * 0.018 * k, fy + S * 0.002);
+    g.quadraticCurveTo(exx, fy - S * 0.012, exx + S * 0.018 * k, fy + S * 0.002);
+    g.stroke();
+    g.strokeStyle = 'rgba(120,80,64,0.5)';
+    g.lineWidth = S * 0.002;
+    g.beginPath();
+    g.moveTo(exx - S * 0.015 * k, fy + S * 0.004);
+    g.quadraticCurveTo(exx, fy + S * 0.011, exx + S * 0.015 * k, fy + S * 0.004);
+    g.stroke();
+    g.strokeStyle = 'rgba(40,28,22,0.6)';
+    g.lineWidth = S * 0.0035;
+    g.beginPath();
+    g.moveTo(exx - S * 0.022 * k, fy - S * 0.026);
+    g.quadraticCurveTo(exx, fy - S * 0.037, exx + S * 0.024 * k, fy - S * 0.024);
     g.stroke();
   }
-  g.strokeStyle = 'rgba(140,92,72,0.55)';
-  g.lineWidth = S * 0.004;
+  g.fillStyle = 'rgba(100,60,46,0.55)';
+  ell(g, ex + t * S * 0.008, fy + S * 0.054, S * 0.0045, S * 0.003);
+  ell(g, ex - t * S * 0.009, fy + S * 0.055, S * 0.0035, S * 0.0025);
+  g.fillStyle = '#a45a50';
+  ell(g, ex, fy + S * 0.082, S * 0.013, S * 0.0038);
+  g.fillStyle = '#c08478';
+  ell(g, ex - t * S * 0.002, fy + S * 0.088, S * 0.01, S * 0.0035);
+  g.strokeStyle = 'rgba(90,40,34,0.7)';
+  g.lineWidth = S * 0.0018;
   g.beginPath();
-  g.moveTo(ex + t * S * 0.006, fy + S * 0.005);
-  g.quadraticCurveTo(ex + t * S * 0.016, fy + S * 0.045, ex + t * S * 0.004, fy + S * 0.052);
-  g.stroke();
-  g.fillStyle = 'rgba(120,72,56,0.4)';
-  ell(g, ex - t * S * 0.006, fy + S * 0.054, S * 0.004, S * 0.0025);
-  g.fillStyle = '#a85248';
-  ell(g, ex, fy + S * 0.083, S * 0.014, S * 0.0045);
-  g.fillStyle = '#c47468';
-  ell(g, ex, fy + S * 0.089, S * 0.011, S * 0.004);
-  // 头发 / 帽子
+  g.moveTo(ex - S * 0.016, fy + S * 0.085);
+  g.quadraticCurveTo(ex, fy + S * 0.088, ex + S * 0.016, fy + S * 0.085);
+  g.stroke();  // 头发 / 帽子
   g.fillStyle = '#1a1512';
   if (P.man) {
     // 暖帽：一圈翻起的帽檐，红缨，顶珠
@@ -1821,6 +1984,7 @@ function portrait(g, S, v) {
     g.lineTo(cx - t * S * 0.088, fy + S * 0.09);
     g.stroke();
   }
+  g.restore();
   // 手：近的那只手抬在胸前，拿一样东西（扇、书、花）
   const hx = S * (0.5 - t * 0.14);
   const hy = S * 0.82;
@@ -1881,6 +2045,10 @@ function portrait(g, S, v) {
   g.fillStyle = '#e2c6aa';
   ell(g, hx, hy, S * 0.036, S * 0.026, 0.5 * t);
   for (let k = 0; k < 4; k++) ell(g, hx + t * S * (0.012 + k * 0.004), hy - S * 0.018 + k * S * 0.011, S * 0.022, S * 0.0058, -0.15 * t);
+  g.fillStyle = 'rgba(120,76,58,0.35)';
+  ell(g, hx + t * S * 0.006, hy + S * 0.016, S * 0.03, S * 0.01, 0.5 * t);
+  g.fillStyle = 'rgba(255,246,232,0.45)';
+  ell(g, hx - t * S * 0.01, hy - S * 0.012, S * 0.016, S * 0.007, 0.5 * t);
   g.strokeStyle = 'rgba(140,96,76,0.6)';
   g.lineWidth = S * 0.002;
   for (let k = 0; k < 3; k++) {

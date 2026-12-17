@@ -153,7 +153,7 @@ export function interiorKit(pieces, group, region) {
   });
 
   // 一面墙的内墙面：踢脚、护墙板、腰线、织锦、檐线。bb 的原点在墙的左端脚下，+x 沿墙，+z 朝屋里
-  const wallFace = (bb, len, h, dado0, paper, tj = false) => {
+  const wallFace = (bb, len, h, dado0, paper, tj = false, ts = 1) => {
     const dado = tj ? 0 : dado0; // 通景画：从踢脚到檐线一整面都是画，没有护墙板
     const strip = (hh, t, yy, o = {}) => bb.box(len, hh, t, { ...base, x: len / 2, y: yy, z: t / 2, ...o });
     strip(h, 0.03, 0);
@@ -169,8 +169,8 @@ export function interiorKit(pieces, group, region) {
     // 织锦
     const p0 = d0 + 0.04;
     const p1 = h - 0.62;
-    const nu = Math.max(1, Math.round(len / 1.0));
-    const nv = Math.max(1, Math.round((p1 - p0) / 1.0));
+    const nu = Math.max(1, Math.round(len / ts));
+    const nv = Math.max(1, Math.round((p1 - p0) / ts));
     if (tj) {
       // 【文献】"棚顶连墙"画西洋通景画：墙是画出来的一排券廊，廊外是园子。一间一幅，间宽两米半上下
       const nb = Math.max(1, Math.round(len / ((p1 - p0) * 0.95)));
@@ -203,7 +203,7 @@ export function interiorKit(pieces, group, region) {
    * open：哪几面不砌内墙面（和隔壁一间连通），写成 'ew' 这样。drape：帘子的颜色（null 不挂）。
    * wall：墙的色调（浅色乘数，放大成织锦的颜色）；paper：直接给织锦的颜色
    */
-  const room = (b, { x0, x1, z0, z1, y, h, wall = C(1, 1, 1), paper = paperOf(wall), floor = 'wood', slab = 0.04, lights = [], dado = 0.95, ceil = true, open = '', drape = CRIMSON, sky = false, tongjing = false }) => {
+  const room = (b, { x0, x1, z0, z1, y, h, wall = C(1, 1, 1), paper = paperOf(wall), floor = 'wood', slab = 0.04, lights = [], dado = 0.95, ceil = true, open = '', drape = CRIMSON, sky = false, tongjing = false, tile = 1, bead = false }) => {
     const w = x1 - x0;
     const d = z1 - z0;
     const cx = (x0 + x1) / 2;
@@ -242,7 +242,7 @@ export function interiorKit(pieces, group, region) {
       const S = sides[side];
       const len = S.len;
       b.at({ x: S.x, y, z: S.z, ry: S.ry }, (bb) => {
-        wallFace(bb, len, h, dado, paper, tongjing);
+        wallFace(bb, len, h, dado, paper, tongjing, tile);
         // 窗
         for (const L of lights) {
           if (L.side !== side) continue;
@@ -295,6 +295,11 @@ export function interiorKit(pieces, group, region) {
             else {
               for (const s of [-1, 1]) wb.box(0.16, L.h + 0.16, 0.12, { ...base, x: s * (L.w / 2 + 0.08), z: 0.06 });
               wb.box(L.w + 0.32, 0.16, 0.12, { ...base, y: L.h, z: 0.06 });
+            }
+            if (arch && bead) {
+              // 窗套外沿一道描金线，里口一道退进去的线脚
+              wb.add(G(`int-surb-${key}`, () => archRing(L.w + 0.3, L.h + 0.15, 0.022, 0.115)), { ...base, z: 0.03, mat: 'inGold' });
+              wb.add(G(`int-surc-${key}`, () => archRing(L.w + 0.1, L.h + 0.05, 0.03, 0.125)), { ...base, z: 0.03, tint: C(0.9, 0.89, 0.86) });
             }
             if (sill > 0.2) wb.box(L.w + 0.4, 0.05, 0.13, { ...base, y: -0.05, z: 0.065, mat: 'inMarble' });
             if (drape && L.h > 2.2) {
@@ -392,14 +397,15 @@ export function interiorKit(pieces, group, region) {
       bb.box(w, h, 0.03, { ...base, z: 0.03, mat: 'inMirror' });
     });
 
-  const table = (b, { x, y, z, ry = 0, w = 1.8, d = 0.9, h = 0.8, marble = false }) =>
+  const table = (b, { x, y, z, ry = 0, w = 1.8, d = 0.9, h = 0.8, marble = false, wood = null }) =>
     b.at({ x, y, z, ry }, (bb) => {
       bb.box(w, 0.05, d, { ...base, y: h - 0.05, mat: marble ? 'inMarble' : 'inWood', plain: false });
       bb.box(w - 0.06, 0.03, d - 0.06, { ...base, y: h - 0.08, mat: 'inGold' });
-      bb.box(w - 0.2, 0.05, d - 0.2, { ...base, y: h - 0.13, mat: 'inWood' }); // 束腰
-      bb.box(w - 0.1, 0.1, d - 0.1, { ...base, y: h - 0.23, mat: 'inWood', plain: false }); // 牙板
+      const wt = wood ? { tint: wood } : {};
+      bb.box(w - 0.2, 0.05, d - 0.2, { ...base, y: h - 0.13, mat: 'inWood', ...wt }); // 束腰
+      bb.box(w - 0.1, 0.1, d - 0.1, { ...base, y: h - 0.23, mat: 'inWood', plain: false, ...wt }); // 牙板
       bb.box(w - 0.09, 0.008, d - 0.09, { ...base, y: h - 0.235, mat: 'inGold' });
-      legs(bb, w / 2 - 0.1, d / 2 - 0.1, h - 0.13, 0.05);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) bb.add(gLeg, { ...base, x: sx * (w / 2 - 0.1), z: sz * (d / 2 - 0.1), sx: 0.05, sz: 0.05, sy: h - 0.13, mat: 'inWood', ...wt });
     });
 
   // 椅子：木头的部分一件，包面的部分一件
@@ -433,8 +439,8 @@ export function interiorKit(pieces, group, region) {
     };
     return mg([pad(0.48, 0.07, 0.44).translate(0, 0.46, 0.01), pad(0.4, 0.04, 0.36).rotateX(Math.PI / 2 - 0.08).translate(0, 0.76, -0.2)]);
   });
-  const chair = (b, { x, y, z, ry = 0, tint = C(0.62, 0.2, 0.18) }) => {
-    b.add(gChairWood, { ...base, x, y, z, ry, mat: 'inWood' });
+  const chair = (b, { x, y, z, ry = 0, tint = C(0.62, 0.2, 0.18), wood = null }) => {
+    b.add(gChairWood, { ...base, x, y, z, ry, mat: 'inWood', ...(wood ? { tint: wood } : {}) });
     b.add(gChairGilt, { ...base, x, y, z, ry, mat: 'inGold' });
     b.add(gChairPad, { ...base, x, y, z, ry, mat: 'inFabric', tint });
   };

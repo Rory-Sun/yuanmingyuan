@@ -258,7 +258,7 @@ export function createMaterials() {
   vec3 yWn = inverseTransformDirection( normal, viewMatrix );
   float yIrr = 0.5 + 0.34 * max( yWn.y, 0.0 ) - 0.06 * max( -yWn.y, 0.0 ) + 0.2 * dot( yWn.xz, vec2( 0.55, 0.83 ) ) + 0.04 * abs( normal.z );
   vec3 yV = normalize( cameraPosition - vYWorldPos );
-  ${mat.metalness > 0.5 && mat.roughness >= 0.1 ? "vec3 yQ = vYWorldPos * 130.0; float yQa = 0.1 * smoothstep( 13.0, 3.5, distance( cameraPosition, vYWorldPos ) ); vec3 yQs = sin( yQ + 0.7 ); vec3 yQc = cos( yQ + 0.7 ); yWn = normalize( yWn + yQa * 0.8 * vec3( yQc.x * yQs.y * yQs.z, yQs.x * yQc.y * yQs.z, yQs.x * yQs.y * yQc.z ) );" : ""}
+  ${mat.metalness > 0.5 && mat.roughness >= 0.1 ? "vec3 yQ = vYWorldPos * 250.0; vec3 yQw = fwidth( yQ ); float yQa = 0.045 * smoothstep( 13.0, 3.5, distance( cameraPosition, vYWorldPos ) ) * smoothstep( 0.9, 0.3, max( yQw.x, max( yQw.y, yQw.z ) ) ); vec3 yQs = sin( yQ + 0.7 ); vec3 yQc = cos( yQ + 0.7 ); yWn = normalize( yWn + yQa * 0.8 * vec3( yQc.x * yQs.y * yQs.z, yQs.x * yQc.y * yQs.z, yQs.x * yQs.y * yQc.z ) );" : ""}
         vec3 yR = reflect( -yV, yWn );
   float yRough = ${mat.roughness.toFixed(3)}; // 不用 material.roughness：那上头叠着外景用的风化花纹，反光里会映出一层云纹
   float yWin = smoothstep( 0.45 - 0.5 * yRough, 0.95, sin( atan( yR.z, yR.x ) * 3.0 + 0.7 ) ) * smoothstep( 0.6 + 0.3 * yRough, 0.08, abs( yR.y - 0.12 ) );
@@ -273,7 +273,7 @@ export function createMaterials() {
       );
     };
     const key = mat.customProgramCacheKey;
-    mat.customProgramCacheKey = () => key() + '-inside5-${mat.metalness > 0.5 ? 1 : 0}-' + spec + '-' + mat.roughness;
+    mat.customProgramCacheKey = () => key() + '-inside7-${mat.metalness > 0.5 ? 1 : 0}-' + spec + '-' + mat.roughness;
     return mat;
   };
   const art = makeInteriorArt();
