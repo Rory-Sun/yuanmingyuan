@@ -440,26 +440,26 @@ export function buildWestGardens(pieces) {
         const ZC = -D / 2;
         const ls = (side, xs, w, h, sill) => xs.map((at) => ({ side, at, w, h, sill }));
         const GREEN = I.C(0.9, 1.04, 0.94);
-        I.room(b, { x0: -IX, x1: IX, z0: Z0, z1: Z1, y: ST, h: GH, floor: 'stone', dado: 0, wall: GREEN, sky: true, lights: [{ side: 's', at: 0, w: 1.7, h: 2.9 }, ...ls('s', [-4.4, 4.4], 1.1, 1.7, 1.05)] });
+        I.room(b, { x0: -IX, x1: IX, z0: Z0, z1: Z1, y: ST, h: GH, floor: 'stone', dado: 0, wall: GREEN, tongjing: true, lights: [{ side: 's', at: 0, w: 1.7, h: 2.9 }, ...ls('s', [-4.4, 4.4], 1.1, 1.7, 1.05)] });
         I.mirror(b, { x: 0, y: ST + 0.5, z: Z0 + 0.06, w: 1.7, h: 2.2 });
         I.table(b, { x: 0, y: ST, z: Z0 + 0.5, w: 1.9, d: 0.55, marble: true });
         for (const s of [-1, 1]) {
           I.roundStele(b, { x: s * 3.4, y: ST + 1.75, z: Z0 + 0.04 });
           I.vase(b, { x: s * 5.5, y: ST, z: Z0 + 0.7 });
           I.torchere(b, { x: s * 1.5, y: ST, z: Z0 + 0.6 });
-          I.chandelier(b, { x: s * 3.2, y: ST + GH, z: ZC, s: 0.8, drop: 0.95 });
+          I.chandelier(b, { x: s * 3.2, y: ST + GH, z: ZC, s: 0.8, drop: 0.95, rose: false });
         }
-        I.tapestry(b, { x: -IX + 0.06, y: ST + 0.7, z: ZC, ry: Math.PI / 2, w: 3.2, h: 2.0 }); // 西间墙上的"西洋毯"
+        I.tapestry(b, { x: -IX + 0.06, y: ST + 0.7, z: ZC, ry: Math.PI / 2, w: 3.2, h: 2.0, art: 5 }); // 西间墙上的"西洋毯"
         I.clock(b, { x: IX - 0.45, y: ST, z: ZC, ry: -Math.PI / 2 });
         I.carpet(b, { x: 0, y: ST, z: ZC + 0.6, w: 3.4, d: 5.2 });
         // 楼上
-        I.room(b, { x0: -IX, x1: IX, z0: Z0, z1: Z1, y: Y1, h: UH, slab: 0.1, dado: 0.8, wall: GREEN, sky: true, lights: [...ls('s', [-4.4, 0, 4.4], 1.5, 2.5, 0.5), ...ls('n', [-4.4, 4.4], 1.5, 2.5, 0.5), ...ls('e', [ZC - 2.2, ZC + 2.2], 1.5, 2.5, 0.5), ...ls('w', [ZC - 2.2, ZC + 2.2], 1.5, 2.5, 0.5)] });
+        I.room(b, { x0: -IX, x1: IX, z0: Z0, z1: Z1, y: Y1, h: UH, slab: 0.1, dado: 0.8, wall: GREEN, tongjing: true, lights: [...ls('s', [-4.4, 0, 4.4], 1.5, 2.5, 0.5), ...ls('n', [-4.4, 4.4], 1.5, 2.5, 0.5), ...ls('e', [ZC - 2.2, ZC + 2.2], 1.5, 2.5, 0.5), ...ls('w', [ZC - 2.2, ZC + 2.2], 1.5, 2.5, 0.5)] });
         I.throne(b, { x: 0, y: Y1, z: Z0 + 2.1 });
         I.carpet(b, { x: 0, y: Y1, z: ZC + 2.0, w: 3.6, d: 3.2, tint: I.C(0.2, 0.36, 0.3) });
         for (const s of [-1, 1]) {
-          I.chandelier(b, { x: s * 3.6, y: Y1 + UH, z: ZC + 0.6, s: 0.75, drop: 1.0 });
+          I.chandelier(b, { x: s * 3.6, y: Y1 + UH, z: ZC + 0.6, s: 0.75, drop: 1.0, rose: false });
           // 东西墙：两窗之间并排两幅挂屏（一面墙两幅，共四幅）
-          for (const dz of [-0.72, 0.72]) I.tapestry(b, { x: s * (IX - 0.06), y: Y1 + 1.15, z: ZC + dz, ry: (-s * Math.PI) / 2, w: 0.95, h: 1.6 });
+          for (const dz of [-0.72, 0.72]) I.tapestry(b, { x: s * (IX - 0.06), y: Y1 + 1.15, z: ZC + dz, ry: (-s * Math.PI) / 2, w: 0.95, h: 1.6, art: 20 }); // 绢地人物
           I.curio(b, { x: s * 5.2, y: Y1, z: Z1 - 0.7, ry: Math.PI, kind: s > 0 ? 0 : 3 });
           I.chair(b, { x: s * 3.0, y: Y1, z: Z1 - 0.7, ry: Math.PI });
         }

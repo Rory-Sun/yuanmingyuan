@@ -384,34 +384,34 @@ export function buildHaiyantang(pieces, scene, materials) {
       const ls = (side, xs, w, h, sill) => xs.map((at) => ({ side, at, w, h, sill }));
       const backX = Array.from({ length: 11 }, (_, k) => x0 - (0.5 + ((k + 0.5) * (W - 1)) / 11));
       const sideZ = [0.25, 0.5, 0.75].map((t) => EZ - (EZ + HD) * t);
-      const LOTUS = I.C(0.78, 0.55, 0.6); // 藕色
-      const YEL = I.C(1.0, 0.97, 0.84);
+      const LOTUS = I.C(0.62, 0.42, 0.52); // 藕色：发灰的淡紫红（档案上写的就是藕色，不改成黄的）
+      const YEL = I.C(0.6, 0.5, 0.29); // 旧金黄的缎子
       I.room(b, { x0: -x0 + 0.9, x1: x0 - 0.9, z0: -HD + 0.9, z1: HD - 0.9, y: 0, h: F1 - 0.34, floor: 'stone', dado: 0, wall: I.C(1.0, 1.05, 1.05), drape: null, lights: [...ls('n', backX, 2.0, 3.3, 0.6), ...ls('e', sideZ.filter((z) => z < HD - 2), 2.0, 3.3, 0.6), ...ls('w', sideZ.filter((z) => z < HD - 2), 2.0, 3.3, 0.6)] });
       // "南楼下"：一层的南头（本地 +x 是南）。大挂屏挂在朝里的那面墙上
       I.woodScreen(b, { x: x0 - 6.5, y: 1.5, z: HD - 0.96, ry: Math.PI, w: 3.4, h: 2.0 });
       for (const x of [-16, -5.5, 5.5, 16]) I.chandelier(b, { x, y: F1 - 0.34, z: 0, s: 1.1, drop: 1.0 });
       for (const s of [-1, 1]) {
         I.table(b, { x: s * 10.5, y: 0, z: HD - 1.5, w: 2.6, d: 0.8, marble: true });
-        I.vase(b, { x: s * 13, y: 0, z: HD - 1.5 });
-        I.vase(b, { x: s * 8, y: 0, z: HD - 1.5 });
+        I.vase(b, { x: s * 13, y: 0, z: HD - 1.5, euro: true });
+        I.vase(b, { x: s * 8, y: 0, z: HD - 1.5, euro: true });
       }
       // 二层正中三间：一直通到正门
       I.room(b, {
-        x0: -CWH, x1: CWH, z0: Z0, z1: CZ - 0.5, y: F1, h: HH, slab: 0.1, wall: YEL, open: 'ew', sky: true,
+        x0: -CWH, x1: CWH, z0: Z0, z1: CZ - 0.5, y: F1, h: HH, slab: 0.1, paper: YEL, open: 'ew', tongjing: true,
         lights: [{ side: 's', at: 0, w: 2.9, h: 5.0, sill: 0.05 }, ...ls('s', [-3.4, 3.4], 2.2, 4.3, 0.9), ...ls('n', backX.filter((x) => Math.abs(x) < CWH && Math.abs(x) > 1), 2.2, 4.3, 0.9)],
       });
       I.throne(b, { x: 0, y: F1, z: Z0 + 2.3, cushion: LOTUS });
       I.carpet(b, { x: 0, y: F1, z: 3.4, w: 3.6, d: 7.6 });
-      I.chandelier(b, { x: 0, y: F1 + HH, z: 2.6, s: 1.9, drop: 1.3 });
+      I.chandelier(b, { x: 0, y: F1 + HH, z: 2.6, s: 1.9, drop: 1.3, rose: false });
       for (const s of [-1, 1]) {
         const xa = s > 0 ? CWH : -x0 + 0.5;
         const xb = s > 0 ? x0 - 0.5 : -CWH;
         const wingF = [0, 1, 2].map((k) => s * (CWH + 0.5 + ((k + 0.5) * (xe - CWH - 1)) / 3));
         I.room(b, {
-          x0: xa, x1: xb, z0: Z0, z1: ZW, y: F1, h: HH, slab: 0.1, wall: YEL, open: s > 0 ? 'w' : 'e',
+          x0: xa, x1: xb, z0: Z0, z1: ZW, y: F1, h: HH, slab: 0.1, paper: YEL, open: s > 0 ? 'w' : 'e',
           lights: [...ls('n', backX.filter((x) => x * s > CWH), 2.2, 4.3, 0.9), ...ls('s', wingF, 2.2, 4.3, 0.9), ...(s > 0 ? [] : ls('w', sideZ.filter((z) => z < ZW - 1.2), 2.2, 4.3, 0.9))],
         });
-        I.panel(b, { x: s * (CWH - 0.5), y: F1, z: s > 0 ? ZW : CZ - 0.5, ry: (-s * Math.PI) / 2, len: CZ - 0.5 - ZW, h: HH, wall: YEL });
+        I.panel(b, { x: s * (CWH - 0.5), y: F1, z: s > 0 ? ZW : CZ - 0.5, ry: (-s * Math.PI) / 2, len: CZ - 0.5 - ZW, h: HH, paper: YEL });
         for (const x of [9.5, 15.5]) I.chandelier(b, { x: s * x, y: F1 + HH, z: 0, s: 1.5, drop: 1.5 });
         I.carpet(b, { x: s * 12.5, y: F1, z: 0, w: 8.4, d: 5.6, tint: I.C(0.3, 0.36, 0.56) });
         // 后墙上，窗与窗之间：镜子和钟轮着排
@@ -424,8 +424,8 @@ export function buildHaiyantang(pieces, scene, materials) {
         I.table(b, { x: s * 12, y: F1, z: 0.4, w: 2.6, d: 1.2, marble: true });
         for (const k of [-1, 1]) I.chair(b, { x: s * 12 + k * 1.9, y: F1, z: 0.4, ry: (-k * Math.PI) / 2, tint: LOTUS });
         for (const k of [0, 1, 2]) I.curio(b, { x: s * (8 + k * 3.6), y: F1, z: ZW - 0.6, ry: Math.PI, kind: k + (s > 0 ? 0 : 1) });
-        for (const z of [-4.6, 4.6]) I.vase(b, { x: s * (s > 0 ? 17.2 : 21.4), y: F1, z });
-        I.vase(b, { x: s * (CWH - 1.2), y: F1, z: CZ - 1.2 });
+        for (const z of [-4.6, 4.6]) I.vase(b, { x: s * (s > 0 ? 17.2 : 21.4), y: F1, z, euro: true });
+        I.vase(b, { x: s * (CWH - 1.2), y: F1, z: CZ - 1.2, euro: true });
         I.torchere(b, { x: s * 3.2, y: F1, z: Z0 + 1.0 });
       }
       // 第二张宝座：南翼的尽头，朝北对着长厅

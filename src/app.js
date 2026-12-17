@@ -189,6 +189,19 @@ let sw = null; // 舍卫城一带：同上
 let qc = null; // 绮春园：同上
 console.info('[圆明园] 构件', JSON.stringify(stats), '喷泉', JSON.stringify(drops), '植被', JSON.stringify(vegetation.counts));
 
+// 屋里看出去的窗景：镜头头一回走近一座楼，在楼心朝六面各拍一张外景（近处 26 米以内不拍 —— 那是这座楼自己），存成立方体贴图给窗玻璃用。
+// 复原进度变了再走近，重拍一次
+const outlook = new Map();
+pieces.onInsideShow = (region, c) => {
+  const mat = materials['inWin_' + region];
+  if (!mat || Math.abs((outlook.get(region) ?? -9) - progress) < 0.02) return;
+  outlook.set(region, progress);
+  const cam = new THREE.CubeCamera(26, 6000, mat.userData.cube);
+  cam.position.copy(c);
+  cam.updateMatrixWorld(true);
+  cam.update(renderer, scene);
+};
+
 // 画一帧：池里有水之后先画水面的倒影，再画主画面
 function renderFrame(t, force = false) {
   pieces.cullInside(camera);

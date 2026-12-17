@@ -242,8 +242,8 @@ export function buildXieqiqu(pieces) {
           I.torchere(b, { x: sx * 1.9, y: ST, z: -IZ + 0.7 });
         }
         // 二层：正厅
-        I.room(b, { x0: -IX, x1: IX, z0: -IZ, z1: IZ, y: Y1, h: UH, slab: 0.1, wall: BLUE, sky: true, lights: [...both([...wingX, -3.6, 3.6], 1.8, 3.2, 0.45), ...both([0], 2.0, 3.3, 0.05), ...ends([-2.4, 2.4], 1.8, 3.2, 0.45)] });
-        for (const x of [-9.3, -3.1, 3.1, 9.3]) for (const z of [-2.2, 2.2]) I.chandelier(b, { x, y: Y1 + UH, z, s: 0.8, drop: 1.2 }); // 玻璃灯八盏
+        I.room(b, { x0: -IX, x1: IX, z0: -IZ, z1: IZ, y: Y1, h: UH, slab: 0.1, wall: BLUE, tongjing: true, lights: [...both([...wingX, -3.6, 3.6], 1.8, 3.2, 0.45), ...both([0], 2.0, 3.3, 0.05), ...ends([-2.4, 2.4], 1.8, 3.2, 0.45)] });
+        for (const x of [-9.3, -3.1, 3.1, 9.3]) for (const z of [-2.2, 2.2]) I.chandelier(b, { x, y: Y1 + UH, z, s: 0.8, drop: 1.2, rose: false }); // 玻璃灯八盏
         I.throne(b, { x: -IX + 2.3, y: Y1, z: 0, ry: Math.PI / 2 });
         I.carpet(b, { x: -3.2, y: Y1, z: 0, w: 6.4, d: 3.4 });
         I.harpsichord(b, { x: 6.2, y: Y1, z: 1.9, ry: Math.PI / 2 });
@@ -254,7 +254,7 @@ export function buildXieqiqu(pieces) {
           I.curio(b, { x: IX - 1.0, y: Y1, z: sz * 1.3, ry: -Math.PI / 2, kind: sz > 0 ? 0 : 3 });
           // 窗间墙：油画挂屏和镜子隔着排
           for (const sx of [-1, 1]) {
-            I.tapestry(b, { x: sx * 5.62, y: Y1 + 1.2, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.95, h: 1.7 });
+            I.tapestry(b, { x: sx * 5.62, y: Y1 + 1.2, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.95, h: 1.3, art: 21 }); // 油画挂屏
             I.mirror(b, { x: sx * 9.25, y: Y1 + 1.05, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.9, h: 2.2 });
             I.mirror(b, { x: sx * 1.8, y: Y1 + 1.05, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.7, h: 2.2 });
             I.torchere(b, { x: sx * 5.62, y: Y1, z: sz * (IZ - 0.5) });
@@ -402,7 +402,7 @@ export function buildXieqiqu(pieces) {
               const I = interiorKit(pieces, 'xqq-wall', 'xqqIn');
               I.carpet(p, { x: 0, y: ST - 0.03, z: 0, w: 4.2, d: 4.2, tint: s > 0 ? null : I.C(0.3, 0.36, 0.56) });
               if (s < 0) I.organClock(p, { x: 0, y: ST, z: -1.6 });
-              else for (const k of [-1, 0, 1]) I.curio(p, { x: k * 1.2, y: ST, z: -1.5 + Math.abs(k) * 0.5, kind: 1 });
+              else for (const k of [-1, 0, 1]) I.curio(p, { x: k * 1.2, y: ST, z: -1.5 + Math.abs(k) * 0.5, kind: k + 1 }); // 清单上这里是"水银筋斗人"：不知道样子，没有做，摆的是几件钟表仪器
             }
             const v = ringOf(R, 8, Math.PI / 8);
             for (let j = 0; j < 8; j++) {

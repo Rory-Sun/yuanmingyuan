@@ -232,8 +232,9 @@ export function buildYuanyingguan(pieces) {
         I.chandelier(b, { x: s * WCX, y: ST + HH, z: WCZ, s: 1.3, drop: 1.9 });
         // 珍玩：翼楼里排三行，当中一行让出一条东西向的小路；正厅两侧各两行，让出正中到宝座的路
         let k = s > 0 ? 0 : 2;
-        for (const z of [1.6, 3.3, 5.9, 7.6]) for (let i = 0; i < 5; i++) I.curio(b, { x: s * (CW + 1.6 + i * 1.75), y: ST, z, ry: z < 4.6 ? 0 : Math.PI, kind: k++ });
-        for (const x of [2.6, 4.3, 6.1]) for (const z of [-0.6, 1.3, 3.2]) I.curio(b, { x: s * x, y: ST, z, ry: (-s * Math.PI) / 2, kind: k++ });
+        // 靠墙两排摆满，里头两排疏一些、错开，当中留一条走道（信里说"中间只剩一条小路"）
+        for (const z of [1.4, 3.3, 5.9, 7.8]) { const inner = z > 2 && z < 7; for (let i = 0; i < (inner ? 3 : 5); i++) I.curio(b, { x: s * (CW + 1.5 + (inner ? 1.0 + i * 2.7 : [0, 1.1, 3.1, 4.2, 6.4][i])), y: ST, z, ry: z < 4.6 ? 0 : Math.PI, kind: k++ }); }
+        for (const x of [3.2, 5.6]) for (const z of [-0.6, 1.3, 3.2]) I.curio(b, { x: s * x, y: ST, z, ry: (-s * Math.PI) / 2, kind: k++ });
         I.clock(b, { x: s * (CW - 0.9), y: ST, z: -CD + 1.0 });
         I.vase(b, { x: s * 5.2, y: ST, z: -CD + 1.0 });
       }

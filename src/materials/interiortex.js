@@ -9,8 +9,8 @@ import * as THREE from 'three';
  * 这些画的内容全是我画的示意。挂毯：远瀛观那六幅是布歇（Boucher）设计、博韦厂 1758–60 年织的第二套《中国组画》
  * （法国人想象的中国：翘角亭子、大伞、戴斗笠的人）—— 这里只按这个路数画了四幅大意，不是摹本。
  */
-export const ART_GRID = 4;
-export const ART_TILES = { tapA: 0, tapB: 1, tapC: 2, tapD: 3, carpetRed: 4, carpetBlue: 5, carpetGreen: 6, screen: 7, window: 8, vase: 9, rose: 10, niche: 11, sky: 12 };
+export const ART_GRID = 5;
+export const ART_TILES = { tapA: 0, tapB: 1, tapC: 2, tapD: 3, carpetRed: 4, carpetBlue: 5, carpetGreen: 6, screen: 7, window: 8, vase: 9, rose: 10, niche: 11, sunwin: 11, sky: 12, shadeBlob: 13, shadeGrad: 14, pool: 15, tjWall: 16, tjCeil: 17, euroVase: 18, brocade: 19, figSilk: 20, oil: 21 };
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -315,97 +315,118 @@ function carpet(g, S, pal) {
 
 /** 屏风上的一扇青绿山水：泥金地子，远近几重圆头的山（石青、石绿，山脚晕开），山腰横几道云，近处水岸和松 */
 function screenPanel(g, S) {
-  const R = rng(77);
-  const bg = g.createLinearGradient(0, 0, 0, S);
-  bg.addColorStop(0, '#d8c48a');
-  bg.addColorStop(1, '#c9b074');
-  g.fillStyle = bg;
+  // 旧绢地上的青绿山水：三重山，一重比一重淡，山脚化进留白的云气里；近处几株松。不勾平涂的色块，全靠渐变和碎笔
+  const R = rng(7);
+  const silk = g.createLinearGradient(0, 0, 0, S);
+  silk.addColorStop(0, '#b9a474');
+  silk.addColorStop(0.55, '#c9b98c');
+  silk.addColorStop(1, '#b39c68');
+  g.fillStyle = silk;
   g.fillRect(0, 0, S, S);
-  // 一座山：几个圆头叠成的山形，上青下绿，往山脚淡到地子的颜色
-  const mount = (x, base, h, w, top, mid) => {
-    const gr = g.createLinearGradient(0, base - h, 0, base);
-    gr.addColorStop(0, top);
-    gr.addColorStop(0.55, mid);
-    gr.addColorStop(1, 'rgba(206,184,124,0)');
+  const range = (base, amp, top, col, alpha) => {
+    const pts = [];
+    let x = -S * 0.1;
+    while (x < S * 1.1) {
+      pts.push([x, base - amp * (0.25 + R() * 0.75)]);
+      x += S * (0.05 + R() * 0.09);
+    }
+    const gr = g.createLinearGradient(0, top, 0, base + S * 0.1);
+    gr.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},${alpha})`);
+    gr.addColorStop(0.55, `rgba(${col[0] + 30},${col[1] + 24},${col[2]},${alpha * 0.6})`);
+    gr.addColorStop(1, `rgba(${col[0] + 60},${col[1] + 50},${col[2] + 20},0)`);
     g.fillStyle = gr;
     g.beginPath();
-    g.moveTo(x - w, base);
-    const n = 5;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      const px = x - w + 2 * w * t;
-      const py = base - h * Math.sin(t * Math.PI) ** 0.7 * (0.72 + 0.28 * R());
-      g.quadraticCurveTo(px - (w / n) * 0.9, py - h * 0.12, px, py);
+    g.moveTo(-S * 0.1, base + S * 0.12);
+    for (let i = 0; i < pts.length; i++) {
+      const [px, py] = pts[i];
+      const [qx, qy] = pts[Math.max(0, i - 1)];
+      g.quadraticCurveTo((px + qx) / 2 + (R() - 0.5) * S * 0.03, Math.min(py, qy) - R() * amp * 0.25, px, py);
     }
-    g.lineTo(x + w, base);
+    g.lineTo(S * 1.1, base + S * 0.12);
     g.closePath();
     g.fill();
-    g.strokeStyle = 'rgba(40,60,60,0.35)';
-    g.lineWidth = S / 400;
-    g.stroke();
-    // 皴：山体上几道顺势的短线
-    g.strokeStyle = 'rgba(20,50,60,0.22)';
-    for (let i = 0; i < 9; i++) {
-      const px = x + (R() - 0.5) * w * 1.2;
-      const py = base - h * (0.25 + R() * 0.5);
-      g.beginPath();
-      g.moveTo(px, py);
-      g.quadraticCurveTo(px + w * 0.05, py + h * 0.1, px + w * 0.02, py + h * 0.22);
-      g.stroke();
+    // 皴：顺着山势的碎笔
+    g.strokeStyle = `rgba(${col[0] - 20},${col[1] - 20},${col[2] - 10},${alpha * 0.28})`;
+    g.lineWidth = Math.max(1, S * 0.003);
+    for (const [px, py] of pts) {
+      for (let k = 0; k < 5; k++) {
+        const ox = (R() - 0.5) * S * 0.07;
+        g.beginPath();
+        g.moveTo(px + ox, py + R() * amp * 0.2);
+        g.lineTo(px + ox + (R() - 0.5) * S * 0.03, py + amp * (0.25 + R() * 0.4));
+        g.stroke();
+      }
     }
   };
-  const far = [['#5b8fa8', '#7fb0a4'], ['#4f86a0', '#74a894']];
-  for (let i = 0; i < 4; i++) mount(S * (0.1 + i * 0.28 + R() * 0.08), S * 0.52, S * (0.2 + R() * 0.12), S * (0.14 + R() * 0.06), ...far[i % 2]);
-  g.fillStyle = 'rgba(238,230,204,0.8)';
-  for (let i = 0; i < 6; i++) ell(g, R() * S, S * (0.4 + R() * 0.1), S * (0.14 + R() * 0.1), S * 0.012);
-  const near = [['#2a6d8c', '#3f9478'], ['#2f7a6a', '#58a070'], ['#245f86', '#3a8a74']];
-  for (let i = 0; i < 5; i++) mount(S * (0.02 + i * 0.24 + R() * 0.1), S * (0.78 + R() * 0.06), S * (0.3 + R() * 0.2), S * (0.13 + R() * 0.08), ...near[i % 3]);
-  g.fillStyle = 'rgba(240,233,210,0.85)';
-  for (let i = 0; i < 7; i++) ell(g, R() * S, S * (0.6 + R() * 0.14), S * (0.12 + R() * 0.12), S * 0.014);
-  // 近处的水岸、几株松
-  g.fillStyle = 'rgba(190,170,116,0.9)';
-  g.fillRect(0, S * 0.9, S, S * 0.1);
-  g.strokeStyle = 'rgba(90,110,120,0.5)';
-  g.lineWidth = S / 500;
-  for (let i = 0; i < 8; i++) {
-    const y = S * (0.92 + R() * 0.07);
-    const x = R() * S;
+  g.filter = `blur(${S * 0.004}px)`;
+  range(S * 0.5, S * 0.3, S * 0.18, [96, 122, 128], 0.5);
+  range(S * 0.66, S * 0.3, S * 0.34, [58, 104, 108], 0.72);
+  range(S * 0.84, S * 0.26, S * 0.56, [40, 84, 74], 0.88);
+  g.filter = 'none';
+  // 松
+  for (let i = 0; i < 4; i++) {
+    const x = S * (0.14 + i * 0.24 + (R() - 0.5) * 0.08);
+    const y = S * (0.9 + R() * 0.05);
+    const h = S * (0.1 + R() * 0.05);
+    g.strokeStyle = 'rgba(52,36,24,0.8)';
+    g.lineWidth = S * 0.006;
     g.beginPath();
     g.moveTo(x, y);
-    g.lineTo(x + S * (0.06 + R() * 0.1), y);
+    g.quadraticCurveTo(x + S * 0.012, y - h * 0.5, x - S * 0.006, y - h);
     g.stroke();
-  }
-  for (let i = 0; i < 3; i++) {
-    const x = S * (0.16 + i * 0.3 + R() * 0.08);
-    const y = S * 0.92;
-    g.strokeStyle = '#4a3320';
-    g.lineWidth = S / 130;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo(x + S * 0.02, y - S * 0.07, x - S * 0.005, y - S * 0.15);
-    g.stroke();
-    g.fillStyle = '#1f4a38';
-    for (let k = 0; k < 5; k++) ell(g, x + (R() - 0.5) * S * 0.08, y - S * (0.08 + k * 0.02), S * (0.03 + R() * 0.02), S * 0.009);
+    g.fillStyle = 'rgba(28,58,46,0.75)';
+    for (let k = 0; k < 4; k++) ell(g, x + (R() - 0.5) * S * 0.07, y - h * (0.55 + k * 0.16), S * (0.035 + R() * 0.02), S * 0.008, (R() - 0.5) * 0.3);
   }
 }
-/** 窗外：一片亮的天，底下一带模糊的树 */
+/** 挂毯四周压一圈浓荫（博韦的挂毯是满幅的枝叶，人物只在当中露出一块）：顶上一片树冠、两边垂下来的枝叶、脚下一带草花 */
+function verdure(g, S, seed, tones) {
+  const R = rng(seed);
+  const m = S * 0.1;
+  g.save();
+  g.beginPath();
+  g.rect(m, m, S - 2 * m, S - 2 * m);
+  g.clip();
+  const leaf = (x, y, r) => {
+    g.fillStyle = tones[Math.floor(R() * tones.length)];
+    ell(g, x, y, r * (0.6 + R() * 0.6), r * (0.35 + R() * 0.3), R() * Math.PI);
+  };
+  for (let i = 0; i < 520; i++) {
+    const t = R();
+    const side = R() < 0.5 ? -1 : 1;
+    let x;
+    let y;
+    if (t < 0.45) {
+      x = m + R() * (S - 2 * m);
+      y = m + R() ** 1.6 * S * 0.3; // 树冠
+    } else if (t < 0.8) {
+      const dpt = R() ** 1.8 * S * 0.2;
+      x = side < 0 ? m + dpt : S - m - dpt; // 两边
+      y = m + R() * (S - 2 * m);
+    } else {
+      x = m + R() * (S - 2 * m);
+      y = S - m - R() ** 2 * S * 0.12; // 脚下
+    }
+    leaf(x, y, S * (0.012 + R() * 0.02));
+  }
+  g.restore();
+}
+/** 窗外：屋里看出去，窗子是过曝的 —— 一片发白的天光，底下隐约一带树影，没有轮廓 */
 function windowView(g, S) {
   const R = rng(5);
   const sky = g.createLinearGradient(0, 0, 0, S);
-  sky.addColorStop(0, '#bcd6ee');
-  sky.addColorStop(0.55, '#f2f4ee');
-  sky.addColorStop(0.78, '#fbf6e4');
-  sky.addColorStop(1, '#e6ecd2');
+  sky.addColorStop(0, '#dfe9f2');
+  sky.addColorStop(0.5, '#f6f6f1');
+  sky.addColorStop(0.8, '#f3f1e4');
+  sky.addColorStop(1, '#d9dfca');
   g.fillStyle = sky;
   g.fillRect(0, 0, S, S);
-  g.fillStyle = 'rgba(255,255,255,0.7)';
-  for (let i = 0; i < 9; i++) ell(g, R() * S, S * (0.12 + R() * 0.4), S * (0.08 + R() * 0.1), S * (0.02 + R() * 0.02));
+  g.filter = `blur(${S * 0.03}px)`;
   for (let pass = 0; pass < 2; pass++) {
-    g.fillStyle = pass ? 'rgba(150,178,136,0.5)' : 'rgba(172,196,160,0.5)';
-    for (let i = 0; i < 40; i++) ell(g, R() * S, S * (0.86 + pass * 0.06 + R() * 0.08), S * (0.04 + R() * 0.05), S * (0.03 + R() * 0.04));
+    g.fillStyle = pass ? 'rgba(150,168,132,0.4)' : 'rgba(186,198,170,0.45)';
+    for (let i = 0; i < 26; i++) ell(g, R() * S, S * (0.9 + pass * 0.05 + R() * 0.08), S * (0.05 + R() * 0.06), S * (0.03 + R() * 0.04));
   }
+  g.filter = 'none';
 }
-
 /** 青花瓶身的花纹：横着绕瓶一圈，上下各一道边 */
 function vaseSkin(g, S) {
   g.fillStyle = '#f3f1e8';
@@ -508,20 +529,756 @@ function niche(g, S) {
   g.stroke();
 }
 
-/** 天花板心里画的天：淡蓝的天、几朵云（西洋殿堂的天顶画，极简） */
+/** 天花板心里画的天：发灰的蓝、晕开的云（天顶画，年久发暗；画的什么不知道，只画了天） */
 function skyPanel(g, S) {
   const R = rng(19);
-  const gr = g.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.7);
-  gr.addColorStop(0, '#e9eef0');
-  gr.addColorStop(1, '#a9c3db');
+  const gr = g.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.75);
+  gr.addColorStop(0, '#dcdfd6');
+  gr.addColorStop(1, '#aab8bf');
   g.fillStyle = gr;
   g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 26; i++) {
-    g.fillStyle = `rgba(255,${244 + Math.floor(R() * 10)},${226 + Math.floor(R() * 20)},${0.35 + R() * 0.3})`;
-    ell(g, R() * S, R() * S, S * (0.05 + R() * 0.09), S * (0.02 + R() * 0.03), R() * 0.6);
+  g.filter = `blur(${S * 0.035}px)`;
+  for (let i = 0; i < 22; i++) {
+    g.fillStyle = `rgba(${226 + Math.floor(R() * 14)},${214 + Math.floor(R() * 12)},${192 + Math.floor(R() * 16)},${0.3 + R() * 0.3})`;
+    ell(g, R() * S, R() * S, S * (0.06 + R() * 0.1), S * (0.025 + R() * 0.035), R() * 0.6);
+  }
+  for (let i = 0; i < 8; i++) {
+    g.fillStyle = `rgba(96,108,120,${0.12 + R() * 0.12})`;
+    ell(g, R() * S, R() * S, S * (0.08 + R() * 0.1), S * (0.03 + R() * 0.03), R() * 0.6);
+  }
+  g.filter = 'none';
+}
+
+// ---- 阴影和光斑的贴片（黑底；亮的地方是"有"，暗片取它当透明度，光斑取它直接加亮）
+function shadeBlob(g, S) {
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, S, S);
+  // 一块四边晕开的方影：中间实，往外一圈淡出（贴片比家具 / 画框大一圈，露出来的就是那圈软影）
+  g.filter = `blur(${S * 0.055}px)`;
+  g.fillStyle = '#fff';
+  g.fillRect(S * 0.17, S * 0.17, S * 0.66, S * 0.66);
+  g.filter = 'none';
+}
+/** 太阳照进来的那扇窗：白的是玻璃，暗条是窗棂（投到地上就是一格一格的光） */
+function sunWindow(g, S) {
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, S, S);
+  g.filter = `blur(${S * 0.012}px)`;
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.moveTo(S * 0.06, S * 0.97);
+  g.lineTo(S * 0.06, S * 0.3);
+  g.ellipse(S * 0.5, S * 0.3, S * 0.44, S * 0.26, 0, Math.PI, 0);
+  g.lineTo(S * 0.94, S * 0.97);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = '#000';
+  g.lineWidth = S * 0.028;
+  for (const x of [0.28, 0.5, 0.72]) {
+    g.beginPath();
+    g.moveTo(S * x, 0);
+    g.lineTo(S * x, S);
+    g.stroke();
+  }
+  for (const y of [0.2, 0.39, 0.58, 0.77]) {
+    g.beginPath();
+    g.moveTo(0, S * y);
+    g.lineTo(S, S * y);
+    g.stroke();
+  }
+  g.filter = 'none';
+}
+function shadeGrad(g, S) {
+  const gr = g.createLinearGradient(0, S, 0, 0); // 贴图下边最暗，往上淡出
+  gr.addColorStop(0, '#fff');
+  gr.addColorStop(0.18, '#b4b4b4');
+  gr.addColorStop(0.5, '#4a4a4a');
+  gr.addColorStop(1, '#000');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, S, S);
+}
+function lightPool(g, S) {
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, S, S);
+  g.filter = `blur(${S * 0.045}px)`;
+  const gr = g.createLinearGradient(0, S, 0, 0); // 下边贴着窗，最亮
+  gr.addColorStop(0.06, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.4, 'rgba(255,255,255,0.5)');
+  gr.addColorStop(0.9, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.moveTo(S * 0.26, S * 0.94);
+  g.lineTo(S * 0.74, S * 0.94);
+  g.lineTo(S * 0.9, S * 0.1);
+  g.lineTo(S * 0.1, S * 0.1);
+  g.closePath();
+  g.fill();
+  // 窗棂的影子：几道淡淡的暗条
+  g.filter = `blur(${S * 0.012}px)`;
+  g.strokeStyle = 'rgba(0,0,0,0.3)';
+  g.lineWidth = S * 0.016;
+  for (const t of [0.36, 0.5, 0.64]) {
+    g.beginPath();
+    g.moveTo(S * (0.26 + (t - 0.26) * 1), S * 0.94);
+    g.lineTo(S * (0.5 + (t - 0.5) * 1.6), S * 0.1);
+    g.stroke();
+  }
+  for (const y of [0.78, 0.6, 0.4]) {
+    g.beginPath();
+    g.moveTo(0, S * y);
+    g.lineTo(S, S * y);
+    g.stroke();
+  }
+  g.filter = 'none';
+  g.fillStyle = '#000'; // 四边收黑，贴片的边才不显
+  g.fillRect(0, 0, S, S * 0.02);
+  g.fillRect(0, S * 0.98, S, S * 0.02);
+  g.fillRect(0, 0, S * 0.02, S);
+  g.fillRect(S * 0.98, 0, S * 0.02, S);
+}
+
+/** 把画过的一格做旧：略微晕开（去掉平涂的硬边）、褪色、加织物 / 颜料的颗粒。weave：经纬纹的深浅 */
+function age(g, x, y, S, { blur = 1.1, fade = 0.3, grain = 9, weave = 0.05, tone = [150, 138, 112], seed = 3 } = {}) {
+  if (blur > 0) {
+    g.save();
+    g.globalAlpha = 0.65;
+    g.filter = `blur(${blur}px)`;
+    g.drawImage(g.canvas, x, y, S, S, x, y, S, S);
+    g.restore();
+  }
+  const im = g.getImageData(x, y, S, S);
+  const d = im.data;
+  const R = rng(seed);
+  for (let j = 0; j < S; j++) {
+    // 大块的深浅不匀（褪色不是均匀的）
+    for (let i = 0; i < S; i++) {
+      const k = (j * S + i) * 4;
+      const blot = 0.5 + 0.5 * Math.sin(i * 0.013 + Math.sin(j * 0.021) * 2.1) * Math.cos(j * 0.017 + Math.sin(i * 0.009) * 1.7);
+      const f = fade * (0.7 + 0.6 * blot);
+      const n = (R() - 0.5) * 2 * grain;
+      const wv = 1 - weave * ((i % 3 === 0 ? 1 : 0) + (j % 3 === 0 ? 0.7 : 0));
+      const lum = d[k] * 0.3 + d[k + 1] * 0.55 + d[k + 2] * 0.15;
+      for (let c = 0; c < 3; c++) {
+        let v = d[k + c] + (lum - d[k + c]) * f * 0.8; // 去饱和
+        v += (tone[c] - v) * f * 0.45; // 往旧色上靠
+        d[k + c] = Math.max(0, Math.min(255, v * wv + n));
+      }
+    }
+  }
+  g.putImageData(im, x, y);
+}
+/** 一团树：几百个小色点，上亮下暗、朝光一侧偏暖，叠出来的是一片有体积的树冠，而不是一个圆球 */
+function mass(g, R, x, base, h, w, tones, n = 260) {
+  g.strokeStyle = 'rgba(70,52,34,0.8)';
+  g.lineWidth = Math.max(0.6, w * 0.035);
+  g.beginPath();
+  g.moveTo(x, base);
+  g.quadraticCurveTo(x + w * 0.06, base - h * 0.4, x - w * 0.04, base - h * 0.7);
+  g.stroke();
+  const lobes = Array.from({ length: 5 }, () => [x + (R() - 0.5) * w * 0.7, base - h * (0.5 + R() * 0.4), w * (0.2 + R() * 0.16)]);
+  for (let i = 0; i < n; i++) {
+    const [lx, ly, lr] = lobes[Math.floor(R() * lobes.length)];
+    const a = R() * Math.PI * 2;
+    const rr = Math.sqrt(R()) * lr;
+    const px = lx + Math.cos(a) * rr;
+    const py = ly + Math.sin(a) * rr * 0.8;
+    const lit = (ly - py) / lr * 0.5 + (px - lx) / lr * -0.3 + 0.45 + (R() - 0.5) * 0.5;
+    g.fillStyle = tones[lit > 0.62 ? 2 : lit > 0.3 ? 1 : 0];
+    g.globalAlpha = 0.55 + R() * 0.4;
+    ell(g, px, py, w * (0.022 + R() * 0.03), w * (0.014 + R() * 0.02), R() * 3);
+  }
+  g.globalAlpha = 1;
+}
+
+/** 一个有明暗的人物：袍子分亮面、本色、褶子暗部三个明度，有袖、腰带、衣褶，头上发髻或笠。pose 0 站、1 坐、2 跪；face 朝左还是朝右 */
+function person(g, R, x, y, s, robe, dark, pose = 0, face = 1) {
+  const hf = [1, 0.66, 0.78][pose];
+  const wf = [1, 1.5, 1.25][pose];
+  g.save();
+  g.translate(x, y);
+  g.scale(face, 1);
+  g.rotate((R() - 0.5) * 0.14 + (pose === 2 ? 0.16 : 0));
+  g.fillStyle = 'rgba(40,36,24,0.25)';
+  ell(g, s * 0.1, 0, s * 0.44 * wf, s * 0.055);
+  const H = s * hf;
+  const gr = g.createLinearGradient(-s * 0.3 * wf, 0, s * 0.36 * wf, 0);
+  gr.addColorStop(0, robe);
+  gr.addColorStop(0.5, robe);
+  gr.addColorStop(1, dark);
+  g.fillStyle = gr;
+  g.beginPath();
+  g.moveTo(-s * 0.3 * wf, 0);
+  g.bezierCurveTo(-s * 0.32 * wf, -H * 0.45, -s * 0.2, -H * 0.8, -s * 0.13, -H * 0.98);
+  g.lineTo(s * 0.13, -H * 0.98);
+  g.bezierCurveTo(s * 0.24, -H * 0.75, s * 0.34 * wf, -H * 0.4, s * 0.38 * wf, 0);
+  g.closePath();
+  g.fill();
+  // 亮面
+  g.fillStyle = 'rgba(255,250,236,0.3)';
+  g.beginPath();
+  g.moveTo(-s * 0.26 * wf, -H * 0.04);
+  g.bezierCurveTo(-s * 0.28 * wf, -H * 0.45, -s * 0.17, -H * 0.8, -s * 0.1, -H * 0.95);
+  g.bezierCurveTo(-s * 0.1, -H * 0.6, -s * 0.16 * wf, -H * 0.3, -s * 0.14 * wf, -H * 0.04);
+  g.closePath();
+  g.fill();
+  // 衣褶
+  g.strokeStyle = dark;
+  g.lineWidth = s * 0.012;
+  for (let k = 0; k < 6; k++) {
+    const fx = (-0.2 + k * 0.1) * s * wf;
+    g.globalAlpha = 0.3 + k * 0.07;
+    g.beginPath();
+    g.moveTo(fx * 0.45, -H * 0.56);
+    g.quadraticCurveTo(fx * 0.9, -H * 0.3, fx + (R() - 0.5) * s * 0.04, -H * 0.02);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  // 下摆的镶边、腰带
+  g.strokeStyle = dark;
+  g.lineWidth = s * 0.022;
+  g.beginPath();
+  g.moveTo(-s * 0.29 * wf, -H * 0.02);
+  g.lineTo(s * 0.37 * wf, -H * 0.02);
+  g.stroke();
+  g.fillStyle = dark;
+  g.fillRect(-s * 0.19, -H * 0.6, s * 0.4, s * 0.03);
+  // 袖
+  const arm = R() * 0.9 - 0.2;
+  const hx = s * (0.27 + arm * 0.22);
+  const hy = -H * 0.98 + s * (0.36 - arm * 0.3);
+  g.lineCap = 'round';
+  g.strokeStyle = dark;
+  g.lineWidth = s * 0.115;
+  g.beginPath();
+  g.moveTo(s * 0.1, -H * 0.98 + s * 0.1);
+  g.quadraticCurveTo(s * 0.27, -H * 0.98 + s * 0.26, hx, hy);
+  g.stroke();
+  g.strokeStyle = robe;
+  g.lineWidth = s * 0.085;
+  g.stroke();
+  g.fillStyle = '#e6c8aa';
+  ell(g, hx + s * 0.03, hy, s * 0.032, s * 0.03);
+  // 头
+  const hY = -H * 0.98 - s * 0.12;
+  ell(g, s * 0.02, hY, s * 0.09, s * 0.11);
+  g.fillStyle = 'rgba(180,128,100,0.45)';
+  ell(g, -s * 0.03, hY + s * 0.01, s * 0.04, s * 0.08);
+  g.fillStyle = '#2c2420';
+  if (R() > 0.45) {
+    g.beginPath();
+    g.ellipse(-s * 0.005, hY - s * 0.03, s * 0.1, s * 0.1, 0, Math.PI * 0.95, Math.PI * 2.1);
+    g.fill();
+    ell(g, -s * 0.03, hY - s * 0.15, s * 0.04, s * 0.045);
+  } else {
+    g.fillStyle = '#b09458';
+    g.beginPath();
+    g.moveTo(-s * 0.2, hY - s * 0.06);
+    g.quadraticCurveTo(0, hY - s * 0.3, s * 0.22, hY - s * 0.06);
+    g.closePath();
+    g.fill();
+    g.fillStyle = 'rgba(90,70,30,0.4)';
+    g.beginPath();
+    g.moveTo(0, hY - s * 0.19);
+    g.quadraticCurveTo(s * 0.12, hY - s * 0.16, s * 0.22, hY - s * 0.06);
+    g.lineTo(0, hY - s * 0.06);
+    g.fill();
+  }
+  g.restore();
+}
+/** 给一张画罩一层"手画"的不匀：几百个很淡的明暗色斑，打散大片平涂，再整体虚一点 */
+function painterly(g, x, y, S, seed, { n = 260, amp = 0.07, blur = 1.2 } = {}) {
+  const R = rng(seed);
+  const [t, tg] = canvas(S);
+  tg.filter = `blur(${blur}px)`;
+  tg.drawImage(g.canvas, x, y, S, S, 0, 0, S, S);
+  tg.filter = `blur(${S * 0.012}px)`;
+  for (let i = 0; i < n; i++) {
+    tg.fillStyle = R() > 0.5 ? `rgba(255,246,224,${amp * R()})` : `rgba(40,30,20,${amp * 1.3 * R()})`;
+    ell(tg, R() * S, R() * S, S * (0.02 + R() * 0.07), S * (0.012 + R() * 0.04), R() * 3);
+  }
+  tg.filter = 'none';
+  g.drawImage(t, x, y);
+}
+// ---------------------------------------------------------------- 按史料补的几张画
+/**
+ * 挂毯：布歇《中国组画》的路数（洛可可）—— 大片浅亮的天，粉、浅蓝、米黄的调子，近处几个大人物，棕榈、华盖、伞、瓷瓶，
+ * 四边织成一圈仿镀金画框。1783 年时才织成二十来年，颜色是鲜的。六幅各画什么、构图怎样，这里只取其大意，不是摹本
+ */
+function boucher(g, S, seed, pal) {
+  const R = rng(seed);
+  const m = S * 0.075;
+  // 仿金框的边
+  const fr = g.createLinearGradient(0, 0, S, S);
+  fr.addColorStop(0, '#c9a55a');
+  fr.addColorStop(0.5, '#e4c888');
+  fr.addColorStop(1, '#b08c44');
+  g.fillStyle = fr;
+  g.fillRect(0, 0, S, S);
+  g.strokeStyle = 'rgba(90,62,24,0.55)';
+  g.lineWidth = S * 0.006;
+  g.strokeRect(m * 0.25, m * 0.25, S - m * 0.5, S - m * 0.5);
+  g.strokeRect(m * 0.8, m * 0.8, S - m * 1.6, S - m * 1.6);
+  g.fillStyle = 'rgba(255,240,200,0.5)';
+  for (let i = 0; i < 44; i++) {
+    const t = i / 44;
+    const k = Math.floor(t * 4);
+    const u = (t * 4 - k) * (S - m);
+    const [x, y] = k === 0 ? [m / 2 + u, m / 2] : k === 1 ? [S - m / 2, m / 2 + u] : k === 2 ? [S - m / 2 - u, S - m / 2] : [m / 2, S - m / 2 - u];
+    ell(g, x, y, S * 0.012, S * 0.007, (k * Math.PI) / 2);
+  }
+  g.save();
+  g.beginPath();
+  g.rect(m, m, S - 2 * m, S - 2 * m);
+  g.clip();
+  const hz = S * (0.44 + R() * 0.04);
+  const sky = g.createLinearGradient(0, m, 0, hz);
+  sky.addColorStop(0, pal.sky[0]);
+  sky.addColorStop(1, pal.sky[1]);
+  g.fillStyle = sky;
+  g.fillRect(0, 0, S, hz);
+  g.fillStyle = 'rgba(255,250,240,0.6)';
+  for (let i = 0; i < 7; i++) for (let k = 0; k < 6; k++) ell(g, ((i * 0.17 + 0.1) % 1) * S + (R() - 0.5) * S * 0.1, m + S * (0.04 + (i % 3) * 0.06) + (R() - 0.5) * S * 0.03, S * (0.03 + R() * 0.04), S * (0.012 + R() * 0.012));
+  // 远处：一带淡山，一座塔
+  g.fillStyle = pal.hill;
+  g.beginPath();
+  g.moveTo(0, hz);
+  for (let x = 0; x <= S; x += S / 10) g.lineTo(x, hz - S * (0.03 + R() * 0.08));
+  g.lineTo(S, hz);
+  g.fill();
+  const tx = S * (0.7 + R() * 0.12);
+  for (let k = 0; k < 4; k++) {
+    g.fillStyle = '#c9c0b0';
+    g.fillRect(tx - S * (0.02 - k * 0.003), hz - S * (0.04 + k * 0.035), S * (0.04 - k * 0.006), S * 0.03);
+    g.fillStyle = '#9c8a80';
+    g.beginPath();
+    g.moveTo(tx - S * (0.036 - k * 0.004), hz - S * (0.065 + k * 0.035));
+    g.lineTo(tx + S * (0.036 - k * 0.004), hz - S * (0.065 + k * 0.035));
+    g.lineTo(tx + S * (0.02 - k * 0.003), hz - S * (0.078 + k * 0.035));
+    g.lineTo(tx - S * (0.02 - k * 0.003), hz - S * (0.078 + k * 0.035));
+    g.fill();
+  }
+  const gr = g.createLinearGradient(0, hz, 0, S);
+  gr.addColorStop(0, pal.ground[0]);
+  gr.addColorStop(1, pal.ground[1]);
+  g.fillStyle = gr;
+  g.fillRect(0, hz, S, S - hz);
+  // 两边的树压进画面，棕榈从后头伸出来
+  mass(g, R, S * 0.1, hz + S * 0.16, S * 0.6, S * 0.42, pal.leaf, 520);
+  mass(g, R, S * 0.92, hz + S * 0.12, S * 0.5, S * 0.34, pal.leaf, 420);
+  const palm = (x, base, h) => {
+    g.strokeStyle = '#8a6a48';
+    g.lineWidth = S * 0.013;
+    g.beginPath();
+    g.moveTo(x, base);
+    g.quadraticCurveTo(x + h * 0.16, base - h * 0.5, x + h * 0.05, base - h);
+    g.stroke();
+    for (let i = 0; i < 11; i++) {
+      const a = -Math.PI * (0.02 + (i / 10) * 0.96);
+      const ex = x + h * 0.05 + Math.cos(a) * h * 0.4;
+      const ey = base - h + Math.sin(a) * h * 0.14 + h * 0.14;
+      for (let k = 0; k < 3; k++) {
+        g.strokeStyle = pal.leaf[k];
+        g.lineWidth = S * (0.012 - k * 0.003);
+        g.beginPath();
+        g.moveTo(x + h * 0.05, base - h);
+        g.quadraticCurveTo(x + h * 0.05 + Math.cos(a) * h * 0.28, base - h + Math.sin(a) * h * 0.32 - k * S * 0.004, ex, ey);
+        g.stroke();
+      }
+    }
+  };
+  palm(S * (0.24 + R() * 0.06), hz + S * 0.14, S * 0.5);
+  // 伞盖：一把大伞斜撑在人物头上，边上一圈流苏
+  const cx = S * (0.5 + (R() - 0.5) * 0.1);
+  const uy = hz - S * 0.16;
+  g.strokeStyle = '#7c6240';
+  g.lineWidth = S * 0.009;
+  g.beginPath();
+  g.moveTo(cx + S * 0.05, uy);
+  g.lineTo(cx + S * 0.13, hz + S * 0.3);
+  g.stroke();
+  const ug = g.createLinearGradient(cx - S * 0.2, 0, cx + S * 0.24, 0);
+  ug.addColorStop(0, pal.tent[1]);
+  ug.addColorStop(0.5, pal.tent[0]);
+  ug.addColorStop(1, pal.tentDark);
+  g.fillStyle = ug;
+  g.beginPath();
+  g.moveTo(cx - S * 0.2, uy + S * 0.05);
+  g.quadraticCurveTo(cx - S * 0.02, uy - S * 0.13, cx + S * 0.05, uy - S * 0.1);
+  g.quadraticCurveTo(cx + S * 0.2, uy - S * 0.07, cx + S * 0.26, uy + S * 0.06);
+  g.quadraticCurveTo(cx + S * 0.03, uy - S * 0.0, cx - S * 0.2, uy + S * 0.05);
+  g.fill();
+  g.strokeStyle = pal.tentDark;
+  g.lineWidth = S * 0.004;
+  for (let k = 0; k < 7; k++) {
+    g.beginPath();
+    g.moveTo(cx + S * 0.05, uy - S * 0.1);
+    g.lineTo(cx - S * 0.2 + (k / 6) * S * 0.46, uy + S * 0.055 - Math.sin((k / 6) * Math.PI) * S * 0.035);
+    g.stroke();
+  }
+  g.fillStyle = pal.tentDark;
+  for (let k = 0; k <= 22; k++) ell(g, cx - S * 0.2 + (k / 22) * S * 0.46, uy + S * 0.062 - Math.sin((k / 22) * Math.PI) * S * 0.035, S * 0.004, S * 0.012);
+  // 人物：沿对角线前后叠着的一组 —— 后头站的，中间坐的，前头跪的，朝向各不相同
+  const by = hz + S * 0.2;
+  const grp = [
+    [-0.2, -0.02, 0.24, 0, 1], [0.2, -0.04, 0.25, 0, -1], [-0.04, 0.0, 0.26, 0, 1],
+    [0.08, 0.1, 0.3, 1, -1], [-0.16, 0.16, 0.3, 2, 1], [0.24, 0.2, 0.28, 2, -1],
+  ];
+  // 坐的人底下一张矮榻
+  g.fillStyle = '#8c5a48';
+  g.fillRect(cx - S * 0.06, by + S * 0.06, S * 0.3, S * 0.05);
+  g.fillStyle = '#c8a05c';
+  g.fillRect(cx - S * 0.06, by + S * 0.06, S * 0.3, S * 0.008);
+  grp.forEach(([dx, dy, fs, pose, face], i) => person(g, R, cx + dx * S + (R() - 0.5) * S * 0.03, by + dy * S, fs * S, pal.robe[i % pal.robe.length], pal.dark[i % pal.dark.length], pose, face));
+  // 前景：矮几上的瓷瓶和果盘、地上的花
+  const kx = S * (0.7 + R() * 0.06);
+  const ky = S * 0.84;
+  g.fillStyle = '#6c4634';
+  g.fillRect(kx - S * 0.09, ky, S * 0.18, S * 0.012);
+  g.fillRect(kx - S * 0.08, ky, S * 0.01, S * 0.05);
+  g.fillRect(kx + S * 0.07, ky, S * 0.01, S * 0.05);
+  const vg = g.createLinearGradient(kx - S * 0.07, 0, kx - S * 0.01, 0);
+  vg.addColorStop(0, '#f6f3ea');
+  vg.addColorStop(1, '#b4bcc4');
+  g.fillStyle = vg;
+  ell(g, kx - S * 0.04, ky - S * 0.04, S * 0.026, S * 0.04);
+  g.fillRect(kx - S * 0.05, ky - S * 0.09, S * 0.02, S * 0.02);
+  g.fillStyle = '#6484ac';
+  for (let k = 0; k < 5; k++) ell(g, kx - S * 0.04 + (R() - 0.5) * S * 0.03, ky - S * 0.04 + (R() - 0.5) * S * 0.05, S * 0.006, S * 0.004, R() * 3);
+  g.fillStyle = '#c8b078';
+  g.beginPath();
+  g.ellipse(kx + S * 0.04, ky - S * 0.012, S * 0.04, S * 0.014, 0, 0, Math.PI);
+  g.fill();
+  for (let k = 0; k < 5; k++) {
+    g.fillStyle = ['#d89870', '#e4c070', '#c87868'][k % 3];
+    ell(g, kx + S * (0.02 + k * 0.01), ky - S * (0.02 + (k % 2) * 0.012), S * 0.011, S * 0.011);
+  }
+  for (let i = 0; i < 60; i++) {
+    const fx = m + R() * (S - 2 * m);
+    const fy = S - m - R() * S * 0.11;
+    g.fillStyle = pal.leaf[i % 3];
+    ell(g, fx, fy + S * 0.012, S * 0.014, S * 0.005, R() * 3);
+    if (i % 2) flower(g, fx, fy, S * (0.007 + R() * 0.007), pal.flower[i % pal.flower.length], '#e8d28a');
+  }
+  g.restore();
+}
+/** 通景画的一间墙：画出来的两根柱子、一道券、一带栏杆，栏杆外头是园子 —— 天、远山、树、一座亭子。画的什么档案没说（仿倦勤斋通景画的路数），是我配的 */
+function tongjingWall(g, S) {
+  const R = rng(41);
+  const hz = S * 0.62;
+  const sky = g.createLinearGradient(0, 0, 0, hz);
+  sky.addColorStop(0, '#a4c6e6');
+  sky.addColorStop(0.7, '#d8e6ea');
+  sky.addColorStop(1, '#e9e2cc');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, S, hz);
+  g.filter = `blur(${S * 0.014}px)`;
+  g.fillStyle = 'rgba(255,252,244,0.7)';
+  for (let i = 0; i < 7; i++) ell(g, R() * S, S * (0.1 + R() * 0.3), S * (0.08 + R() * 0.1), S * (0.02 + R() * 0.025));
+  g.fillStyle = '#a9bcc4';
+  g.beginPath();
+  g.moveTo(0, hz);
+  for (let x = 0; x <= S; x += S / 10) g.lineTo(x, hz - S * (0.04 + R() * 0.1));
+  g.lineTo(S, hz);
+  g.fill();
+  g.filter = `blur(${S * 0.004}px)`;
+  for (let i = 0; i < 9; i++) mass(g, R, S * (0.1 + i * 0.1 + (R() - 0.5) * 0.06), hz + S * 0.02, S * (0.14 + R() * 0.1), S * (0.16 + R() * 0.08), ['#5c7c5c', '#86a070', '#b4c088'], 160);
+  for (let i = 0; i < 3; i++) mass(g, R, S * [0.2, 0.84, 0.36][i], hz + S * 0.07, S * (0.3 + R() * 0.08), S * 0.26, ['#3e6040', '#648850', '#a0b468'], 300);
+  // 亭子：攒尖顶、四根柱
+  const px = S * 0.56;
+  g.fillStyle = '#d4ccba';
+  for (const dx of [-0.045, -0.015, 0.015, 0.045]) g.fillRect(px + S * dx - S * 0.004, hz - S * 0.1, S * 0.008, S * 0.1);
+  g.fillStyle = '#8a9498';
+  g.beginPath();
+  g.moveTo(px - S * 0.08, hz - S * 0.095);
+  g.quadraticCurveTo(px - S * 0.03, hz - S * 0.12, px, hz - S * 0.19);
+  g.quadraticCurveTo(px + S * 0.03, hz - S * 0.12, px + S * 0.08, hz - S * 0.095);
+  g.closePath();
+  g.fill();
+  g.filter = 'none';
+  // 地：草地、一条甬路
+  const gd = g.createLinearGradient(0, hz, 0, S);
+  gd.addColorStop(0, '#93a274');
+  gd.addColorStop(1, '#6f8458');
+  g.fillStyle = gd;
+  g.fillRect(0, hz, S, S - hz);
+  g.fillStyle = '#cfc6ae';
+  g.beginPath();
+  g.moveTo(px - S * 0.02, hz);
+  g.lineTo(px + S * 0.02, hz);
+  g.lineTo(S * 0.72, S);
+  g.lineTo(S * 0.34, S);
+  g.closePath();
+  g.fill();
+  // 栏杆：汉白玉的宝瓶栏杆
+  const by = S * 0.8;
+  const stone = (x, y, w, h) => {
+    const sg = g.createLinearGradient(x, 0, x + w, 0);
+    sg.addColorStop(0, '#f1ece0');
+    sg.addColorStop(0.6, '#ddd6c6');
+    sg.addColorStop(1, '#b9b1a0');
+    g.fillStyle = sg;
+    g.fillRect(x, y, w, h);
+  };
+  for (let i = 0; i < 9; i++) {
+    const bx = S * (0.13 + i * 0.0925);
+    const sg = g.createLinearGradient(bx - S * 0.02, 0, bx + S * 0.02, 0);
+    sg.addColorStop(0, '#f1ece0');
+    sg.addColorStop(1, '#a9a190');
+    g.fillStyle = sg;
+    ell(g, bx, by + S * 0.085, S * 0.02, S * 0.045);
+    g.fillRect(bx - S * 0.008, by + S * 0.02, S * 0.016, S * 0.13);
+  }
+  g.fillStyle = '#e6dfd0';
+  g.fillRect(0, by, S, S * 0.028);
+  g.fillStyle = '#c9c1b0';
+  g.fillRect(0, by + S * 0.028, S, S * 0.008);
+  g.fillStyle = '#d8d0c0';
+  g.fillRect(0, S * 0.945, S, S * 0.055);
+  // 两边的柱子、顶上的券（相邻两间拼起来就是一排券廊）
+  for (const sx of [0, 1]) {
+    const x = sx ? S * 0.925 : 0;
+    stone(x, 0, S * 0.075, S);
+    g.fillStyle = 'rgba(80,70,54,0.35)';
+    g.fillRect(sx ? x : x + S * 0.07, 0, S * 0.005, S);
+    // 柱头：几道线脚一层层挑出来；柱础：一个方墩加一道圆线
+    for (let k = 0; k < 4; k++) {
+      const w = S * (0.08 + k * 0.006);
+      const xx = sx ? S - w : 0;
+      stone(xx, S * (0.232 - k * 0.012), w, S * 0.011);
+      g.fillStyle = 'rgba(70,60,44,0.45)';
+      g.fillRect(xx, S * (0.243 - k * 0.012) - 1, w, 1.2);
+    }
+    stone(sx ? S * 0.905 : 0, S * 0.9, S * 0.095, S * 0.1);
+    g.fillStyle = 'rgba(70,60,44,0.45)';
+    g.fillRect(sx ? S * 0.905 : 0, S * 0.9, S * 0.095, 1.5);
+    g.fillStyle = 'rgba(255,252,240,0.5)';
+    g.fillRect(sx ? S * 0.925 : 0, 0, S * 0.012, S * 0.9);
+  }
+  g.fillStyle = '#ddd6c6';
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(S, 0);
+  g.lineTo(S, S * 0.22);
+  g.lineTo(S * 0.925, S * 0.22);
+  g.ellipse(S / 2, S * 0.22, S * 0.425, S * 0.15, 0, 0, Math.PI, true);
+  g.lineTo(0, S * 0.22);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = 'rgba(90,80,62,0.5)';
+  g.lineWidth = S * 0.006;
+  g.beginPath();
+  g.ellipse(S / 2, S * 0.22, S * 0.425, S * 0.15, 0, 0, Math.PI, true);
+  g.stroke();
+  // 券脸上两道线脚、正中一块券心石、顶上一道檐
+  g.beginPath();
+  g.ellipse(S / 2, S * 0.22, S * 0.445, S * 0.168, 0, 0, Math.PI, true);
+  g.stroke();
+  g.fillStyle = '#cfc7b4';
+  g.beginPath();
+  g.moveTo(S * 0.475, S * 0.035);
+  g.lineTo(S * 0.525, S * 0.035);
+  g.lineTo(S * 0.515, S * 0.085);
+  g.lineTo(S * 0.485, S * 0.085);
+  g.fill();
+  g.stroke();
+  stone(0, 0, S, S * 0.02);
+  g.fillStyle = 'rgba(70,60,44,0.5)';
+  g.fillRect(0, S * 0.02, S, 1.5);
+}
+
+/** 通景画的天花：一架竹篱，爬满藤萝，花穗垂下来，篱缝里是天（倦勤斋的平顶就是这样画的；这几座楼画的什么没有记载） */
+function tongjingCeil(g, S) {
+  const R = rng(43);
+  g.fillStyle = '#b4d0e6';
+  g.fillRect(0, 0, S, S);
+  g.filter = `blur(${S * 0.03}px)`;
+  for (let i = 0; i < 14; i++) {
+    g.fillStyle = R() > 0.5 ? 'rgba(244,246,240,0.55)' : 'rgba(140,180,214,0.4)';
+    ell(g, R() * S, R() * S, S * 0.2, S * 0.12, R() * 3);
+  }
+  g.filter = 'none';
+  // 竹篱：正的方格，每根竹子一边亮一边暗
+  const n = 3;
+  for (const horiz of [0, 1]) {
+    for (let i = 0; i < n; i++) {
+      const o = ((i + 0.5) * S) / n;
+      const w = S * 0.03;
+      const gr = horiz ? g.createLinearGradient(0, o - w / 2, 0, o + w / 2) : g.createLinearGradient(o - w / 2, 0, o + w / 2, 0);
+      gr.addColorStop(0, '#8a7a50');
+      gr.addColorStop(0.4, '#c8b884');
+      gr.addColorStop(1, '#6a5c3a');
+      g.fillStyle = gr;
+      if (horiz) g.fillRect(0, o - w / 2, S, w);
+      else g.fillRect(o - w / 2, 0, w, S);
+      // 竹节
+      g.fillStyle = 'rgba(70,58,30,0.6)';
+      for (let k = 0; k < 7; k++) {
+        const p = ((k + 0.3 + i * 0.37) % 7) * (S / 7);
+        if (horiz) g.fillRect(p, o - w / 2, S * 0.004, w);
+        else g.fillRect(o - w / 2, p, w, S * 0.004);
+      }
+    }
+  }
+  // 交叉的地方用篾条绑着
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = ((i + 0.5) * S) / n;
+    const y = ((j + 0.5) * S) / n;
+    g.strokeStyle = '#7a643c';
+    g.lineWidth = S * 0.005;
+    for (const d of [-1, 0, 1]) {
+      g.beginPath();
+      g.moveTo(x - S * 0.02 + d * S * 0.006, y - S * 0.02);
+      g.lineTo(x + S * 0.02 + d * S * 0.006, y + S * 0.02);
+      g.moveTo(x + S * 0.02 + d * S * 0.006, y - S * 0.02);
+      g.lineTo(x - S * 0.02 + d * S * 0.006, y + S * 0.02);
+      g.stroke();
+    }
+  }
+  // 藤：几根沿着篱走的老藤，叶子一簇一簇长在藤上，花穗挂在叶簇底下
+  const tones = ['#4a6a3c', '#6c8c48', '#a4b85c'];
+  const wrap = (fn) => {
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+      g.save();
+      g.translate(ox, oy);
+      fn();
+      g.restore();
+    }
+  };
+  for (let v = 0; v < 20; v++) {
+    // 叶簇长在竹竿上
+    const on = (Math.floor(R() * n) + 0.5) * (S / n) + (R() - 0.5) * S * 0.05;
+    const al = R() * S;
+    const cx = v % 2 ? on : al;
+    const cy = v % 2 ? al : on;
+    const rr = S * (0.05 + R() * 0.05);
+    const seed = 100 + v;
+    wrap(() => {
+      const Q = rng(seed);
+      for (let i = 0; i < 46; i++) {
+        const a = Q() * Math.PI * 2;
+        const d = Math.sqrt(Q()) * rr;
+        g.fillStyle = tones[Math.floor(Q() * 3)];
+        g.globalAlpha = 0.7 + Q() * 0.3;
+        ell(g, cx + Math.cos(a) * d * 1.5, cy + Math.sin(a) * d, S * (0.011 + Q() * 0.008), S * (0.005 + Q() * 0.004), a + 0.6);
+      }
+      g.globalAlpha = 1;
+      const nr = 3 + Math.floor(Q() * 3);
+      for (let r = 0; r < nr; r++) {
+        const fx = cx + (Q() - 0.5) * rr * 2;
+        const fy = cy + (Q() - 0.2) * rr;
+        for (let k = 0; k < 16; k++) {
+          g.fillStyle = k % 3 ? '#a488cc' : '#d0c0e8';
+          const t = 1 - k / 18;
+          ell(g, fx + (Q() - 0.5) * S * 0.022 * t, fy + k * S * 0.0075, S * 0.01 * t, S * 0.0075 * t);
+        }
+      }
+    });
+  }
+  g.filter = 'none';
+}
+/** 西洋瓷花尊（【文献】海晏堂的陈设里有"西洋瓷花尊"）：色地、开光里画花、描金 —— 塞夫尔那一路，是我配的 */
+function euroVase(g, S) {
+  const R = rng(47);
+  const gd = g.createLinearGradient(0, 0, 0, S);
+  gd.addColorStop(0, '#2f6f86');
+  gd.addColorStop(1, '#27586e');
+  g.fillStyle = gd;
+  g.fillRect(0, 0, S, S);
+  const gold = '#d9b660';
+  g.fillStyle = gold;
+  for (const y of [0.04, 0.2, 0.86, 0.95]) g.fillRect(0, S * y, S, S * 0.018);
+  for (const cx of [0.25, 0.75]) {
+    g.fillStyle = gold;
+    ell(g, S * cx, S * 0.53, S * 0.185, S * 0.27);
+    g.fillStyle = '#f3efe4';
+    ell(g, S * cx, S * 0.53, S * 0.165, S * 0.25);
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = ['#5c7c4a', '#7a9a5a'][i % 2];
+      ell(g, S * cx + (R() - 0.5) * S * 0.2, S * 0.56 + (R() - 0.5) * S * 0.28, S * 0.025, S * 0.01, R() * 3);
+    }
+    for (let i = 0; i < 9; i++) flower(g, S * cx + (R() - 0.5) * S * 0.17, S * 0.5 + (R() - 0.5) * S * 0.26, S * (0.025 + R() * 0.02), ['#d47a8c', '#e8b4bc', '#c8a0d0', '#e8d48a'][i % 4], '#f0e0a0');
+  }
+  g.strokeStyle = gold;
+  g.lineWidth = S * 0.006;
+  for (const cx of [0, 0.5, 1]) {
+    for (let k = 0; k < 5; k++) {
+      g.beginPath();
+      g.arc(S * cx, S * (0.3 + k * 0.11), S * 0.03, 0, Math.PI * 1.5);
+      g.stroke();
+    }
   }
 }
 
+/** 一块锦：浅地子上一排排团花，花和地差得不多（用的时候再染色：明黄的绣褥、藕色的洋锦） */
+function brocade(g, S) {
+  g.fillStyle = '#e4dfd2';
+  g.fillRect(0, 0, S, S);
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const x = ((i + 0.5 + (j % 2) * 0.5) % n) * (S / n);
+      const y = (j + 0.5) * (S / n);
+      const r = S / n / 2.7;
+      for (const ox of [-S, 0, S]) {
+        flower(g, x + ox, y, r, 'rgba(246,242,230,0.9)', 'rgba(150,120,90,0.45)', 8);
+        flower(g, x + ox, y, r * 0.5, 'rgba(190,176,140,0.55)', 'rgba(120,130,150,0.5)', 6);
+        g.strokeStyle = 'rgba(150,134,100,0.4)';
+        g.lineWidth = S * 0.003;
+        for (let k = 0; k < 4; k++) {
+          g.beginPath();
+          g.arc(x + ox + Math.cos((k * Math.PI) / 2 + 0.8) * r * 1.3, y + Math.sin((k * Math.PI) / 2 + 0.8) * r * 1.3, r * 0.45, k * 1.57, k * 1.57 + 3);
+          g.stroke();
+        }
+      }
+    }
+  }
+}
+/** 绢地上的人物画（【文献】方外观楼上四扇挂屏，贴王致诚画的人物绢画；画的是谁、什么样没有记载） */
+function figureSilk(g, S) {
+  const R = rng(53);
+  const silk = g.createLinearGradient(0, 0, 0, S);
+  silk.addColorStop(0, '#d8cba8');
+  silk.addColorStop(1, '#c9b98e');
+  g.fillStyle = silk;
+  g.fillRect(0, 0, S, S);
+  g.filter = `blur(${S * 0.004}px)`;
+  mass(g, R, S * 0.22, S * 0.86, S * 0.7, S * 0.5, ['#5a6a4a', '#74845a', '#96a06c'], 300);
+  g.fillStyle = 'rgba(120,130,96,0.5)';
+  g.fillRect(0, S * 0.84, S, S * 0.16);
+  person(g, R, S * 0.6, S * 0.92, S * 0.5, '#a8646c', '#5c3038');
+  g.filter = 'none';
+  g.strokeStyle = 'rgba(70,52,30,0.6)';
+  g.lineWidth = S * 0.012;
+  g.strokeRect(S * 0.03, S * 0.03, S * 0.94, S * 0.94);
+}
+
+/** 一幅西洋油画的风景（【文献】谐奇趣有"油画挂屏"，画的什么没有记载）：暗的树、亮的天、一带水，罩着发黄的光油 */
+function oilLandscape(g, S) {
+  const R = rng(59);
+  const sky = g.createLinearGradient(0, 0, 0, S * 0.6);
+  sky.addColorStop(0, '#6f8a9c');
+  sky.addColorStop(1, '#e0cfa2');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, S, S);
+  g.filter = `blur(${S * 0.01}px)`;
+  g.fillStyle = 'rgba(245,236,210,0.7)';
+  for (let i = 0; i < 6; i++) ell(g, R() * S, S * (0.12 + R() * 0.3), S * (0.1 + R() * 0.1), S * 0.03);
+  g.fillStyle = '#7c8c7c';
+  g.fillRect(0, S * 0.56, S, S * 0.08);
+  g.fillStyle = '#a8b4a4';
+  g.fillRect(0, S * 0.62, S, S * 0.12);
+  g.fillStyle = '#4a4630';
+  g.fillRect(0, S * 0.74, S, S * 0.26);
+  g.filter = `blur(${S * 0.005}px)`;
+  mass(g, R, S * 0.2, S * 0.84, S * 0.8, S * 0.5, ['#23301f', '#35442a', '#57603a'], 420);
+  mass(g, R, S * 0.86, S * 0.8, S * 0.55, S * 0.36, ['#27341f', '#3a482c', '#5c643c'], 300);
+  g.filter = 'none';
+  const v = g.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S * 0.75);
+  v.addColorStop(0, 'rgba(60,40,10,0.05)');
+  v.addColorStop(1, 'rgba(40,26,8,0.55)');
+  g.fillStyle = v;
+  g.fillRect(0, 0, S, S);
+}
 function finish(cv, { repeat = false } = {}) {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -553,19 +1310,51 @@ export function makeInteriorArt(T = 512) {
     c: { border: '#5a4a24', sky: ['#b4c8cf', '#eadcbc'], hill: ['#7f98a6', '#6f8c78'], ground: ['#7f9460', '#56703f'], leaf: ['#274436', '#44684a', '#789a5e'], flower: ['#c97a8a', '#e6d090', '#a8c0d8'], roof: '#9a5a4a' },
     d: { border: '#4c2c4a', sky: ['#bfd0dc', '#f2e2c4'], hill: ['#93a4b4', '#8a9c80'], ground: ['#8c9c66', '#637642'], leaf: ['#30493a', '#507046', '#88a058'], flower: ['#dca0b0', '#ecdca0', '#9fb6d6'], roof: '#70608a' },
   };
-  at(ART_TILES.tapA, () => tapestry(g, T, 11, P.a));
-  at(ART_TILES.tapB, () => tapestry(g, T, 24, P.b));
-  at(ART_TILES.tapC, () => tapestry(g, T, 37, P.c));
-  at(ART_TILES.tapD, () => tapestry(g, T, 52, P.d));
-  at(ART_TILES.carpetRed, () => carpet(g, T, { border: '#2a2f55', field: '#8e2f2a', line: '#d8bd7a', motif: '#e3d3a4', leaf: '#3f6a52', corner: '#33507c', medal: '#33507c' }));
+  const BP = [
+    { sky: ['#a8c6e0', '#f3e6cf'], hill: '#b9c9d2', ground: ['#c9cf9c', '#a9b47c'], leaf: ['#5f8458', '#86a66a', '#b4c486'], tent: ['#d49a9c', '#f0e4cc'], tentDark: '#9c5c64', robe: ['#e0a0a4', '#86a6c8', '#e8d090', '#c0a4cc', '#ece8dc'], dark: ['#a86068', '#4c6a90', '#a88c48', '#806490', '#a8a090'], flower: ['#e58a94', '#f4f0e6', '#9ab6dc'] },
+    { sky: ['#b4cfe4', '#f6ead4'], hill: '#c2cfd0', ground: ['#d2cc9a', '#b2ae78'], leaf: ['#64885c', '#8caa6c', '#bcc888'], tent: ['#8ca8c8', '#eee6d2'], tentDark: '#4c6c90', robe: ['#e8cc84', '#d8949a', '#8cae9e', '#ece8de', '#b49cc4'], dark: ['#a48844', '#9c5c64', '#507464', '#a8a090', '#74608c'], flower: ['#f0c070', '#f4f0e6', '#e0909c'] },
+    { sky: ['#a0c0dc', '#f0e2c8'], hill: '#b2c4cc', ground: ['#c4cc98', '#a2b078'], leaf: ['#587e56', '#80a068', '#aec084'], tent: ['#dcbc74', '#f0e6cc'], tentDark: '#a08440', robe: ['#88a8cc', '#e0a0a4', '#ece8dc', '#e0c880', '#9cbca4'], dark: ['#4c6c94', '#a0646a', '#a8a090', '#a08840', '#5c8068'], flower: ['#e890a0', '#f0e8a0', '#a4bce0'] },
+    { sky: ['#b0cade', '#f4e8d2'], hill: '#bccacc', ground: ['#ccca96', '#aeb07a'], leaf: ['#608458', '#88a468', '#b6c486'], tent: ['#bc9cbc', '#efe6d4'], tentDark: '#7c5c84', robe: ['#ece8dc', '#dc989e', '#84a4c4', '#e4cc84', '#cca0ae'], dark: ['#a8a090', '#9c5c66', '#486890', '#a48c48', '#90606c'], flower: ['#d898c0', '#f4f0e6', '#f0c878'] },
+  ];
+  at(ART_TILES.tapA, () => boucher(g, T, 11, BP[0]));
+  at(ART_TILES.tapB, () => boucher(g, T, 24, BP[1]));
+  at(ART_TILES.tapC, () => boucher(g, T, 37, BP[2]));
+  at(ART_TILES.tapD, () => boucher(g, T, 52, BP[3]));
+  at(ART_TILES.tjWall, () => tongjingWall(g, T));
+  at(ART_TILES.tjCeil, () => tongjingCeil(g, T));
+  at(ART_TILES.euroVase, () => euroVase(g, T));
+  at(ART_TILES.brocade, () => brocade(g, T));
+  at(ART_TILES.figSilk, () => figureSilk(g, T));
+  at(ART_TILES.oil, () => oilLandscape(g, T));  at(ART_TILES.carpetRed, () => carpet(g, T, { border: '#2a2f55', field: '#8e2f2a', line: '#d8bd7a', motif: '#e3d3a4', leaf: '#3f6a52', corner: '#33507c', medal: '#33507c' }));
   at(ART_TILES.carpetBlue, () => carpet(g, T, { border: '#6e2c28', field: '#2f4674', line: '#d8c48a', motif: '#e9dcb4', leaf: '#8fae8a', corner: '#8e3a32', medal: '#8e3a32' }));
   at(ART_TILES.carpetGreen, () => carpet(g, T, { border: '#7a2f2a', field: '#2f5c4c', line: '#dcc890', motif: '#efe2bc', leaf: '#c08a4a', corner: '#243f5c', medal: '#243f5c' }));
   at(ART_TILES.screen, () => screenPanel(g, T));
   at(ART_TILES.window, () => windowView(g, T));
   at(ART_TILES.vase, () => vaseSkin(g, T));
   at(ART_TILES.rose, () => ceilingRose(g, T));
-  at(ART_TILES.niche, () => niche(g, T));
+  at(ART_TILES.sunwin, () => sunWindow(g, T));
   at(ART_TILES.sky, () => skyPanel(g, T));
+  at(ART_TILES.shadeBlob, () => shadeBlob(g, T));
+  at(ART_TILES.shadeGrad, () => shadeGrad(g, T));
+  at(ART_TILES.pool, () => lightPool(g, T));
+  // 做旧：挂毯（羊毛织的，褪色、有经纬）、地毯、屏风、天顶画
+  const cell = (i) => [(i % ART_GRID) * T, Math.floor(i / ART_GRID) * T];
+  for (const i of [ART_TILES.tapA, ART_TILES.tapB, ART_TILES.tapC, ART_TILES.tapD]) age(g, ...cell(i), T, { blur: 0, fade: 0.2, grain: 8, weave: 0.16, tone: [214, 204, 184], seed: 3 + i }); // 1783 年时才织成二十来年：不做旧，只留织物的经纬和颗粒
+  for (const i of [ART_TILES.carpetRed, ART_TILES.carpetBlue, ART_TILES.carpetGreen]) age(g, ...cell(i), T, { blur: 0.8, fade: 0.1, grain: 10, weave: 0.06, tone: [96, 84, 70], seed: 9 + i });
+  age(g, ...cell(ART_TILES.screen), T, { blur: 0.8, fade: 0.08, grain: 5, weave: 0, tone: [150, 128, 84], seed: 21 });
+  for (const i of [ART_TILES.tapA, ART_TILES.tapB, ART_TILES.tapC, ART_TILES.tapD]) painterly(g, ...cell(i), T, 60 + i, { amp: 0.06, blur: 0 });
+  painterly(g, ...cell(ART_TILES.tjWall), T, 71, { amp: 0.05, blur: 0 });
+  painterly(g, ...cell(ART_TILES.tjCeil), T, 72, { amp: 0.04, blur: 0 });
+  painterly(g, ...cell(ART_TILES.oil), T, 73, { amp: 0.12, blur: 1.8 });
+  painterly(g, ...cell(ART_TILES.figSilk), T, 74, { amp: 0.07, blur: 1.2 });
+  painterly(g, ...cell(ART_TILES.euroVase), T, 75, { amp: 0.05, blur: 0.8 });
+  age(g, ...cell(ART_TILES.tjWall), T, { blur: 0, fade: 0.08, grain: 4, weave: 0, seed: 27 });
+  age(g, ...cell(ART_TILES.tjCeil), T, { blur: 0, fade: 0.04, grain: 4, weave: 0, seed: 29 });
+  age(g, ...cell(ART_TILES.figSilk), T, { blur: 0.8, fade: 0.1, grain: 5, weave: 0.03, seed: 31 });
+  age(g, ...cell(ART_TILES.oil), T, { blur: 1.2, fade: 0.0, grain: 5, weave: 0, seed: 33 });
+  age(g, ...cell(ART_TILES.brocade), T, { blur: 0.6, fade: 0.0, grain: 6, weave: 0.05, seed: 35 });
+  age(g, ...cell(ART_TILES.sky), T, { blur: 0, fade: 0.2, grain: 6, weave: 0, seed: 23 });
+  age(g, ...cell(ART_TILES.vase), T, { blur: 0.7, fade: 0.1, grain: 3, weave: 0, tone: [200, 200, 196], seed: 25 });
   return finish(cv);
 }
 
@@ -603,9 +1392,15 @@ export function makeDamask(S = 256) {
   };
   motif(S * 0.5, S * 0.5);
   for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) motif(S * cx, S * cy);
-  g.fillStyle = 'rgba(60,50,40,0.05)';
-  for (let x = 0; x < S; x += 2) g.fillRect(x, 0, 1, S);
-  return finish(cv, { repeat: true });
+  // 缎地暗花：花和地是一个颜色，只差一点深浅（压掉大半对比）；一块墙面贴片里排三乘三个花头，花型才是二三十厘米一朵
+  g.fillStyle = 'rgba(233,230,222,0.5)';
+  g.fillRect(0, 0, S, S);
+  const [cv2, g2] = canvas(S * 2);
+  const n = 3;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) g2.drawImage(cv, (i * S * 2) / n, (j * S * 2) / n, (S * 2) / n, (S * 2) / n);
+  g2.fillStyle = 'rgba(60,50,40,0.05)';
+  for (let x = 0; x < S * 2; x += 2) g2.fillRect(x, 0, 1, S * 2);
+  return finish(cv2, { repeat: true });
 }
 
 /** 拼花木地板的一块：四边一圈框，里面斜着编的方格 */

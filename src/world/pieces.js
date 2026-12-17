@@ -311,7 +311,11 @@ export class Pieces {
   /** 室内的批次：镜头离那座楼十几米以外就整批不画（外面的窗玻璃不透明，从外头本来也看不见屋里）。每帧调一次 */
   cullInside(camera) {
     if (!this.inside) return;
-    for (const m of this.inside) m.visible = m.boundingSphere.center.distanceTo(camera.position) < m.boundingSphere.radius + 15;
+    for (const m of this.inside) {
+      const v = m.boundingSphere.center.distanceTo(camera.position) < m.boundingSphere.radius + 15;
+      if (v && this.onInsideShow) this.onInsideShow(m.userData.region, m.boundingSphere.center);
+      m.visible = v;
+    }
   }
 
   /** 生成所有批次（同几何体同材质的构件合成一次绘制），并排定每个构件的出场时间 */
@@ -451,6 +455,7 @@ export class Pieces {
         // 每块石头深浅略有不同：一色的白是塑料
         const tv = 0.9 + rng.next() * 0.17;
         color.setRGB(tv * (1 + rng.gauss() * 0.012), tv, tv * (1 - Math.abs(rng.gauss()) * 0.03));
+        if (it.inside) color.setRGB(1, 1, 1); // 室内：一面墙是许多贴片拼的，各有各的深浅就成了一格一格的色块
         if (it.tint) color.multiply(it.tint);
         color.toArray(data, first + i * INST + 16);
       }

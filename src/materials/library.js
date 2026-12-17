@@ -225,34 +225,117 @@ export function createMaterials() {
     detailScale: 0.4, bump: 0.0, mottle: 0.03, weather: 0, topDirt: 0, streak: 0,
   });
   // ---- 室内（world/interior.js）。屋里晒不到太阳：照外头那套光照算，朝阳的一面墙亮、背阴的发灰发冷、天花板是黑的。
-  // 所以室内另用一套材质，颜色八成半按"均匀的暖光"直接给（正对着镜头的面略亮一点，家具才有起伏），只留一成半真实光照
-  const inside = (mat, opts = {}) => {
+  // 所以室内另用一套材质：漫射光按"从窗子漫进来的天光"给 —— 朝上的面（地面、桌面）最亮，立面次之，朝下的（天花）最暗，
+  // 方向是固定在世界里的（不跟着镜头变）；高光和反射照常用环境贴图算，金属、镜子、打蜡的地板才有反光。
+  // 墙角、家具脚下的暗和窗前地上的亮，靠 interior.js 里铺的半透明贴片（inShade / inPool）
+  // 镜子里照出来的"屋子"：顺着反射的视线去撞一间假想的房间 —— 脚下是暗的地板，头上是天花，七米外一圈墙，
+  // 墙上隔一段一扇亮的窗、底下一道墙裙。不是真的倒影（真的要把屋子再画一遍），但有窗的亮、墙的暗，一看就是镜子
+  const MIRROR_ROOM = `{
+    float tF = yR.y < -0.001 ? 1.7 / -yR.y : 1e5;
+    float tC = yR.y > 0.001 ? 2.6 / yR.y : 1e5;
+    float tW = 7.0 / max( length( yR.xz ), 0.001 );
+    float tM = min( tW, min( tF, tC ) );
+    float hy = yR.y * tW;
+    float az = atan( yR.z, yR.x ) * 5.5 + vYWorldPos.x * 0.11 + vYWorldPos.z * 0.07;
+    float win = smoothstep( 0.22, 0.27, abs( fract( az ) - 0.5 ) ) * 0.0 + ( 1.0 - smoothstep( 0.27, 0.31, abs( fract( az ) - 0.5 ) ) ) * smoothstep( -0.95, -0.85, hy ) * ( 1.0 - smoothstep( 1.7, 1.85, hy ) );
+    float bar = 1.0 - 0.75 * max( 1.0 - smoothstep( 0.0, 0.012, abs( abs( fract( az ) - 0.5 ) - 0.1 ) ), 1.0 - smoothstep( 0.0, 0.05, abs( fract( hy * 1.3 ) - 0.5 ) ) );
+    vec3 wall = mix( vec3( 0.34, 0.32, 0.27 ), vec3( 0.13, 0.17, 0.13 ) * ( 1.0 - 0.3 * smoothstep( 0.5, 2.4, hy ) ), smoothstep( -0.75, -0.7, hy ) );
+    wall = mix( wall, vec3( 2.6, 2.7, 2.9 ) * bar, win );
+    vec3 flo = vec3( 0.15, 0.085, 0.045 ) * ( 1.0 + 2.0 * exp( -tF * 0.25 ) * step( tF, tW ) );
+    vec3 cei = vec3( 0.2, 0.19, 0.17 );
+    yEnv = tM == tW ? wall : ( tM == tF ? flo : cei );
+    yEnv *= 0.92 - 0.25 * smoothstep( 0.0, 1.0, yFr );
+  }`;  const inside = (mat, opts = {}, spec = 0.85) => {
     patchSurface(mat, { detailScale: 1.2, bump: 0.06, mottle: 0.05, weather: 0, topDirt: 0, streak: 0, ...opts });
     const prev = mat.onBeforeCompile;
     mat.onBeforeCompile = (shader, renderer) => {
       prev(shader, renderer);
+      // 反射的不是外头的天，是一间"假想的屋子"：上头是暖灰的天花、下头是暗褐的地、四周几道亮的窗 ——
+      // 金属的圆面上才有一亮一暗的高光带，打蜡的地板斜着看才有窗子的反光
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
-        'outgoingLight = mix( outgoingLight - totalEmissiveRadiance, diffuseColor.rgb * vec3( 1.0, 0.96, 0.9 ) * ( 0.64 + 0.36 * abs( normal.z ) ), 0.86 ) + totalEmissiveRadiance;\n#include <opaque_fragment>',
+        `{
+  vec3 yWn = inverseTransformDirection( normal, viewMatrix );
+  float yIrr = 0.5 + 0.34 * max( yWn.y, 0.0 ) - 0.06 * max( -yWn.y, 0.0 ) + 0.2 * dot( yWn.xz, vec2( 0.55, 0.83 ) ) + 0.04 * abs( normal.z );
+  vec3 yV = normalize( cameraPosition - vYWorldPos );
+  ${mat.metalness > 0.5 && mat.roughness >= 0.1 ? "vec3 yQ = vYWorldPos * 78.0; float yQa = 0.1 * smoothstep( 13.0, 3.5, distance( cameraPosition, vYWorldPos ) ); yWn = normalize( yWn + yQa * vec3( sin( yQ.x ) * abs( sin( yQ.y * 0.5 ) ), sin( yQ.y ), sin( yQ.z ) * abs( sin( yQ.y * 0.5 ) ) ) );" : ""}
+        vec3 yR = reflect( -yV, yWn );
+  float yRough = ${mat.roughness.toFixed(3)}; // 不用 material.roughness：那上头叠着外景用的风化花纹，反光里会映出一层云纹
+  float yWin = smoothstep( 0.74 - 0.5 * yRough, 0.86, sin( atan( yR.z, yR.x ) * 3.0 + 0.7 ) ) * smoothstep( 0.6 + 0.3 * yRough, 0.08, abs( yR.y - 0.12 ) );
+  vec3 yEnv = mix( vec3( 0.03, 0.02, 0.012 ), vec3( 0.62, 0.58, 0.5 ), smoothstep( -0.35, 0.7, yR.y ) ) + yWin * vec3( 5.0, 4.8, 4.2 ) * ( 1.0 - 0.6 * yRough );
+  float yFr = pow( 1.0 - max( dot( yV, yWn ), 0.0 ), 5.0 ) * ( 1.0 - yRough );
+  yEnv *= 0.8 + 0.2 * sin( yR.x * 5.0 + yR.y * 3.0 ) * sin( yR.z * 4.0 - yR.y * 3.0 );
+        vec3 yF = material.specularColor + ( vec3( 1.0 ) - material.specularColor ) * yFr;
+  ${mat.roughness < 0.1 ? MIRROR_ROOM : ''}
+  outgoingLight = material.diffuseColor * vec3( 1.0, 0.95, 0.87 ) * yIrr + yEnv * yF * ${spec.toFixed(2)} + totalEmissiveRadiance;
+}
+#include <opaque_fragment>`,
       );
     };
     const key = mat.customProgramCacheKey;
-    mat.customProgramCacheKey = () => key() + '-inside';
+    mat.customProgramCacheKey = () => key() + '-inside5-${mat.metalness > 0.5 ? 1 : 0}-' + spec + '-' + mat.roughness;
     return mat;
   };
   const art = makeInteriorArt();
-  M.inWhite = inside(new THREE.MeshStandardMaterial({ color: 0xf1ece0, roughness: 0.9 }));
-  M.inWall = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, map: makeDamask() }), { mottle: 0.02, bump: 0 });
-  M.inParquet = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, map: makeParquet() }), { mottle: 0.02, bump: 0 });
-  M.inChecker = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, map: makeChecker() }), { mottle: 0.02, bump: 0 });
-  M.inArt = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, map: art }), { mottle: 0, bump: 0 });
-  M.inGlow = inside(new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 1, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 1.25 }), { mottle: 0, bump: 0 });
-  M.inWood = inside(new THREE.MeshStandardMaterial({ color: 0x5b3422, roughness: 0.5 }), { detailScale: 1.6, mottle: 0.16 });
-  M.inGold = inside(new THREE.MeshStandardMaterial({ color: 0xd8ae52, roughness: 0.34, metalness: 0.5 }), { mottle: 0.08 });
-  M.inFabric = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, side: THREE.DoubleSide }), { detailScale: 3, bump: 0.12, mottle: 0.1 });
-  M.inMirror = inside(new THREE.MeshStandardMaterial({ color: 0xb9c9d0, roughness: 0.12 }), { mottle: 0.03, bump: 0 });
-  M.inMarble = inside(new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.4 }), { detailScale: 0.9, mottle: 0.14 });
-  // 今天福海上的脚踏船：玻璃钢船身刷的黄漆（不风化 —— 它本来就是今天的东西）
+  const flat = { mottle: 0, bump: 0, detailScale: 0, macroScale: 0 }; // detailScale 0：连那层细裂纹也不要（外景石头用的）
+  // 各样材质各是各的：灰泥只留一点点深浅，漆木、金、镜子是光净的（不套那层通用的云纹）
+  M.inWhite = inside(new THREE.MeshStandardMaterial({ color: 0xd6cdba, roughness: 0.85 }), flat, 0.5);
+  M.inWall = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, map: makeDamask() }), flat, 0.9);
+  M.inParquet = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, map: makeParquet() }), flat, 1.0);
+  M.inChecker = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, map: makeChecker() }), flat, 1.0);
+  M.inArt = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: art }), flat, 0.3);
+  M.inGlow = inside(new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 1, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 1.5 }), flat, 0);
+  M.inWood = inside(new THREE.MeshStandardMaterial({ color: 0x2c1810, roughness: 0.25 }), flat, 1.0);
+  M.inGold = inside(new THREE.MeshStandardMaterial({ color: 0xcfa954, roughness: 0.24, metalness: 0.9 }), flat, 1.0);
+  M.inFabric = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide }), { detailScale: 3, bump: 0.16, mottle: 0.1 }, 0.3);
+  M.inMirror = inside(new THREE.MeshStandardMaterial({ color: 0xc4c9c6, roughness: 0.03, metalness: 1 }), flat, 0.9);
+  M.inMarble = inside(new THREE.MeshStandardMaterial({ color: 0xd9d3c6, roughness: 0.25 }), { detailScale: 0.9, mottle: 0.16 }, 1.0);
+  // 半透明贴片：暗的（墙角、家具脚下的阴影）和亮的（窗前地上的天光）。都不写深度，贴在面上
+  M.inShade = inside(new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, alphaMap: art, transparent: true, opacity: 0.74, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), flat, 0);
+  const poolMat = (intensity) => new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, emissive: 0xfff0d8, emissiveMap: art, emissiveIntensity: intensity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  M.inPool = inside(poolMat(1.5), flat, 0);
+  // 太阳从窗子照进来落在地上的那一块：贴片就是窗子本身那个长方形，顶点着色器里顺着太阳光把它"投"到地上
+  //（aPool 是每个顶点离地多高）。太阳不在这面墙外头的窗子，整片收掉
+  M.inSun = inside(poolMat(3.4), flat, 0);
+  {
+    const prev = M.inSun.onBeforeCompile;
+    M.inSun.onBeforeCompile = (shader, renderer) => {
+      prev(shader, renderer);
+      shader.uniforms.uSunDirW = shared.uSunDir;
+      const i = shader.vertexShader.lastIndexOf('}');
+      shader.vertexShader =
+        'uniform vec3 uSunDirW;\nattribute float aPool;\nvarying vec2 vYSun;\n' +
+        shader.vertexShader.slice(0, i) +
+        `{
+  mat4 yM = modelMatrix * instanceMatrix;
+  vec4 yW = yM * vec4( position, 1.0 );
+  vec3 yIn = normalize( ( yM * vec4( 0.0, 0.0, 1.0, 0.0 ) ).xyz );
+  float yFace = dot( -uSunDirW, yIn );
+  float yT = aPool / max( uSunDirW.y, 0.2 );
+  yW.xyz -= uSunDirW * yT;
+  yW.y += 0.062;
+  vYSun = vec2( smoothstep( 0.06, 0.4, yFace ), yT * length( uSunDirW.xz ) );
+  gl_Position = yFace < 0.05 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * yW;
+}
+}`;
+      shader.fragmentShader = 'varying vec2 vYSun;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= vYSun.x * ( 1.0 - smoothstep( 4.2, 7.0, vYSun.y ) );\n#include <opaque_fragment>');
+    };
+    const key = M.inSun.customProgramCacheKey;
+    M.inSun.customProgramCacheKey = () => key() + '-sun';
+  }
+  // 窗玻璃：屋里看出去就是外头那个世界。每座楼一张立方体贴图（镜头头一回走近这座楼时，在楼心朝六面各拍一张，见 app.js），
+  // 顺着视线去取 —— 远处的天、树、别的楼方向都是对的；紧贴着楼的东西（二十几米以内）拍不进去。颜色乘 1.5：屋里看窗外是过曝的
+  for (const r of ['yygIn', 'hytIn', 'fwgIn', 'xqqIn']) {
+    const rt = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    rt.texture.mapping = THREE.CubeRefractionMapping;
+    const m = new THREE.MeshBasicMaterial({ envMap: rt.texture, color: new THREE.Color(2.1, 2.1, 2.1), refractionRatio: 1, fog: false });
+    // 取小一级的那层（略微失焦，树叶的锯齿边就化开了），再褪掉两成颜色：隔着玻璃看亮处，本来就是发白的
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_fragment>', THREE.ShaderChunk.envmap_fragment.replace('reflectVec.yz ) );', 'reflectVec.yz ), 2.4 );') + '\noutgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.3, 0.55, 0.15 ) ) ), outgoingLight, 0.78 );');
+    };
+    m.userData.cube = rt;
+    M['inWin_' + r] = m;
+  }  // 今天福海上的脚踏船：玻璃钢船身刷的黄漆（不风化 —— 它本来就是今天的东西）
   M.paintYellow = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe0b11e, roughness: 0.45 }), {
     detailScale: 0.5, bump: 0.02, mottle: 0.05, weather: 0, topDirt: 0.05, streak: 0,
   });
