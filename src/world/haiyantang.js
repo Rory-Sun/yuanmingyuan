@@ -391,17 +391,41 @@ export function buildHaiyantang(pieces, scene, materials) {
       I.woodScreen(b, { x: x0 - 6.5, y: 1.2, z: HD - 0.96, ry: Math.PI, w: 5.4, h: 2.7 }); // "大挂屏"：做大
       // 一层其余的陈设是我配的（档案只说海晏堂有钟表、西洋瓷花尊一类）：中间一路地毯，两头各一座落地钟，墙边几把椅子、几对烛台，窗间小几上摆钟表仪器
       for (const x of [-15, 0, 15]) I.carpet(b, { x, y: 0, z: 0, w: 9, d: 4.6, tint: x ? null : I.C(0.3, 0.36, 0.56) });
-      for (const s of [-1, 1]) {
-        I.clock(b, { x: s * (x0 - 1.5), y: 0, z: 0, ry: (-s * Math.PI) / 2 });
-        for (const x of [3.2, 20.4]) I.torchere(b, { x: s * x, y: 0, z: HD - 1.4 });
-        for (const x of [1.2, 5.2, 18.6]) I.chair(b, { x: s * x, y: 0, z: HD - 1.5, ry: Math.PI });
+      // 朝水法的这面长墙背后是喷水池和大台阶的石台，不开窗：用几根壁柱把它分成几段，陈设一组一组地摆（条案配一对花尊、两边各一把椅子），组和组之间留空
+      const SX = x0 - 6.5; // 大挂屏的中心
+      const GH1 = F1 - 0.34;
+      for (const px of [-(SX - 3.7), -5.2, 5.2, SX - 3.7]) {
+        b.box(0.46, GH1 - 0.78, 0.07, { ...I.base, x: px, y: 0.16, z: HD - 0.9 - 0.065 });
+        b.box(0.54, 0.1, 0.1, { ...I.base, x: px, y: 0.16, z: HD - 0.9 - 0.08 });
+        b.box(0.54, 0.07, 0.1, { ...I.base, x: px, y: GH1 - 0.69, z: HD - 0.9 - 0.08 });
+        b.box(0.5, 0.025, 0.105, { ...I.base, x: px, y: GH1 - 0.74, z: HD - 0.9 - 0.08, mat: 'inGold' });
+      }
+      for (const s of [-1, 1]) I.clock(b, { x: s * (x0 - 1.5), y: 0, z: 0, ry: (-s * Math.PI) / 2 });
+      // 正中一组：条案上一座钟，两边椅子、烛台
+      I.curio(b, { x: 0, y: 0, z: HD - 1.45, ry: Math.PI, kind: 8 });
+      for (const k of [-1, 1]) {
+        I.chair(b, { x: k * 1.3, y: 0, z: HD - 1.5, ry: Math.PI });
+        I.torchere(b, { x: k * 2.6, y: 0, z: HD - 1.4 });
+      }
+      // 大挂屏底下：两头各一把椅子、一只烛台
+      for (const k of [-1, 1]) {
+        I.chair(b, { x: SX + k * 1.6, y: 0, z: HD - 1.5, ry: Math.PI });
+        I.torchere(b, { x: SX + k * 2.95, y: 0, z: HD - 1.4 });
+      }
+      // 另一头对称的位置：条案、一对花尊、两把椅子
+      I.table(b, { x: -SX, y: 0, z: HD - 1.5, w: 2.6, d: 0.8, marble: true });
+      for (const k of [-1, 1]) {
+        I.vase(b, { x: -SX + k * 1.9, y: 0, z: HD - 1.5, euro: true });
+        I.chair(b, { x: -SX + k * 3.0, y: 0, z: HD - 1.5, ry: Math.PI });
       }
       backX.forEach((x, k) => { if (k % 2 === 0 && k < 10) I.curio(b, { x: x - (backX[0] - backX[1]) / 2, y: 0, z: -HD + 1.6, kind: (k / 2) % 4 }); });
       for (const x of [-16, -5.5, 5.5, 16]) I.chandelier(b, { x, y: F1 - 0.34, z: 0, s: 1.1, drop: 1.0 });
       for (const s of [-1, 1]) {
-        I.table(b, { x: s * 10.5, y: 0, z: HD - 1.5, w: 2.6, d: 0.8, marble: true });
-        I.vase(b, { x: s * 13, y: 0, z: HD - 1.5, euro: true });
-        I.vase(b, { x: s * 8, y: 0, z: HD - 1.5, euro: true });
+        I.table(b, { x: s * 9.5, y: 0, z: HD - 1.5, w: 2.6, d: 0.8, marble: true });
+        for (const k of [-1, 1]) {
+          I.vase(b, { x: s * 9.5 + k * 1.9, y: 0, z: HD - 1.5, euro: true });
+          I.chair(b, { x: s * 9.5 + k * 3.0, y: 0, z: HD - 1.5, ry: Math.PI });
+        }
       }
       // 二层正中三间：一直通到正门
       I.room(b, {

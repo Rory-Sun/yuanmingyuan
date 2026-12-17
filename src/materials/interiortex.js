@@ -10,7 +10,7 @@ import * as THREE from 'three';
  * （法国人想象的中国：翘角亭子、大伞、戴斗笠的人）—— 这里只按这个路数画了四幅大意，不是摹本。
  */
 export const ART_GRID = 6;
-export const ART_TILES = { tapA: 0, tapB: 1, tapC: 2, tapD: 3, carpetRed: 4, carpetBlue: 5, carpetGreen: 6, screen: 7, window: 8, vase: 9, rose: 10, niche: 11, sunwin: 11, sky: 12, shadeBlob: 13, shadeGrad: 14, pool: 15, tjWall: 16, tjCeil: 17, euroVase: 18, brocade: 19, figSilk: 20, oil: 21, figSilkB: 22, figSilkC: 23, figSilkD: 24, relA: 25, relB: 26, relC: 27, dial: 28, portA: 29, portB: 30, portC: 31, portD: 32, grille: 33 };
+export const ART_TILES = { tapA: 0, tapB: 1, tapC: 2, tapD: 3, carpetRed: 4, carpetBlue: 5, carpetGreen: 6, screen: 7, window: 8, vase: 9, rose: 10, niche: 11, sunwin: 11, sky: 12, shadeBlob: 13, shadeGrad: 14, pool: 15, tjWall: 16, tjCeil: 17, euroVase: 18, brocade: 19, figSilk: 20, oil: 21, figSilkB: 22, figSilkC: 23, figSilkD: 24, relA: 25, relB: 26, relC: 27, dial: 28, portA: 29, portB: 30, portC: 31, portD: 32, grille: 33, coffer: 34, screenB: 35 };
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -313,70 +313,335 @@ function carpet(g, S, pal) {
   for (let x = 0; x < S; x += 3) g.fillRect(x, 0, 1, S);
 }
 
-/** 屏风上的一扇青绿山水：泥金地子，远近几重圆头的山（石青、石绿，山脚晕开），山腰横几道云，近处水岸和松 */
-function screenPanel(g, S) {
-  // 旧绢地上的青绿山水：三重山，一重比一重淡，山脚化进留白的云气里；近处几株松。不勾平涂的色块，全靠渐变和碎笔
-  const R = rng(7);
+/** 屏风上的一扇青绿山水：旧绢地，几重山一重比一重淡，山脚化进云气里，近处坡岸、松树、一角亭子。v 换一种布局（主峰在左 / 在右） */
+function screenPanel(g, S, v = 0) {
+  const R = rng(7 + v * 31);
   const silk = g.createLinearGradient(0, 0, 0, S);
-  silk.addColorStop(0, '#b9a474');
-  silk.addColorStop(0.55, '#c9b98c');
-  silk.addColorStop(1, '#b39c68');
+  silk.addColorStop(0, '#b6a273');
+  silk.addColorStop(0.55, '#c8b88a');
+  silk.addColorStop(1, '#b09a66');
   g.fillStyle = silk;
   g.fillRect(0, 0, S, S);
-  const range = (base, amp, top, col, alpha) => {
-    const pts = [];
-    let x = -S * 0.1;
-    while (x < S * 1.1) {
-      pts.push([x, base - amp * (0.25 + R() * 0.75)]);
-      x += S * (0.05 + R() * 0.09);
-    }
-    const gr = g.createLinearGradient(0, top, 0, base + S * 0.1);
+  const side = v ? -1 : 1;
+  // 一重山：山脊是几座尖峰叠起来的折线（不是圆头），上实下虚；再顺着山势加皴线，脊上勾一道墨线
+  const range = (base, peaks, col, alpha, ink) => {
+    const ridge = (x) => {
+      let y = base;
+      for (const [px, ph, pw] of peaks) {
+        const d = Math.abs(x - px * S) / (pw * S);
+        if (d < 1) y = Math.min(y, base - ph * S * (1 - d) ** 0.8 * (1 + 0.1 * Math.sin(x * 0.11 + px * 9)));
+      }
+      return y + Math.sin(x * 0.045 + base) * S * 0.006;
+    };
+    const gr = g.createLinearGradient(0, base - S * 0.42, 0, base + S * 0.06);
     gr.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},${alpha})`);
-    gr.addColorStop(0.55, `rgba(${col[0] + 30},${col[1] + 24},${col[2]},${alpha * 0.6})`);
-    gr.addColorStop(1, `rgba(${col[0] + 60},${col[1] + 50},${col[2] + 20},0)`);
+    gr.addColorStop(0.6, `rgba(${col[0] + 24},${col[1] + 20},${col[2]},${alpha * 0.7})`);
+    gr.addColorStop(1, `rgba(${col[0] + 70},${col[1] + 60},${col[2] + 20},0)`);
     g.fillStyle = gr;
     g.beginPath();
-    g.moveTo(-S * 0.1, base + S * 0.12);
-    for (let i = 0; i < pts.length; i++) {
-      const [px, py] = pts[i];
-      const [qx, qy] = pts[Math.max(0, i - 1)];
-      g.quadraticCurveTo((px + qx) / 2 + (R() - 0.5) * S * 0.03, Math.min(py, qy) - R() * amp * 0.25, px, py);
-    }
-    g.lineTo(S * 1.1, base + S * 0.12);
+    g.moveTo(0, base + S * 0.08);
+    for (let x = 0; x <= S; x += S / 128) g.lineTo(x, ridge(x));
+    g.lineTo(S, base + S * 0.08);
     g.closePath();
     g.fill();
-    // 皴：顺着山势的碎笔
-    g.strokeStyle = `rgba(${col[0] - 20},${col[1] - 20},${col[2] - 10},${alpha * 0.28})`;
-    g.lineWidth = Math.max(1, S * 0.003);
-    for (const [px, py] of pts) {
-      for (let k = 0; k < 5; k++) {
-        const ox = (R() - 0.5) * S * 0.07;
+    // 石绿罩在向阳的一面
+    g.save();
+    g.clip();
+    for (const [px, ph, pw] of peaks) {
+      const lg = g.createLinearGradient((px - pw * 0.5) * S, 0, (px + pw * 0.2) * S, 0);
+      lg.addColorStop(0, `rgba(${col[0] + 40},${col[1] + 56},${col[2] - 10},${alpha * 0.55})`);
+      lg.addColorStop(1, `rgba(${col[0] + 40},${col[1] + 56},${col[2] - 10},0)`);
+      g.fillStyle = lg;
+      g.fillRect((px - pw) * S, base - ph * S * 1.1, pw * S * 1.2, ph * S * 0.8);
+      // 皴：从脊上顺坡往下的碎线，背阴一面密
+      for (let k = 0; k < 46; k++) {
+        const x0 = (px + (R() - 0.5) * pw * 1.7) * S;
+        const y0 = ridge(x0) + R() * ph * S * 0.12;
+        const len = ph * S * (0.12 + R() * 0.3);
+        const lean = (x0 - px * S) / (pw * S);
+        g.strokeStyle = `rgba(${col[0] - 30},${col[1] - 26},${col[2] - 20},${alpha * (lean > 0 ? 0.5 : 0.28)})`;
+        g.lineWidth = S * (0.0018 + R() * 0.002);
         g.beginPath();
-        g.moveTo(px + ox, py + R() * amp * 0.2);
-        g.lineTo(px + ox + (R() - 0.5) * S * 0.03, py + amp * (0.25 + R() * 0.4));
+        g.moveTo(x0, y0);
+        g.quadraticCurveTo(x0 + lean * len * 0.25, y0 + len * 0.5, x0 + lean * len * 0.5 + (R() - 0.5) * S * 0.01, y0 + len);
         g.stroke();
       }
     }
+    g.restore();
+    g.strokeStyle = `rgba(36,40,34,${ink})`;
+    g.lineWidth = S * 0.003;
+    g.beginPath();
+    for (let x = 0; x <= S; x += S / 128) (x ? g.lineTo(x, ridge(x)) : g.moveTo(x, ridge(x)));
+    g.stroke();
   };
-  g.filter = `blur(${S * 0.004}px)`;
-  range(S * 0.5, S * 0.3, S * 0.18, [96, 122, 128], 0.5);
-  range(S * 0.66, S * 0.3, S * 0.34, [58, 104, 108], 0.72);
-  range(S * 0.84, S * 0.26, S * 0.56, [40, 84, 74], 0.88);
-  g.filter = 'none';
-  // 松
-  for (let i = 0; i < 4; i++) {
-    const x = S * (0.14 + i * 0.24 + (R() - 0.5) * 0.08);
-    const y = S * (0.9 + R() * 0.05);
-    const h = S * (0.1 + R() * 0.05);
-    g.strokeStyle = 'rgba(52,36,24,0.8)';
-    g.lineWidth = S * 0.006;
+  const mist = (y, a) => {
+    for (let k = 0; k < 5; k++) {
+      const cx = S * (0.1 + R() * 0.8);
+      const mg2 = g.createRadialGradient(cx, y, 0, cx, y, S * 0.3);
+      mg2.addColorStop(0, `rgba(226,214,180,${a})`);
+      mg2.addColorStop(1, 'rgba(226,214,180,0)');
+      g.fillStyle = mg2;
+      g.save();
+      g.translate(0, y);
+      g.scale(1, 0.16);
+      g.translate(0, -y);
+      g.fillRect(0, y - S * 0.3, S, S * 0.6);
+      g.restore();
+    }
+  };
+  const mx = side > 0 ? 0.3 : 0.7;
+  range(S * 0.5, [[mx + side * 0.42, 0.2, 0.3], [mx + side * 0.16, 0.14, 0.24], [mx - side * 0.2, 0.1, 0.3]], [118, 140, 142], 0.42, 0.12);
+  mist(S * 0.5, 0.5);
+  range(S * 0.68, [[mx, 0.44, 0.26], [mx + side * 0.2, 0.3, 0.2], [mx - side * 0.22, 0.2, 0.2], [mx + side * 0.5, 0.16, 0.22]], [58, 106, 112], 0.8, 0.3);
+  mist(S * 0.69, 0.6);
+  range(S * 0.88, [[mx - side * 0.12, 0.2, 0.24], [mx + side * 0.36, 0.15, 0.26], [mx + side * 0.62, 0.1, 0.2]], [44, 86, 70], 0.92, 0.45);
+  // 水岸：几道平的淡墨线
+  g.strokeStyle = 'rgba(70,74,60,0.35)';
+  g.lineWidth = S * 0.002;
+  for (let k = 0; k < 9; k++) {
+    const y = S * (0.9 + R() * 0.08);
+    const x = S * R() * 0.8;
     g.beginPath();
     g.moveTo(x, y);
-    g.quadraticCurveTo(x + S * 0.012, y - h * 0.5, x - S * 0.006, y - h);
+    g.lineTo(x + S * (0.08 + R() * 0.16), y);
     g.stroke();
-    g.fillStyle = 'rgba(28,58,46,0.75)';
-    for (let k = 0; k < 4; k++) ell(g, x + (R() - 0.5) * S * 0.07, y - h * (0.55 + k * 0.16), S * (0.035 + R() * 0.02), S * 0.008, (R() - 0.5) * 0.3);
   }
+  // 亭子：山腰上一角
+  const ax = S * (mx + side * 0.2);
+  const ay = S * 0.64;
+  g.fillStyle = 'rgba(150,60,44,0.85)';
+  g.fillRect(ax - S * 0.022, ay - S * 0.03, S * 0.044, S * 0.03);
+  g.fillStyle = 'rgba(40,44,40,0.9)';
+  g.beginPath();
+  g.moveTo(ax - S * 0.04, ay - S * 0.028);
+  g.quadraticCurveTo(ax, ay - S * 0.045, ax, ay - S * 0.062);
+  g.quadraticCurveTo(ax, ay - S * 0.045, ax + S * 0.04, ay - S * 0.028);
+  g.closePath();
+  g.fill();
+  // 近处一道坡脚：淡墨染出来的斜坡，上头几丛点叶的小树（不画松：这么小的画幅上松针只会糊成黑道）
+  const sg = g.createLinearGradient(0, S * 0.84, 0, S);
+  sg.addColorStop(0, 'rgba(70,84,62,0)');
+  sg.addColorStop(1, 'rgba(70,84,62,0.5)');
+  g.fillStyle = sg;
+  g.beginPath();
+  g.moveTo(0, S);
+  for (let x = 0; x <= S; x += S / 64) g.lineTo(x, S * (0.93 - side * (x / S - 0.5) * 0.08 + 0.012 * Math.sin(x * 0.05)));
+  g.lineTo(S, S);
+  g.closePath();
+  g.fill();
+  for (let i = 0; i < 7; i++) {
+    const x = S * (0.06 + R() * 0.88);
+    const y = S * (0.9 + R() * 0.05);
+    const h = S * (0.035 + R() * 0.03);
+    g.strokeStyle = 'rgba(70,54,38,0.6)';
+    g.lineWidth = S * 0.003;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + S * 0.004, y - h);
+    g.stroke();
+    for (let k = 0; k < 16; k++) {
+      g.fillStyle = `rgba(${40 + R() * 30},${84 + R() * 30},${58 + R() * 20},0.55)`;
+      ell(g, x + (R() - 0.5) * h * 1.3, y - h - (R() - 0.3) * h * 0.8, S * 0.008, S * 0.005, R() * 3);
+    }
+  }
+}
+
+/** 井格天花的一块板心：暖白的板，四周一圈退进去的线脚，当中一朵浅浮雕的团花，四角卷草。只有明暗，没有彩色 */
+function cofferPanel(g, S) {
+  g.fillStyle = '#bdb39c';
+  g.fillRect(0, 0, S, S);
+  const LOWT = ['#958b76', '#c4baa3', '#e6dfcc'];
+  raised(g, S, (c) => {
+    c.lineWidth = S * 0.02;
+    c.strokeRect(S * 0.04, S * 0.04, S * 0.92, S * 0.92);
+    c.lineWidth = S * 0.008;
+    c.strokeRect(S * 0.1, S * 0.1, S * 0.8, S * 0.8);
+  }, LOWT, 0.7);
+  raised(g, S, (c) => {
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      ell(c, S * 0.5 + Math.cos(a) * S * 0.13, S * 0.5 + Math.sin(a) * S * 0.13, S * 0.085, S * 0.034, a);
+    }
+  }, LOWT, 0.8);
+  raised(g, S, (c) => {
+    for (let k = 0; k < 8; k++) {
+      const a = ((k + 0.5) / 8) * Math.PI * 2;
+      ell(c, S * 0.5 + Math.cos(a) * S * 0.06, S * 0.5 + Math.sin(a) * S * 0.06, S * 0.045, S * 0.024, a);
+    }
+    ell(c, S * 0.5, S * 0.5, S * 0.035, S * 0.035);
+    c.lineWidth = S * 0.01;
+    c.beginPath();
+    c.arc(S * 0.5, S * 0.5, S * 0.245, 0, Math.PI * 2);
+    c.stroke();
+    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const x = S * (0.5 + sx * 0.31);
+      const y = S * (0.5 + sy * 0.31);
+      for (let k = 0; k < 3; k++) {
+        const a = Math.atan2(-sy, -sx) + (k - 1) * 0.8;
+        ell(c, x + Math.cos(a) * S * 0.035, y + Math.sin(a) * S * 0.035, S * 0.045, S * 0.016, a);
+      }
+      c.beginPath();
+      c.arc(x, y, S * 0.05, Math.atan2(sy, sx) - 1.3, Math.atan2(sy, sx) + 1.3);
+      c.stroke();
+    }
+  }, LOWT, 0.9);
+  const R = rng(55);
+  for (let i = 0; i < 1800; i++) {
+    g.fillStyle = i % 2 ? 'rgba(0,0,0,0.03)' : 'rgba(255,255,255,0.03)';
+    g.fillRect(R() * S, R() * S, 2, 2);
+  }
+}
+
+/** 一张地毯（栽绒）：四分之一画四遍。纹样全用连续的曲线 —— 边上一条缠枝，地子上卷草托着团花，当中一个八瓣的大团花；最后撒一层细绒点 */
+function carpetFine(g, S, pal, seed) {
+  g.fillStyle = pal.border;
+  g.fillRect(0, 0, S, S);
+  const two = (x, y, r, n, c1, c2) => {
+    flower(g, x, y, r, c1, pal.line, n);
+    flower(g, x, y, r * 0.55, c2, pal.line, n);
+  };
+  const q = (fn) => {
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        g.save();
+        g.translate(S / 2, S / 2);
+        g.scale((sx * S) / 200, (sy * S) / 200);
+        fn();
+        g.restore();
+      }
+    }
+  };
+  const lobed = (r, n, k, col) => {
+    g.fillStyle = col;
+    g.beginPath();
+    for (let i = 0; i <= 96; i++) {
+      const a = (i / 96) * Math.PI * 2;
+      const rr = r * (1 + k * Math.cos(n * a));
+      i ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(rr, 0);
+    }
+    g.fill();
+  };
+  q(() => {
+    g.fillStyle = pal.field;
+    g.fillRect(0, 0, 76, 76);
+    // 边：外一道素边，两道细线夹一条缠枝花带
+    g.strokeStyle = pal.line;
+    for (const [e, w] of [[76, 1.0], [79, 0.5], [95, 0.5], [97.5, 1.2]]) {
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(0, e);
+      g.lineTo(e, e);
+      g.lineTo(e, 0);
+      g.stroke();
+    }
+    for (const horiz of [true, false]) {
+      g.strokeStyle = pal.leaf;
+      g.lineWidth = 0.9;
+      g.beginPath();
+      for (let t = 0; t <= 86; t += 0.5) {
+        const o = 87 + Math.sin((t / 86) * Math.PI * 7) * 3.2;
+        const [x, y] = horiz ? [t, o] : [o, t];
+        t ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.stroke();
+      for (let i = 0; i < 7; i++) {
+        const t = (i + 0.5) * (86 / 7);
+        const o = 87 + (i % 2 ? 3.4 : -3.4);
+        const [x, y] = horiz ? [t, o] : [o, t];
+        two(x, y, 3.1, 6, i % 2 ? pal.motif : pal.corner, pal.motif);
+        g.fillStyle = pal.leaf;
+        const [lx, ly] = horiz ? [t + 6.1, 87] : [87, t + 6.1];
+        ell(g, lx, ly, 2.6, 0.9, horiz ? 0.7 : 0.9);
+        ell(g, lx, ly, 2.6, 0.9, horiz ? -0.7 : 2.3);
+      }
+    }
+    two(87, 87, 4.6, 8, pal.motif, pal.corner);
+    // 角花：四分之一个多瓣的角隅
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, 76, 76);
+    g.clip();
+    g.translate(76, 76);
+    lobed(30, 8, 0.1, pal.corner);
+    g.strokeStyle = pal.line;
+    g.lineWidth = 0.7;
+    g.beginPath();
+    g.arc(0, 0, 24, Math.PI, Math.PI * 1.5);
+    g.stroke();
+    two(-13, -13, 5.2, 8, pal.motif, pal.field);
+    two(-23, -5, 2.6, 6, pal.motif, pal.leaf);
+    two(-5, -23, 2.6, 6, pal.motif, pal.leaf);
+    g.restore();
+    // 当中的大团花：八瓣的外圈、内圈、花心
+    lobed(44, 8, 0.07, pal.line);
+    lobed(42.6, 8, 0.07, pal.medal);
+    lobed(27, 8, 0.1, pal.line);
+    lobed(25.8, 8, 0.1, pal.field);
+    for (let k = 0; k < 4; k++) {
+      const a = ((k + 0.5) / 16) * Math.PI * 2 * 2;
+      two(Math.cos(a) * 34.5, Math.sin(a) * 34.5, 3.6, 6, pal.motif, pal.corner);
+      g.fillStyle = pal.leaf;
+      const b = a + Math.PI / 8;
+      ell(g, Math.cos(b) * 34.5, Math.sin(b) * 34.5, 3.2, 1.1, b + Math.PI / 2);
+    }
+    two(13, 13, 5.4, 8, pal.motif, pal.corner);
+    g.fillStyle = pal.leaf;
+    ell(g, 21, 6, 3.4, 1.2, 0.3);
+    ell(g, 6, 21, 3.4, 1.2, 1.27);
+    lobed(7.5, 8, 0.12, pal.motif);
+    lobed(3.4, 8, 0, pal.corner);
+    // 地子：卷草（一个个回旋的弧）托着小团花
+    for (let i = 0; i < 5; i++) {
+      for (let j = 0; j < 5; j++) {
+        const x = 9 + i * 15.5 + (j % 2) * 4;
+        const y = 9 + j * 15.5;
+        if (x * x + y * y < 52 * 52 || (76 - x) ** 2 + (76 - y) ** 2 < 34 * 34 || x > 72 || y > 72) continue;
+        g.strokeStyle = pal.leaf;
+        g.lineWidth = 0.7;
+        g.beginPath();
+        for (let t = 0; t <= 1; t += 0.04) {
+          const a = t * Math.PI * 2.4 + i + j;
+          const r = 1.5 + t * 5.2;
+          t ? g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        }
+        g.stroke();
+        g.fillStyle = pal.leaf;
+        const a1 = Math.PI * 2.4 + i + j;
+        ell(g, x + Math.cos(a1) * 7.6, y + Math.sin(a1) * 7.6, 2.1, 0.8, a1 + 1);
+        two(x, y, 2.5, 6, pal.motif, (i + j) % 2 ? pal.corner : pal.medal);
+      }
+    }
+  });
+  // 绒面：一层细点，再顺着织的方向压一点点行纹
+  const im = g.getImageData(0, 0, S, S);
+  const d = im.data;
+  const R = rng(seed);
+  for (let i = 0; i < d.length; i += 4) {
+    const row = ((i / 4 / S) | 0) % 3 === 0 ? -5 : 0;
+    const n = (R() - 0.5) * 26 + row;
+    d[i] = Math.max(0, Math.min(255, d[i] * 0.94 + 6 + n));
+    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] * 0.94 + 5 + n));
+    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] * 0.94 + 4 + n));
+  }
+  g.putImageData(im, 0, 0);
+}
+
+/** 三张地毯单占一张大图（2 × 2 格，每格 1024）：地毯总压在镜头最前面，和别的画挤在一张图集里不够细 */
+export function makeCarpets(T = 1024) {
+  const [cv, g] = canvas(T * 2);
+  const [tc, tg] = canvas(T);
+  const pals = [
+    { border: '#2a2f55', field: '#8a2e2a', line: '#d6bb78', motif: '#e3d3a4', leaf: '#4c7a5c', corner: '#33507c', medal: '#33507c' },
+    { border: '#6e2c28', field: '#2f4674', line: '#d8c48a', motif: '#e9dcb4', leaf: '#8fae8a', corner: '#8e3a32', medal: '#8e3a32' },
+    { border: '#7a2f2a', field: '#2f5c4c', line: '#dcc890', motif: '#efe2bc', leaf: '#c89a5a', corner: '#243f5c', medal: '#243f5c' },
+  ];
+  pals.forEach((p, i) => {
+    carpetFine(tg, T, p, 300 + i);
+    g.drawImage(tc, (i % 2) * T, Math.floor(i / 2) * T);
+  });
+  const tex = finish(cv);
+  tex.generateMipmaps = true;
+  return tex;
 }
 /** 挂毯四周压一圈浓荫（博韦的挂毯是满幅的枝叶，人物只在当中露出一块）：顶上一片树冠、两边垂下来的枝叶、脚下一带草花 */
 function verdure(g, S, seed, tones) {
@@ -2169,7 +2434,9 @@ export function makeInteriorArt(T = 512) {
   at(ART_TILES.oil, () => oilLandscape(g, T));  at(ART_TILES.carpetRed, () => carpet(g, T, { border: '#2a2f55', field: '#8e2f2a', line: '#d8bd7a', motif: '#e3d3a4', leaf: '#3f6a52', corner: '#33507c', medal: '#33507c' }));
   at(ART_TILES.carpetBlue, () => carpet(g, T, { border: '#6e2c28', field: '#2f4674', line: '#d8c48a', motif: '#e9dcb4', leaf: '#8fae8a', corner: '#8e3a32', medal: '#8e3a32' }));
   at(ART_TILES.carpetGreen, () => carpet(g, T, { border: '#7a2f2a', field: '#2f5c4c', line: '#dcc890', motif: '#efe2bc', leaf: '#c08a4a', corner: '#243f5c', medal: '#243f5c' }));
-  at(ART_TILES.screen, () => screenPanel(g, T));
+  at(ART_TILES.screen, () => screenPanel(g, T, 0));
+  at(ART_TILES.screenB, () => screenPanel(g, T, 1));
+  at(ART_TILES.coffer, () => cofferPanel(g, T));
   at(ART_TILES.window, () => windowView(g, T));
   at(ART_TILES.vase, () => vaseSkin(g, T));
   at(ART_TILES.rose, () => ceilingRose(g, T));
@@ -2182,7 +2449,7 @@ export function makeInteriorArt(T = 512) {
   const cell = (i) => [(i % ART_GRID) * T, Math.floor(i / ART_GRID) * T];
   for (const i of [ART_TILES.tapA, ART_TILES.tapB, ART_TILES.tapC, ART_TILES.tapD]) age(g, ...cell(i), T, { blur: 0, fade: 0.2, grain: 8, weave: 0.16, tone: [214, 204, 184], seed: 3 + i }); // 1783 年时才织成二十来年：不做旧，只留织物的经纬和颗粒
   for (const i of [ART_TILES.carpetRed, ART_TILES.carpetBlue, ART_TILES.carpetGreen]) age(g, ...cell(i), T, { blur: 0.8, fade: 0.1, grain: 10, weave: 0.06, tone: [96, 84, 70], seed: 9 + i });
-  age(g, ...cell(ART_TILES.screen), T, { blur: 0.8, fade: 0.08, grain: 5, weave: 0, tone: [150, 128, 84], seed: 21 });
+  for (const i of [ART_TILES.screen, ART_TILES.screenB]) age(g, ...cell(i), T, { blur: 0, fade: 0.08, grain: 5, weave: 0.03, tone: [150, 128, 84], seed: 21 + i });
   for (const i of [ART_TILES.tapA, ART_TILES.tapB, ART_TILES.tapC, ART_TILES.tapD]) painterly(g, ...cell(i), T, 60 + i, { amp: 0.06, blur: 0 });
   painterly(g, ...cell(ART_TILES.tjWall), T, 71, { amp: 0.05, blur: 0 });
   painterly(g, ...cell(ART_TILES.tjCeil), T, 72, { amp: 0.04, blur: 0 });

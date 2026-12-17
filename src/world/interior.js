@@ -89,6 +89,23 @@ export function interiorKit(pieces, group, region) {
       if (kind === 'c') g.rotateX(Math.PI / 2);
       return g;
     });
+  // 一张画竖着切成 n 条里的第 k 条（屏风五扇合成一幅通景）
+  const slice = (tile, k, n) =>
+    G(`int-slice-${tile}-${k}-${n}`, () => {
+      const g = new THREE.PlaneGeometry(1, 1);
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setX(i, (k + uv.getX(i)) / n);
+      return toTile(g, tile);
+    });
+  // 地毯：单独一张图里的第 k 张（红 / 蓝 / 绿）
+  const gCarpet = (k) =>
+    G(`int-carpet-${k}`, () => {
+      const g = new THREE.PlaneGeometry(1, 1);
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, ((k % 2) + 0.004 + uv.getX(i) * 0.992) / 2, 1 - (Math.floor(k / 2) + 0.004 + (1 - uv.getY(i)) * 0.992) / 2);
+      return g.rotateX(-Math.PI / 2);
+    });
+  let screenN = 0;
   const gWallTile = quad(-1, 'v');
   const gFloorTile = quad(-1, 'h');
   const gSky = quad(ART_TILES.sky, 'c');
@@ -228,8 +245,18 @@ export function interiorKit(pieces, group, region) {
         const cz2 = Math.max(1, Math.round(d / 2.6));
         for (let i = 0; i < cx2; i++) for (let j = 0; j < cz2; j++) b.add(quad(ART_TILES.tjCeil, 'c'), { ...base, x: x0 + ((i + 0.5) * w) / cx2, y: top - 0.004, z: z0 + ((j + 0.5) * d) / cz2, sx: w / cx2, sz: d / cz2, mat: 'inArt' });
       } else
-      for (let i = 1; i < bx; i++) b.box(0.2, 0.14, d, { ...base, x: x0 + (i * w) / bx, y: top - 0.14, z: cz });
-      if (!tongjing) for (let j = 1; j < bz; j++) b.box(w, 0.14, 0.2, { ...base, x: cx, y: top - 0.14, z: z0 + (j * d) / bz });
+      for (let i = 1; i < bx; i++) {
+        b.box(0.2, 0.14, d, { ...base, x: x0 + (i * w) / bx, y: top - 0.14, z: cz });
+        b.box(0.34, 0.045, d, { ...base, x: x0 + (i * w) / bx, y: top - 0.045, z: cz }); // 梁根一道出挑的线脚
+        b.box(0.07, 0.012, d, { ...base, x: x0 + (i * w) / bx, y: top - 0.15, z: cz, mat: 'inGold' }); // 梁底一条描金线
+      }
+      if (!tongjing) for (let j = 1; j < bz; j++) {
+        b.box(w, 0.14, 0.2, { ...base, x: cx, y: top - 0.14, z: z0 + (j * d) / bz });
+        b.box(w, 0.045, 0.34, { ...base, x: cx, y: top - 0.045, z: z0 + (j * d) / bz });
+        b.box(w, 0.012, 0.07, { ...base, x: cx, y: top - 0.15, z: z0 + (j * d) / bz, mat: 'inGold' });
+      }
+      // 每格板心一块浅浮雕的团花（自配：这些屋子的天花没有记载）
+      if (!tongjing && !sky) for (let i = 0; i < bx; i++) for (let j = 0; j < bz; j++) b.add(quad(ART_TILES.coffer, 'c'), { ...base, x: x0 + ((i + 0.5) * w) / bx, y: top - 0.004, z: z0 + ((j + 0.5) * d) / bz, sx: w / bx - (bx > 1 ? 0.4 : 0.1), sz: d / bz - (bz > 1 ? 0.4 : 0.1), mat: 'inArt' });
       // sky：井格里画天（【文献】谐奇趣、方外观、海晏堂后殿"棚顶连墙"画西洋通景画 —— 画的什么不知道，这里只画了天和云）
       if (sky) for (let i = 0; i < bx; i++) for (let j = 0; j < bz; j++) b.add(gSky, { ...base, x: x0 + ((i + 0.5) * w) / bx, y: top - 0.004, z: z0 + ((j + 0.5) * d) / bz, sx: w / bx - 0.2, sz: d / bz - 0.2, mat: 'inArt' });
       if (!tongjing) for (let i = 1; i < bx; i++) for (let j = 1; j < bz; j++) b.box(0.3, 0.05, 0.3, { ...base, x: x0 + (i * w) / bx, y: top - 0.19, z: z0 + (j * d) / bz, mat: 'inGold' });
@@ -331,18 +358,18 @@ export function interiorKit(pieces, group, region) {
       g.rotateY(((i + off) / n) * Math.PI * 2);
       return g;
     }));
-  const gChand = G('int-chandelier', () => {
-    const parts = [latheG([[0, 0], [0.04, 0.02], [0.13, 0.1], [0.17, 0.2], [0.07, 0.3], [0.05, 0.46], [0.13, 0.56], [0.15, 0.64], [0.05, 0.74], [0.03, 0.9], [0, 0.9]], 12)];
+  const gChand = G('int-chandelier2', () => {
+    const parts = [latheG([[0, 0], [0.04, 0.02], [0.13, 0.1], [0.17, 0.2], [0.07, 0.3], [0.05, 0.46], [0.13, 0.56], [0.15, 0.64], [0.05, 0.74], [0.03, 0.9], [0, 0.9]].flatMap((p, i, a) => (i ? [[(a[i - 1][0] + p[0]) / 2 + (Math.abs(a[i - 1][0] - p[0]) > 0.03 ? 0.008 : 0), (a[i - 1][1] + p[1]) / 2], p] : [p])), 28)];
     const tier = (n, r, y, s, off) =>
       parts.push(ringOf(n, 0, () => {
-        const arm = new THREE.TorusGeometry(r / 2, 0.013 * s, 5, 12, Math.PI);
+        const arm = new THREE.TorusGeometry(r / 2, 0.013 * s, 8, 24, Math.PI);
         arm.rotateZ(Math.PI);
         arm.translate(r / 2, y, 0);
-        return mg([arm, cyl(0.055 * s, 0.02 * s, 0.05 * s, 8).translate(r, y + 0.02, 0), cyl(0.085 * s, 0.085 * s, 0.012, 10).translate(r, y - 0.01, 0)]);
+        return mg([arm, cyl(0.055 * s, 0.02 * s, 0.05 * s, 16).translate(r, y + 0.02, 0), cyl(0.085 * s, 0.085 * s, 0.012, 20).translate(r, y - 0.01, 0)]);
       }, off));
     tier(8, 0.62, 0.3, 1, 0);
     tier(6, 0.4, 0.58, 0.8, 0.5);
-    parts.push(cyl(0.2, 0.05, 0.06, 12).translate(0, 0.87, 0));
+    parts.push(cyl(0.2, 0.05, 0.06, 28).translate(0, 0.87, 0));
     return mg(parts);
   });
   const gCandles = G('int-candles', () => mg([ringOf(8, 0.62, () => cyl(0.014, 0.014, 0.17, 6).translate(0, 0.43, 0)), ringOf(6, 0.4, () => cyl(0.012, 0.012, 0.14, 6).translate(0, 0.69, 0), 0.5)]));
@@ -389,12 +416,24 @@ export function interiorKit(pieces, group, region) {
 
   const gCrest = G('int-crest', () => mg([cyl(0.5, 0.5, 0.07, 20, 1).rotateX(Math.PI / 2).scale(1, 0.62, 1), new THREE.SphereGeometry(0.1, 8, 6).translate(0, 0.34, 0)]));
   /** 西洋大镜子：金框、顶上一块拱形的冠饰 */
+  const gBoss = G('int-boss', () => new THREE.SphereGeometry(0.045, 12, 8).scale(1, 1, 0.5));
   const mirror = (b, { x, y, z, ry = 0, w = 1.3, h = 2.4 }) =>
     b.at({ x, y, z, ry }, (bb) => {
       bb.add(tq(ART_TILES.shadeBlob, 'v'), { ...shade, y: h / 2 - 0.1, z: 0.012, sx: (w + 0.3) * 1.5, sy: (h + 0.3) * 1.5 });
       frame(bb, w, h, 0.1);
       bb.add(gCrest, { ...base, y: h + 0.1, z: 0.03, sx: Math.min(0.8, w * 0.6), sy: 0.6, mat: 'inGold' });
       bb.box(w, h, 0.03, { ...base, z: 0.03, mat: 'inMirror' });
+      // 镜面四边磨出的斜边：一圈窄的亮线
+      const bev = { ...base, z: 0.031, mat: 'inMirror', tint: C(1.7, 1.7, 1.66) };
+      for (const sx of [-1, 1]) bb.box(0.022, h, 0.03, { ...bev, x: sx * (w / 2 - 0.011) });
+      for (const yy of [0, h - 0.022]) bb.box(w, 0.022, 0.03, { ...bev, y: yy });
+      // 镜框里口一道凸线，四角各一块方的角花
+      for (const sx of [-1, 1]) bb.box(0.02, h + 0.04, 0.085, { ...base, x: sx * (w / 2 + 0.01), y: -0.02, z: 0.02, mat: 'inGold' });
+      for (const yy of [-0.02, h]) bb.box(w + 0.04, 0.02, 0.085, { ...base, y: yy, z: 0.02, mat: 'inGold' });
+      for (const sx of [-1, 1]) for (const yy of [-0.11, h - 0.02]) {
+        bb.box(0.13, 0.13, 0.1, { ...base, x: sx * (w / 2 + 0.055), y: yy, z: 0.02, mat: 'inGold', plain: false });
+        bb.add(gBoss, { ...base, x: sx * (w / 2 + 0.055), y: yy + 0.065, z: 0.07, mat: 'inGold' });
+      }
     });
 
   const table = (b, { x, y, z, ry = 0, w = 1.8, d = 0.9, h = 0.8, marble = false, wood = null }) =>
@@ -496,7 +535,7 @@ export function interiorKit(pieces, group, region) {
       bb.box(4.916, 0.012, 3.516, { ...base, y: 0.124, z: 0.1, mat: 'inGold' });
       bb.box(4.316, 0.012, 3.016, { ...base, y: 0.264, mat: 'inGold' });
       bb.box(3.716, 0.012, 2.616, { ...base, y: 0.404, z: -0.1, mat: 'inGold' });
-      bb.add(quad(ART_TILES.carpetRed, 'h'), { ...base, y: 0.425, z: -0.1, sx: 3.4, sz: 2.3, mat: 'inArt' });
+      bb.add(gCarpet(0), { ...base, y: 0.425, z: -0.1, sx: 3.4, sz: 2.3, mat: 'inCarpet' });
       bb.add(gBlob, { ...shade, y: 0.43, z: -0.3, sx: 3.4, sz: 2.4 });
       const Y = 0.42;
       // 座：须弥座式，束腰描金
@@ -522,7 +561,8 @@ export function interiorKit(pieces, group, region) {
       // 脚踏
       bb.add(gSumeru, { ...base, y: Y, z: 0.48, sx: 0.4, sy: 0.2, sz: 0.2, mat: 'inWood' });
       bb.add(gPad, { ...base, y: Y + 0.2, z: 0.48, sx: 0.68, sy: 0.05, sz: 0.3, mat: 'inArt', tint: cushion });
-      // 屏风：五扇，每扇底下一块裙板、上头一道描金的帽子，正中加一块云头
+      // 屏风：五扇，每扇底下一块裙板、上头一道描金的帽子，正中加一块云头。五扇合起来是一幅山水；各座宝座轮着用两个画稿
+      const scr = screenN++ % 2 ? ART_TILES.screenB : ART_TILES.screen;
       for (let i = -2; i <= 2; i++) {
         const a = Math.abs(i);
         const pw = 0.84;
@@ -531,7 +571,7 @@ export function interiorKit(pieces, group, region) {
           p.box(pw, ph, 0.06, { ...base, mat: 'inWood', plain: false });
           p.box(pw - 0.16, 0.2, 0.07, { ...base, y: 0.08, mat: 'inGold' });
           p.box(pw - 0.22, 0.14, 0.075, { ...base, y: 0.11, mat: 'inWood' });
-          p.add(quad(ART_TILES.screen), { ...base, y: 0.4 + (ph - 0.56) / 2, z: 0.034, sx: pw - 0.12, sy: ph - 0.56, mat: 'inArt' });
+          p.add(slice(scr, i + 2, 5), { ...base, y: 0.4 + (ph - 0.56) / 2, z: 0.034, sx: pw - 0.12, sy: ph - 0.56, mat: 'inArt' });
           for (const s of [-1, 1]) p.box(0.015, ph - 0.56, 0.04, { ...base, x: s * (pw / 2 - 0.06), y: 0.4, z: 0.02, mat: 'inGold' });
           p.box(pw - 0.12, 0.015, 0.04, { ...base, y: 0.385, z: 0.02, mat: 'inGold' });
           p.add(gRail, { ...base, y: ph - 0.02, sx: pw, sy: i === 0 ? 1.5 : 0.8, mat: 'inGold' });
@@ -540,8 +580,8 @@ export function interiorKit(pieces, group, region) {
     });
   /** 地毯。tint 只用来挑花色：偏蓝的铺蓝地毯，偏绿的铺绿地毯，其余铺红的 */
   const carpet = (b, { x, y, z, w = 4, d = 6, tint }) => {
-    const tile = !tint ? ART_TILES.carpetRed : tint.b > tint.r && tint.b >= tint.g ? ART_TILES.carpetBlue : tint.g > tint.r ? ART_TILES.carpetGreen : ART_TILES.carpetRed;
-    b.add(quad(tile, 'h'), { ...base, x, y: y + 0.045, z, sx: w, sz: d, mat: 'inArt' });
+    const k = !tint ? 0 : tint.b > tint.r && tint.b >= tint.g ? 1 : tint.g > tint.r ? 2 : 0;
+    b.add(gCarpet(k), { ...base, x, y: y + 0.045, z, sx: w, sz: d, mat: 'inCarpet' });
   };
 
   /** 落地的西洋钟：底座、钟身（一条看得见钟摆的窗）、钟头、拱顶和尖饰 */
@@ -684,16 +724,34 @@ export function interiorKit(pieces, group, region) {
    * 一件西洋珍玩，摆在一张小几上（【文献】晁俊秀 1786 年信：远瀛观厅里摆满了机械玩意，"中间只剩一条小路"）。
    * 是什么东西信里没有细说，这里轮着摆四样：座钟、浑仪、天球仪、提梁钟 —— 样子是我配的。小几两种：云石面的、黑漆描金的
    */
+  const gGueridon = G('int-gueridon', () => latheG([[0, 0], [0.21, 0], [0.22, 0.025], [0.1, 0.05], [0.045, 0.09], [0.032, 0.2], [0.06, 0.3], [0.066, 0.36], [0.032, 0.46], [0.028, 0.6], [0.05, 0.69], [0.13, 0.74], [0.15, 0.76], [0, 0.76]], 20));
+  const gRoundTop = G('int-round-top', () => cyl(0.31, 0.31, 0.035, 32).translate(0, 0.0175, 0));
   const curio = (b, { x, y, z, ry = 0, kind = 0, h: h0 }) =>
     b.at({ x, y, z, ry }, (bb) => {
       const k = ((kind % 4) + 4) % 4;
       const h = h0 ?? [0.8, 0.7, 0.88, 0.96][k]; // 几子高矮不一
       const stone = k % 2 === 0;
-      bb.box(0.68, 0.035, 0.48, { ...base, y: h - 0.035, mat: stone ? 'inMarble' : 'inWood', plain: false });
-      bb.box(0.62, 0.02, 0.42, { ...base, y: h - 0.055, mat: 'inGold' });
-      bb.box(0.58, 0.09, 0.38, { ...base, y: h - 0.145, mat: 'inWood' });
-      bb.box(0.4, 0.02, 0.26, { ...base, y: 0.2, mat: 'inWood', plain: false }); // 腿间一块搁板
-      legs(bb, 0.25, 0.15, h - 0.05, 0.036);
+      const make = Math.floor((((kind % 12) + 12) % 12) / 4); // 三种几子轮着用：长方几、独梃圆几、高方几
+      if (make === 1) {
+        bb.add(gGueridon, { ...base, sy: (h - 0.035) / 0.76, mat: 'inWood' });
+        bb.add(gRoundTop, { ...base, y: h - 0.035, mat: stone ? 'inMarble' : 'inWood', plain: false });
+        bb.add(gRoundTop, { ...base, y: h - 0.05, s: 0.94, sy: 0.5, mat: 'inGold' });
+      } else if (make === 2) {
+        bb.box(0.5, 0.035, 0.5, { ...base, y: h - 0.035, mat: stone ? 'inMarble' : 'inWood', plain: false });
+        bb.box(0.45, 0.02, 0.45, { ...base, y: h - 0.055, mat: 'inGold' });
+        bb.box(0.38, 0.04, 0.38, { ...base, y: h - 0.095, mat: 'inWood' }); // 束腰
+        bb.box(0.44, 0.07, 0.44, { ...base, y: h - 0.165, mat: 'inWood', plain: false }); // 牙板
+        bb.box(0.445, 0.008, 0.445, { ...base, y: h - 0.17, mat: 'inGold' });
+        bb.box(0.36, 0.02, 0.36, { ...base, y: 0.12, mat: 'inWood', plain: false });
+        bb.box(0.42, 0.03, 0.42, { ...base, y: 0, mat: 'inWood', plain: false }); // 托泥
+        legs(bb, 0.185, 0.185, h - 0.09, 0.04);
+      } else {
+        bb.box(0.68, 0.035, 0.48, { ...base, y: h - 0.035, mat: stone ? 'inMarble' : 'inWood', plain: false });
+        bb.box(0.62, 0.02, 0.42, { ...base, y: h - 0.055, mat: 'inGold' });
+        bb.box(0.58, 0.09, 0.38, { ...base, y: h - 0.145, mat: 'inWood' });
+        bb.box(0.4, 0.02, 0.26, { ...base, y: 0.2, mat: 'inWood', plain: false }); // 腿间一块搁板
+        legs(bb, 0.25, 0.15, h - 0.05, 0.036);
+      }
       if (k === 0) {
         bb.add(gMantel, { ...base, y: h, mat: 'inGold' });
         bb.add(gDial, { ...base, y: h + 0.27, z: 0.089, mat: 'inArt' });
@@ -764,6 +822,19 @@ export function interiorKit(pieces, group, region) {
       bb.box(dia + 0.56, drop + pt, 0.05, { ...base, y: -drop, z: 0.0, mat: 'inWhite', tint: C(1.1, 1.08, 1.02) });
       bb.box(dia + 0.7, 0.07, 0.09, { ...base, y: pt, z: 0.0, mat: 'inWhite', tint: C(1.16, 1.14, 1.08) });
       bb.box(dia + 0.7, 0.2, 0.09, { ...base, y: -drop, z: 0.0, mat: 'inWhite', tint: C(1.16, 1.14, 1.08) });
+      // 墩子是石头砌的：几道横缝、当中错开的竖缝；上下各加一道线脚
+      const nj = Math.round((drop + pt - 0.3) / 0.46);
+      for (let j = 1; j < nj; j++) {
+        const yy = -drop + 0.2 + (j * (drop + pt - 0.27)) / nj;
+        if (Math.abs(yy) < dia / 2 + 0.1) {
+          for (const sx of [-1, 1]) bb.box(0.2, 0.012, 0.052, { ...base, x: sx * (dia / 2 + 0.17), y: yy, z: 0.0, tint: C(0.62, 0.6, 0.56) });
+        } else {
+          bb.box(dia + 0.56, 0.012, 0.052, { ...base, y: yy, z: 0.0, tint: C(0.62, 0.6, 0.56) });
+          bb.box(0.012, (drop + pt - 0.27) / nj, 0.052, { ...base, x: (j % 2 ? 0.3 : -0.3), y: yy - (drop + pt - 0.27) / nj, z: 0.0, tint: C(0.62, 0.6, 0.56) });
+        }
+      }
+      bb.box(dia + 0.64, 0.04, 0.07, { ...base, y: pt - 0.06, z: 0.0, tint: C(1.1, 1.08, 1.02) });
+      bb.box(dia + 0.64, 0.05, 0.07, { ...base, y: -drop + 0.2, z: 0.0, tint: C(1.1, 1.08, 1.02) });
       bb.add(gDisc, { ...base, z: 0.05, s: dia + 0.04, mat: 'inWhite', tint: C(1.5, 1.49, 1.46) });
       bb.add(gSteleRing, { ...base, z: 0.106, s: dia, mat: 'inWhite', tint: C(1.3, 1.29, 1.25) });
       bb.add(gSteleLines, { ...base, z: 0.106, s: dia, mat: 'inWhite', tint: C(1.02, 1.0, 0.96) });
@@ -798,6 +869,8 @@ export function interiorKit(pieces, group, region) {
       bb.box(1.08, 0.62, 0.58, { ...base, y: 0.08, mat: 'inWood', plain: false });
       bb.box(0.84, 0.44, 0.012, { ...base, y: 0.17, z: 0.29, mat: 'inWood', tint: C(1.5, 1.3, 1.2) });
       line(0.84, 0.44, 0.17, 0.298);
+      bb.add(quad(ART_TILES.grille), { ...base, y: 0.39, z: 0.297, sx: 0.5, sy: 0.3, mat: 'inArt', tint: C(0.8, 0.76, 0.66) });
+      line(0.52, 0.32, 0.23, 0.299);
       bb.box(1.16, 0.025, 0.64, { ...base, y: 0.7, mat: 'inGold' });
       bb.box(1.2, 0.05, 0.66, { ...base, y: 0.725, mat: 'inWood', plain: false });
       // 中段：风琴箱。正面一块镂空的镀金花板，音管藏在后头

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { patchSurface } from './patch.js';
 import { shared } from '../core/shared.js';
 import { L } from '../world/layout.js';
-import { makeChecker, makeDamask, makeInteriorArt, makeParquet } from './interiortex.js';
+import { makeCarpets, makeChecker, makeDamask, makeInteriorArt, makeParquet } from './interiortex.js';
 
 /**
  * 材质库。颜色取自实物与史料：
@@ -239,9 +239,19 @@ export function createMaterials() {
     float az = atan( yR.z, yR.x ) * 5.5 + vYWorldPos.x * 0.11 + vYWorldPos.z * 0.07;
     float win = smoothstep( 0.22, 0.27, abs( fract( az ) - 0.5 ) ) * 0.0 + ( 1.0 - smoothstep( 0.27, 0.31, abs( fract( az ) - 0.5 ) ) ) * smoothstep( -0.95, -0.85, hy ) * ( 1.0 - smoothstep( 1.7, 1.85, hy ) );
     float bar = 1.0 - 0.75 * max( 1.0 - smoothstep( 0.0, 0.012, abs( abs( fract( az ) - 0.5 ) - 0.1 ) ), 1.0 - smoothstep( 0.0, 0.05, abs( fract( hy * 1.3 ) - 0.5 ) ) );
-    vec3 wall = mix( vec3( 0.34, 0.32, 0.27 ), vec3( 0.13, 0.17, 0.13 ) * ( 1.0 - 0.3 * smoothstep( 0.5, 2.4, hy ) ), smoothstep( -0.75, -0.7, hy ) );
-    wall = mix( wall, vec3( 2.6, 2.7, 2.9 ) * bar, win );
-    vec3 flo = vec3( 0.15, 0.085, 0.045 ) * ( 1.0 + 2.0 * exp( -tF * 0.25 ) * step( tF, tW ) );
+    vec3 wall = mix( vec3( 0.5, 0.47, 0.4 ), vec3( 0.2, 0.25, 0.2 ) * ( 1.0 - 0.3 * smoothstep( 0.5, 2.4, hy ) ), smoothstep( -0.75, -0.7, hy ) );
+    // 窗里是外头：上半蓝天带几片云，下半一线树，最底下一点亮地；窗棂是深色的细线；窗两边各一条红帘
+    float fz = abs( fract( az ) - 0.5 );
+    vec3 sky = mix( vec3( 1.9, 2.1, 2.3 ), vec3( 0.5, 0.95, 2.1 ), smoothstep( 0.1, 1.75, hy ) );
+    sky = mix( sky, vec3( 2.4, 2.4, 2.35 ), 0.55 * smoothstep( 0.35, 0.8, sin( az * 3.1 + hy * 0.6 ) * sin( hy * 9.0 + az * 1.3 ) ) * smoothstep( 0.5, 0.9, hy ) );
+    float tr = hy - 0.1 - 0.13 * abs( sin( az * 7.0 + 0.4 ) ) - 0.08 * abs( sin( az * 17.0 + 1.3 ) ) - 0.05 * abs( sin( az * 41.0 ) ) - 0.03 * abs( sin( az * 97.0 + 0.7 ) ) - 0.02 * sin( az * 211.0 );
+    vec3 outv = mix( mix( vec3( 0.13, 0.22, 0.1 ), vec3( 0.36, 0.5, 0.27 ), clamp( smoothstep( -0.45, 0.0, tr ) + 0.25 * sin( az * 53.0 ) * sin( hy * 31.0 ) + 0.15 * sin( az * 131.0 + hy * 17.0 ), 0.0, 1.0 ) ), sky, smoothstep( -0.02, 0.05, tr ) );
+    outv = mix( vec3( 0.9, 0.86, 0.7 ), outv, smoothstep( -0.7, -0.5, hy ) );
+    outv *= mix( 0.1, 1.0, bar > 0.6 ? 1.0 : 0.0 );
+    wall = mix( wall, outv, win );
+    float drp = smoothstep( 0.285, 0.3, fz ) * ( 1.0 - smoothstep( 0.4, 0.415, fz ) ) * smoothstep( -1.0, -0.95, hy ) * ( 1.0 - smoothstep( 2.0, 2.1, hy ) );
+    wall = mix( wall, vec3( 0.42, 0.05, 0.05 ) * ( 0.7 + 0.3 * sin( az * 110.0 ) ), drp );
+    vec3 flo = vec3( 0.3, 0.17, 0.09 ) * ( 1.0 + 1.6 * exp( -tF * 0.25 ) * step( tF, tW ) );
     vec3 cei = vec3( 0.2, 0.19, 0.17 );
     yEnv = tM == tW ? wall : ( tM == tF ? flo : cei );
     yEnv *= 0.92 - 0.25 * smoothstep( 0.0, 1.0, yFr );
@@ -265,15 +275,18 @@ export function createMaterials() {
   vec3 yEnv = mix( vec3( 0.03, 0.02, 0.012 ), vec3( 0.62, 0.58, 0.5 ), smoothstep( -0.35, 0.7, yR.y ) ) + yWin * vec3( 5.0, 4.8, 4.2 ) * ${mat.metalness > 0.5 ? "1.0" : "0.35"} * ( 1.0 - 0.6 * yRough );
   float yFr = pow( 1.0 - max( dot( yV, yWn ), 0.0 ), 5.0 ) * ( 1.0 - yRough ) * 0.4; // 贴着面看时别反成一片白
   yEnv *= 0.8 + 0.2 * sin( yR.x * 5.0 + yR.y * 3.0 ) * sin( yR.z * 4.0 - yR.y * 3.0 );
-        vec3 yF = material.specularColor + ( vec3( 1.0 ) - material.specularColor ) * yFr;
+        // r187：material.diffuseColor 对金属不再清零，金属的反射色在 specularColorBlended 里。镜子（和水晶坠子）照真金属算：没有漫射，全是反射；
+        // 别的材质维持原样（金件一直按"带一点底色的亮漆"出的图，已经定了稿，不动）
+        vec3 yF0 = ${mat.roughness < 0.1 ? "material.specularColorBlended" : "material.specularColor"};
+        vec3 yF = yF0 + ( vec3( 1.0 ) - yF0 ) * yFr;
   ${mat.roughness < 0.1 ? MIRROR_ROOM : ''}
-  outgoingLight = material.diffuseColor * vec3( 1.0, 0.95, 0.87 ) * yIrr + yEnv * yF * ${spec.toFixed(2)} + totalEmissiveRadiance;
+  outgoingLight = ${mat.roughness < 0.1 ? "material.diffuseContribution" : "material.diffuseColor"} * vec3( 1.0, 0.95, 0.87 ) * yIrr + yEnv * yF * ${spec.toFixed(2)} + totalEmissiveRadiance;
 }
 #include <opaque_fragment>`,
       );
     };
     const key = mat.customProgramCacheKey;
-    mat.customProgramCacheKey = () => key() + '-inside7-${mat.metalness > 0.5 ? 1 : 0}-' + spec + '-' + mat.roughness;
+    mat.customProgramCacheKey = () => key() + '-inside11-${mat.metalness > 0.5 ? 1 : 0}-' + spec + '-' + mat.roughness;
     return mat;
   };
   const art = makeInteriorArt();
@@ -284,6 +297,7 @@ export function createMaterials() {
   M.inParquet = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, map: makeParquet() }), flat, 1.0);
   M.inChecker = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, map: makeChecker() }), flat, 1.0);
   M.inArt = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: art }), flat, 0.3);
+  M.inCarpet = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: makeCarpets() }), { detailScale: 3, bump: 0.1, mottle: 0.06 }, 0.12);
   M.inGlow = inside(new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 1, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 1.5 }), flat, 0);
   M.inWood = inside(new THREE.MeshStandardMaterial({ color: 0x3a2318, roughness: 0.25 }), flat, 1.0);
   M.inGold = inside(new THREE.MeshStandardMaterial({ color: 0xcfa954, roughness: 0.24, metalness: 0.9 }), flat, 1.0);
