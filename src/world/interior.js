@@ -17,7 +17,7 @@ import { clockGeo, muntinGeo } from './parts.js';
  * 材质一律用 in 开头的那一套（materials/library.js）：屋里不按外头的太阳算光照。
  */
 const C = (r, g, b) => new THREE.Color(r, g, b);
-const CRIMSON = C(0.3, 0.065, 0.07);
+const CRIMSON = C(0.4, 0.1, 0.1); // 大红的绸，不是深绒
 const IVORY = C(1, 0.98, 0.92);
 const YELLOW = C(1.08, 0.82, 0.2); // 明黄（晁俊秀信里写的是 jonquille：水仙那种亮黄）。乘在浅地子的锦纹上
 
@@ -132,8 +132,8 @@ export function interiorKit(pieces, group, region) {
     for (let i = 0; i < p.count; i++) {
       const u = p.getX(i) + 0.5;
       const v = p.getY(i) + 0.5;
-      const tie = 0.42 + 0.58 * Math.min(1, Math.abs(v - 0.36) * 2.2) ** 0.8;
-      p.setXYZ(i, u * tie, v, Math.sin(u * 44) * (0.05 + 0.03 * Math.sin(u * 9 + v * 2)) + 0.04); // 七道深褶
+      const tie = 0.94 - 0.14 * v; // 直垂：上头收在帘杆上略宽，往下自然垂拢一点；不束腰（束带加波形幔头是十九世纪的样子）
+      p.setXYZ(i, u * tie, v - 0.004 * Math.sin(u * 13 + 1) * (1 - v) ** 3, Math.sin(u * 44) * (0.085 + 0.035 * Math.sin(u * 9 + v * 2)) + 0.05); // 七道深褶；下摆不齐
     }
     g.computeVertexNormals();
     return g;
@@ -145,7 +145,7 @@ export function interiorKit(pieces, group, region) {
     for (let i = 0; i < p.count; i++) {
       const u = p.getX(i) + 0.5;
       const v = p.getY(i) / 0.42 + 0.5;
-      const sag = (1 - v) * 0.16 * Math.abs(Math.sin(u * Math.PI * 3));
+      const sag = (1 - v) * 0.035 * Math.abs(Math.sin(u * Math.PI * 9)); // 平直的短幔，下沿一排小扇贝边
       p.setXYZ(i, p.getX(i), p.getY(i) - 0.21 + sag, Math.sin(u * 60) * 0.012 + (1 - v) * 0.03);
     }
     g.computeVertexNormals();
@@ -301,10 +301,9 @@ export function interiorKit(pieces, group, region) {
               const foot = -Math.min(sill - 0.05, 0.5);
               const dh = Math.min(L.h + 0.3, h - sill - 0.75);
               for (const s of [-1, 1]) {
-                wb.add(gDrape, { ...base, x: s * (L.w / 2 + 0.34), y: foot, z: 0.2, sx: -s * 0.6, sy: dh - foot, mat: 'inFabric', tint: drape });
-                wb.box(0.07, 0.05, 0.1, { ...base, x: s * (L.w / 2 + 0.22), y: foot + (dh - foot) * 0.36, z: 0.24, mat: 'inGold' });
+                wb.add(gDrape, { ...base, x: s * (L.w / 2 + 0.34), y: foot, z: 0.2, sx: -s * 0.42, sy: dh - foot, mat: 'inFabric', tint: drape });
               }
-              wb.add(gPelmet, { ...base, y: dh, z: 0.24, sx: L.w + 0.9, mat: 'inFabric', tint: drape });
+              wb.add(gPelmet, { ...base, y: dh, z: 0.24, sx: L.w + 0.9, sy: 0.72, mat: 'inFabric', tint: drape });
               wb.box(L.w + 1.0, 0.05, 0.16, { ...base, y: dh, z: 0.22, mat: 'inGold' });
             }
           });
@@ -369,6 +368,9 @@ export function interiorKit(pieces, group, region) {
     }
     for (const yy of [-t, h]) bb.box(w + 2 * t, t, 0.06, { ...base, y: yy, z, mat: 'inGold', plain: false });
     for (const yy of [-t * 0.4, h]) bb.box(w + t, t * 0.4, 0.08, { ...base, y: yy, z, mat: 'inGold' });
+    // 外沿再起一道凸线
+    for (const s of [-1, 1]) bb.box(t * 0.2, h + 2 * t, 0.095, { ...base, x: s * (w / 2 + t * 0.9), y: -t, z, mat: 'inGold' });
+    for (const yy of [-t, h + t * 0.8]) bb.box(w + 2 * t, t * 0.2, 0.095, { ...base, y: yy, z, mat: 'inGold' });
   };
 
   const TAPS = [ART_TILES.tapA, ART_TILES.tapB, ART_TILES.tapC, ART_TILES.tapD];
@@ -597,7 +599,7 @@ export function interiorKit(pieces, group, region) {
   };
 
   /** 高烛台：一根车削的柱子上三枝烛 */
-  const gTorch = G('int-torchere', () => mg([latheG([[0, 0], [0.2, 0], [0.215, 0.02], [0.21, 0.05], [0.13, 0.09], [0.07, 0.14], [0.05, 0.2], [0.045, 0.4], [0.055, 0.5], [0.085, 0.56], [0.09, 0.62], [0.06, 0.69], [0.04, 0.74], [0.032, 0.9], [0.03, 1.2], [0.036, 1.3], [0.06, 1.37], [0.11, 1.43], [0.155, 1.47], [0.16, 1.5], [0.15, 1.52], [0, 1.52]], 28), ...[-1, 0, 1].map((k) => mg([cyl(0.026, 0.02, 0.03, 10).translate(k * 0.1, 1.535, 0)]))]));
+  const gTorch = G('int-torchere', () => mg([latheG([[0, 0], [0.2, 0], [0.215, 0.02], [0.21, 0.05], [0.13, 0.09], [0.07, 0.14], [0.05, 0.2], [0.045, 0.4], [0.055, 0.5], [0.085, 0.56], [0.09, 0.62], [0.06, 0.69], [0.04, 0.74], [0.032, 0.9], [0.03, 1.2], [0.036, 1.3], [0.06, 1.37], [0.11, 1.43], [0.155, 1.47], [0.16, 1.5], [0.15, 1.52], [0, 1.52]], 28), ...[[0.26, 0.052], [0.33, 0.05], [0.8, 0.04], [0.86, 0.036], [1.04, 0.035], [1.1, 0.034], [1.24, 0.036]].map(([yy, rr]) => new THREE.TorusGeometry(rr, 0.009, 6, 20).rotateX(Math.PI / 2).translate(0, yy, 0)), ...[-1, 0, 1].map((k) => mg([cyl(0.026, 0.02, 0.03, 10).translate(k * 0.1, 1.535, 0)]))]));
   const gTorchCandle = G('int-torchere-candle', () => mg([-1, 0, 1].map((k) => cyl(0.011, 0.012, 0.24, 8).translate(k * 0.1, 1.67, 0))));
   const gTorchFlame = G('int-torchere-flame', () => glowUv(mg([-1, 0, 1].map((k) => new THREE.SphereGeometry(0.012, 6, 5).scale(1, 2.6, 1).translate(k * 0.1, 1.82, 0)))));
   const torchere = (b, { x, y, z, ry = 0 }) => {
@@ -731,13 +733,14 @@ export function interiorKit(pieces, group, region) {
       const n = 3 + (i % 3);
       return mg(Array.from({ length: n * 3 }, (_, k) => boxG(((2 * half) / (n * 3)) * (0.45 + 0.45 * Math.abs(Math.sin(k * 2.7 + i))), 0.009 + 0.006 * Math.abs(Math.sin(k * 1.3 + i * 2)), 0.004, -half + ((k + 0.5) * 2 * half) / (n * 3), yy + 0.008 * Math.sin(k * 3.1), 0)));
     })));
-  const roundStele = (b, { x, y, z, ry = 0, dia = 1.28 }) =>
+  const roundStele = (b, { x, y, z, ry = 0, dia = 1.28, drop = 1.75 }) =>
     b.at({ x, y, z, ry }, (bb) => {
       bb.add(tq(ART_TILES.shadeBlob, 'v'), { ...shade, y: -0.08, z: 0.012, sx: (dia + 0.3) * 1.45, sy: (dia + 0.3) * 1.45 });
       // 碑嵌在一段实墙墩上（墙是通景画，画里是券洞；碑不能悬在画出来的空处）
-      bb.box(dia + 0.56, dia + 1.5, 0.05, { ...base, y: -(dia + 1.5) / 2, z: 0.0, mat: 'inWhite', tint: C(1.1, 1.08, 1.02) });
-      bb.box(dia + 0.7, 0.07, 0.09, { ...base, y: (dia + 1.5) / 2, z: 0.0, mat: 'inWhite', tint: C(1.16, 1.14, 1.08) });
-      bb.box(dia + 0.7, 0.16, 0.09, { ...base, y: -(dia + 1.5) / 2, z: 0.0, mat: 'inWhite', tint: C(1.16, 1.14, 1.08) });
+      const pt = dia / 2 + 0.72; // 墩子从地面一直到碑上头（drop 是碑心离地多高）
+      bb.box(dia + 0.56, drop + pt, 0.05, { ...base, y: -drop, z: 0.0, mat: 'inWhite', tint: C(1.1, 1.08, 1.02) });
+      bb.box(dia + 0.7, 0.07, 0.09, { ...base, y: pt, z: 0.0, mat: 'inWhite', tint: C(1.16, 1.14, 1.08) });
+      bb.box(dia + 0.7, 0.2, 0.09, { ...base, y: -drop, z: 0.0, mat: 'inWhite', tint: C(1.16, 1.14, 1.08) });
       bb.add(gDisc, { ...base, z: 0.05, s: dia + 0.04, mat: 'inWhite', tint: C(1.5, 1.49, 1.46) });
       bb.add(gSteleRing, { ...base, z: 0.106, s: dia, mat: 'inWhite', tint: C(1.3, 1.29, 1.25) });
       bb.add(gSteleLines, { ...base, z: 0.106, s: dia, mat: 'inWhite', tint: C(1.02, 1.0, 0.96) });

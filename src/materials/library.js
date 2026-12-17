@@ -258,12 +258,12 @@ export function createMaterials() {
   vec3 yWn = inverseTransformDirection( normal, viewMatrix );
   float yIrr = 0.5 + 0.34 * max( yWn.y, 0.0 ) - 0.06 * max( -yWn.y, 0.0 ) + 0.2 * dot( yWn.xz, vec2( 0.55, 0.83 ) ) + 0.04 * abs( normal.z );
   vec3 yV = normalize( cameraPosition - vYWorldPos );
-  ${mat.metalness > 0.5 && mat.roughness >= 0.1 ? "vec3 yQ = vYWorldPos * 78.0; float yQa = 0.1 * smoothstep( 13.0, 3.5, distance( cameraPosition, vYWorldPos ) ); yWn = normalize( yWn + yQa * vec3( sin( yQ.x ) * abs( sin( yQ.y * 0.5 ) ), sin( yQ.y ), sin( yQ.z ) * abs( sin( yQ.y * 0.5 ) ) ) );" : ""}
+  ${mat.metalness > 0.5 && mat.roughness >= 0.1 ? "vec3 yQ = vYWorldPos * 130.0; float yQa = 0.1 * smoothstep( 13.0, 3.5, distance( cameraPosition, vYWorldPos ) ); vec3 yQs = sin( yQ + 0.7 ); vec3 yQc = cos( yQ + 0.7 ); yWn = normalize( yWn + yQa * 0.8 * vec3( yQc.x * yQs.y * yQs.z, yQs.x * yQc.y * yQs.z, yQs.x * yQs.y * yQc.z ) );" : ""}
         vec3 yR = reflect( -yV, yWn );
   float yRough = ${mat.roughness.toFixed(3)}; // 不用 material.roughness：那上头叠着外景用的风化花纹，反光里会映出一层云纹
-  float yWin = smoothstep( 0.74 - 0.5 * yRough, 0.86, sin( atan( yR.z, yR.x ) * 3.0 + 0.7 ) ) * smoothstep( 0.6 + 0.3 * yRough, 0.08, abs( yR.y - 0.12 ) );
-  vec3 yEnv = mix( vec3( 0.03, 0.02, 0.012 ), vec3( 0.62, 0.58, 0.5 ), smoothstep( -0.35, 0.7, yR.y ) ) + yWin * vec3( 5.0, 4.8, 4.2 ) * ( 1.0 - 0.6 * yRough );
-  float yFr = pow( 1.0 - max( dot( yV, yWn ), 0.0 ), 5.0 ) * ( 1.0 - yRough );
+  float yWin = smoothstep( 0.45 - 0.5 * yRough, 0.95, sin( atan( yR.z, yR.x ) * 3.0 + 0.7 ) ) * smoothstep( 0.6 + 0.3 * yRough, 0.08, abs( yR.y - 0.12 ) );
+  vec3 yEnv = mix( vec3( 0.03, 0.02, 0.012 ), vec3( 0.62, 0.58, 0.5 ), smoothstep( -0.35, 0.7, yR.y ) ) + yWin * vec3( 5.0, 4.8, 4.2 ) * ${mat.metalness > 0.5 ? "1.0" : "0.35"} * ( 1.0 - 0.6 * yRough );
+  float yFr = pow( 1.0 - max( dot( yV, yWn ), 0.0 ), 5.0 ) * ( 1.0 - yRough ) * 0.4; // 贴着面看时别反成一片白
   yEnv *= 0.8 + 0.2 * sin( yR.x * 5.0 + yR.y * 3.0 ) * sin( yR.z * 4.0 - yR.y * 3.0 );
         vec3 yF = material.specularColor + ( vec3( 1.0 ) - material.specularColor ) * yFr;
   ${mat.roughness < 0.1 ? MIRROR_ROOM : ''}
@@ -331,7 +331,7 @@ export function createMaterials() {
     const m = new THREE.MeshBasicMaterial({ envMap: rt.texture, color: new THREE.Color(2.1, 2.1, 2.1), refractionRatio: 1, fog: false });
     // 取小一级的那层（略微失焦，树叶的锯齿边就化开了），再褪掉两成颜色：隔着玻璃看亮处，本来就是发白的
     m.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_fragment>', THREE.ShaderChunk.envmap_fragment.replace('reflectVec.yz ) );', 'reflectVec.yz ), 2.4 );') + '\noutgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.3, 0.55, 0.15 ) ) ), outgoingLight, 0.78 );');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_fragment>', THREE.ShaderChunk.envmap_fragment.replace('textureCube( envMap, envMapRotation * reflectVec )', '( textureCube( envMap, envMapRotation * reflectVec, 0.7 ) * 0.4 + ( textureCube( envMap, envMapRotation * ( reflectVec + vec3( 0.002, 0.0015, -0.002 ) ), 0.7 ) + textureCube( envMap, envMapRotation * ( reflectVec + vec3( -0.002, 0.0015, 0.002 ) ), 0.7 ) + textureCube( envMap, envMapRotation * ( reflectVec + vec3( 0.0015, -0.002, 0.002 ) ), 0.7 ) + textureCube( envMap, envMapRotation * ( reflectVec + vec3( -0.0015, -0.002, -0.002 ) ), 0.7 ) ) * 0.15 )') + '\noutgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.3, 0.55, 0.15 ) ) ), outgoingLight, 0.78 );');
     };
     m.userData.cube = rt;
     M['inWin_' + r] = m;

@@ -980,7 +980,7 @@ function tongjingWall(g, S) {
   for (let x = 0; x <= S; x += S / 10) g.lineTo(x, hz - S * (0.04 + R() * 0.1));
   g.lineTo(S, hz);
   g.fill();
-  g.filter = `blur(${S * 0.004}px)`;
+  g.filter = 'none'; // 树不虚：一团团有亮面暗面的树冠，和画实的券柱是一个画法
   for (let i = 0; i < 9; i++) mass(g, R, S * (0.1 + i * 0.1 + (R() - 0.5) * 0.06), hz + S * 0.02, S * (0.14 + R() * 0.1), S * (0.16 + R() * 0.08), ['#5c7c5c', '#86a070', '#b4c088'], 160);
   for (let i = 0; i < 3; i++) mass(g, R, S * [0.2, 0.84, 0.36][i], hz + S * 0.07, S * (0.3 + R() * 0.08), S * 0.26, ['#3e6040', '#648850', '#a0b468'], 300);
   // 亭子：攒尖顶、四根柱
