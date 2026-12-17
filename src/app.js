@@ -191,6 +191,7 @@ console.info('[圆明园] 构件', JSON.stringify(stats), '喷泉', JSON.stringi
 
 // 画一帧：池里有水之后先画水面的倒影，再画主画面
 function renderFrame(t, force = false) {
+  pieces.cullInside(camera);
   // 雾是给平视时衔接地平线用的：贴着地面的那层霾最浓，视线又是横着穿过它。
   // 升到高空往下看，穿过的霾少得多 —— 还按地面的浓度算，整个园子就像蒙了一层灰，看着发糊
   const hy = Math.min(1, Math.max(0, (camera.position.y - 22) / 70));
@@ -751,7 +752,6 @@ function step() {
   env.update(dt);
   fountain.update(pipeline.height * pipeline.dpr);
   vegetation.update(camera);
-  pieces.cullInside(camera);
   if (zone === 'jz' && jz) jz.update(camera);
   if (zone === 'fu' && fu) fu.update(camera);
   if (zone === 'cy' && cy) cy.update(camera);

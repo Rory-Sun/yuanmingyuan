@@ -1,225 +1,566 @@
 import * as THREE from 'three';
-import { lathe, merge } from '../geo/kit.js';
-import { archGlassGeo, clockGeo, muntinGeo } from './parts.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ART_GRID, ART_TILES } from '../materials/interiortex.js';
+import { clockGeo, muntinGeo } from './parts.js';
 
 /**
- * 西洋楼几座主楼的室内：地板、天花、内墙面、从里面看透亮的窗，和一批陈设（吊灯、宝座、挂毯、镜子、桌椅、钟、琴……）。
+ * 西洋楼几座主楼的室内：拼花地板、护墙板、裱织锦的墙、檐线和井格天花、带窗套和帘子的窗，和一批陈设
+ * （吊灯、宝座和屏风、挂毯、镜子、桌椅、烛台、钟、琴、瓷瓶……）。
  *
  * 楼的外墙本来就是一圈空心的壳（见各楼的搭建代码），这里只是往壳里填东西；不做碰撞，人从门窗、墙上都能走进去。
  *
- * 依据：室内没有留下任何图像 —— 铜版画只画外观，样式雷图档里也没有西洋楼的室内。能查到的只有零星的文字：
- *   远瀛观里挂着法王路易十六送的博韦（Beauvais）挂毯，谐奇趣是"演奏中西音乐"的地方，方外观后来改作容妃做礼拜的清真寺、
- *   里面有两块刻着阿拉伯文的石碑，西洋楼各处陈设着西洋钟表、镜子和玩器。
- * 所以这里的东西"有什么"尽量照这些文字放，"长什么样、放在哪儿、多大"全是示意：一律是我配的，不是复原。
+ * 依据：室内没有留下任何图像 —— 铜版画只画外观，样式雷图档里也没有西洋楼的室内。能查到的只有零星的文字（见各楼搭建代码里的注释）。
+ * 所以这里的东西"有什么"尽量照文字放，"长什么样、放在哪儿、多大"是示意：装修照十八世纪欧洲宫室的通行样子配
+ * （护墙板、织锦墙、镀金的框子、水晶吊灯、拼花地板），挂毯和地毯上的画是我画的（见 materials/interiortex.js），不是摹本。
  * 楼板标高跟着外立面的层高走；楼梯没有做（不知道在哪儿），上下楼用 Q / E 键或者点楼上的窗。
+ *
+ * 材质一律用 in 开头的那一套（materials/library.js）：屋里不按外头的太阳算光照。
  */
 const C = (r, g, b) => new THREE.Color(r, g, b);
-const WHITE = C(1.04, 1.12, 1.2); // 抹灰本色偏粉，乘上它成暖白
-const WOOD = C(0.72, 0.5, 0.42); // 深色硬木（朱漆的底色压暗）
-const OAK = C(1.1, 0.95, 0.8);
+const CRIMSON = C(0.5, 0.1, 0.1);
+const IVORY = C(1, 0.98, 0.92);
+const YELLOW = C(0.86, 0.66, 0.16);
+
+const mg = (list) => mergeGeometries(list, false);
+const cyl = (...a) => new THREE.CylinderGeometry(...a);
+const boxG = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
+const latheG = (pts, seg = 12) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(Math.max(0, p[0]), p[1])), seg);
+
+/** 把一个几何体的 uv（0…1）挪进图集的某一格里（四边各缩进一点，免得串色） */
+function toTile(geo, tile) {
+  const uv = geo.attributes.uv;
+  const cx = tile % ART_GRID;
+  const cy = Math.floor(tile / ART_GRID);
+  const pad = 0.004;
+  for (let i = 0; i < uv.count; i++) {
+    const u = pad + uv.getX(i) * (1 - 2 * pad);
+    const v = pad + uv.getY(i) * (1 - 2 * pad);
+    uv.setXY(i, (cx + u) / ART_GRID, 1 - (cy + 1 - v) / ART_GRID);
+  }
+  return geo;
+}
+
+/** 拱窗的窗套：一圈等宽的边，朝 +z 凸出 depth */
+function archRing(w, h, t, depth) {
+  const r = w / 2;
+  const sh = new THREE.Shape();
+  sh.moveTo(-r - t, 0);
+  sh.lineTo(r + t, 0);
+  sh.lineTo(r + t, h - r);
+  sh.absarc(0, h - r, r + t, 0, Math.PI, false);
+  sh.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-r, 0);
+  hole.lineTo(-r, h - r);
+  hole.absarc(0, h - r, r, Math.PI, 0, true);
+  hole.lineTo(r, 0);
+  hole.closePath();
+  sh.holes.push(hole);
+  return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 10 });
+}
+
+/** 所有顶点的 uv 都指到"窗外"那张图上最亮的一点：烛火用 */
+function glowUv(geo) {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, 0.3);
+  return toTile(geo, ART_TILES.window);
+}
+
+/** 墙色（原来给抹灰用的浅色乘数）→ 织锦的颜色：把色相放大成一个柔和的有色墙面 */
+function paperOf(wall) {
+  const c = C(wall.r ** 5, wall.g ** 5, wall.b ** 5);
+  c.multiplyScalar(0.9 / Math.max(c.r, c.g, c.b));
+  return c.lerp(C(0.95, 0.93, 0.88), 0.28);
+}
 
 export function interiorKit(pieces, group, region) {
   const G = (k, f) => pieces.geo(k, f);
   // 室内的构件自成一个区（region）：和外面的同种构件分开成批，才能单独关掉"接受阴影"；离得远时也整批不画
-  const base = { group, fate: 'rise', region, inside: true, noShadow: true };
+  const base = { group, fate: 'rise', region, inside: true, noShadow: true, mat: 'inWhite', plain: true };
+  let tapN = 0;
+
+  // ---- 带贴图的平片：竖着的（朝 +z）、平铺的（朝上）、倒扣的（朝下）。tile < 0：整张贴图
+  const quad = (tile, kind = 'v') =>
+    G(`int-quad-${tile}-${kind}`, () => {
+      const g = new THREE.PlaneGeometry(1, 1);
+      if (tile >= 0) toTile(g, tile);
+      if (kind === 'h') g.rotateX(-Math.PI / 2);
+      if (kind === 'c') g.rotateX(Math.PI / 2);
+      return g;
+    });
+  const gWallTile = quad(-1, 'v');
+  const gFloorTile = quad(-1, 'h');
+  const gSky = quad(ART_TILES.sky, 'c');
+
+  // 帘子：一片起褶的布，单位宽 × 单位高，原点在外侧脚下，三分之一高的地方束一下
+  const gDrape = G('int-drape', () => {
+    const g = new THREE.PlaneGeometry(1, 1, 14, 8);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) + 0.5;
+      const v = p.getY(i) + 0.5;
+      const tie = 0.42 + 0.58 * Math.min(1, Math.abs(v - 0.36) * 2.2) ** 0.8;
+      p.setXYZ(i, u * tie, v, Math.sin(u * 22) * 0.035 + 0.02);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
+  // 帘头：一条带波浪下摆的布，单位宽，原点在上边正中
+  const gPelmet = G('int-pelmet', () => {
+    const g = new THREE.PlaneGeometry(1, 0.42, 24, 3);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) + 0.5;
+      const v = p.getY(i) / 0.42 + 0.5;
+      const sag = (1 - v) * 0.16 * Math.abs(Math.sin(u * Math.PI * 3));
+      p.setXYZ(i, p.getX(i), p.getY(i) - 0.21 + sag, Math.sin(u * 60) * 0.012 + (1 - v) * 0.03);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
+
+  // 一面墙的内墙面：踢脚、护墙板、腰线、织锦、檐线。bb 的原点在墙的左端脚下，+x 沿墙，+z 朝屋里
+  const wallFace = (bb, len, h, dado, paper) => {
+    const strip = (hh, t, yy, o = {}) => bb.box(len, hh, t, { ...base, x: len / 2, y: yy, z: t / 2, ...o });
+    strip(h, 0.03, 0);
+    const d0 = dado > 0 ? dado : 0.16;
+    if (dado > 0) {
+      strip(dado, 0.045, 0, { tint: C(0.9, 0.89, 0.86) });
+      const np = Math.max(1, Math.round(len / 1.15));
+      for (let i = 0; i < np; i++) bb.box(len / np - 0.22, dado - 0.34, 0.02, { ...base, x: ((i + 0.5) * len) / np, y: 0.2, z: 0.055 });
+      strip(0.07, 0.085, dado - 0.03);
+      strip(0.02, 0.09, dado - 0.05, { mat: 'inGold' });
+    }
+    strip(0.15, 0.06, 0);
+    // 织锦
+    const p0 = d0 + 0.04;
+    const p1 = h - 0.62;
+    const nu = Math.max(1, Math.round(len / 1.0));
+    const nv = Math.max(1, Math.round((p1 - p0) / 1.0));
+    for (let i = 0; i < nu; i++) {
+      for (let j = 0; j < nv; j++) bb.add(gWallTile, { ...base, x: ((i + 0.5) * len) / nu, y: p0 + ((j + 0.5) * (p1 - p0)) / nv, z: 0.034, sx: len / nu, sy: (p1 - p0) / nv, mat: 'inWall', tint: paper });
+    }
+    // 檐线：一道金线、一条素带、三层出挑
+    strip(0.03, 0.05, p1, { mat: 'inGold' });
+    strip(0.3, 0.04, p1 + 0.03);
+    strip(0.06, 0.1, h - 0.3);
+    strip(0.03, 0.13, h - 0.24, { mat: 'inGold' });
+    strip(0.09, 0.2, h - 0.21);
+  };
+
+  /** 单独一段内墙面（两间屋子连通处，侧面露出来的那一小段外墙）：(x, z) 是左端，ry 朝向 */
+  const panel = (b, { x, y, z, ry = 0, len, h, wall = C(1, 1, 1), paper = paperOf(wall), dado = 0.95 }) => b.at({ x, y, z, ry }, (bb) => wallFace(bb, len, h, dado, paper));
 
   /**
    * 一间屋子：(x0…x1) × (z0…z1)，地面在 y，净高 h。lights 是窗：{ side: 'n'|'s'|'e'|'w', at, w, h, sill, arch }，
    * n / s / w / e 是 z0 / z1 / x0 / x1 那面墙，at 是沿墙的坐标（n、s 面是 x，w、e 面是 z）。
+   * open：哪几面不砌内墙面（和隔壁一间连通），写成 'ew' 这样。drape：帘子的颜色（null 不挂）。
+   * wall：墙的色调（浅色乘数，放大成织锦的颜色）；paper：直接给织锦的颜色
    */
-  const room = (b, { x0, x1, z0, z1, y, h, wall = C(1.0, 1.06, 1.0), floor = 'wood', slab = 0.04, lights = [], dado = 1.0, ceil = true, open = '' }) => {
+  const room = (b, { x0, x1, z0, z1, y, h, wall = C(1, 1, 1), paper = paperOf(wall), floor = 'wood', slab = 0.04, lights = [], dado = 0.95, ceil = true, open = '', drape = CRIMSON, sky = false }) => {
     const w = x1 - x0;
     const d = z1 - z0;
     const cx = (x0 + x1) / 2;
     const cz = (z0 + z1) / 2;
-    b.box(w, slab, d, { ...base, x: cx, y: y + 0.04 - slab, z: cz, mat: floor === 'wood' ? 'woodBare' : 'paving', tint: floor === 'wood' ? OAK : C(0.95, 0.95, 0.93), plain: true, noShadow: true });
-    if (ceil) b.box(w, 0.08, d, { ...base, x: cx, y: y + h - 0.2, z: cz, mat: 'plaster', tint: WHITE, plain: true });
-    // open：哪几面不砌内墙面（和隔壁一间连通），写成 'ew' 这样
-    for (const [sx, sz, len, vert, side] of [[0, -1, w, false, 'n'], [0, 1, w, false, 's'], [-1, 0, d, true, 'w'], [1, 0, d, true, 'e']]) {
-      if (open.includes(side)) continue;
-      const px = cx + sx * (w / 2 - 0.025);
-      const pz = cz + sz * (d / 2 - 0.025);
-      const dims = (t, hh) => (vert ? [t, hh, len] : [len, hh, t]);
-      b.box(...dims(0.05, h), { ...base, x: px, y, z: pz, mat: 'plaster', tint: wall, plain: true });
-      if (dado > 0) b.box(...dims(0.04, dado), { ...base, x: px - sx * 0.04, y: y + 0.04, z: pz - sz * 0.04, mat: 'wood', tint: WOOD, plain: true });
-      b.box(...dims(0.2, 0.2), { ...base, x: px - sx * 0.1, y: y + h - 0.4, z: pz - sz * 0.1, mat: 'marble', plain: true });
+    // 地面：楼板 + 一块块的拼花地板 / 黑白石地面
+    b.box(w, slab, d, { ...base, x: cx, y: y + 0.03 - slab, z: cz, mat: 'inWood' });
+    const ft = floor === 'wood' ? 1.15 : 1.3;
+    const nx = Math.max(1, Math.round(w / ft));
+    const nz = Math.max(1, Math.round(d / ft));
+    for (let i = 0; i < nx; i++) {
+      for (let j = 0; j < nz; j++) b.add(gFloorTile, { ...base, x: x0 + ((i + 0.5) * w) / nx, y: y + 0.034, z: z0 + ((j + 0.5) * d) / nz, sx: w / nx, sz: d / nz, mat: floor === 'wood' ? 'inParquet' : 'inChecker' });
     }
-    for (const L of lights) {
-      const arch = L.arch !== false;
-      const key = `${L.w}-${L.h}-${arch}`;
-      const gPane = G(`int-pane-${key}`, () => {
-        if (arch) return archGlassGeo(L.w, L.h);
-        const g = new THREE.BoxGeometry(L.w, L.h, 0.04);
-        g.translate(0, L.h / 2, 0);
-        return g;
-      });
-      const gMun = G(`int-mun-${key}`, () => {
-        if (arch) return muntinGeo(L.w, L.h, 0.46, false);
-        const parts = [];
-        const nx = Math.max(2, Math.round(L.w / 0.42));
-        const ny = Math.max(2, Math.round(L.h / 0.44));
-        for (let i = 0; i <= nx; i++) {
-          const bar = new THREE.BoxGeometry(0.045, L.h, 0.05);
-          bar.translate(-L.w / 2 + (i / nx) * L.w, L.h / 2, 0);
-          parts.push(bar);
+    // 天花：白板 + 井格的梁，交点上一枚金钉
+    const top = y + h - 0.12;
+    if (ceil) {
+      b.box(w, 0.08, d, { ...base, x: cx, y: top, z: cz });
+      const bx = Math.max(1, Math.round(w / 3.2));
+      const bz = Math.max(1, Math.round(d / 3.2));
+      for (let i = 1; i < bx; i++) b.box(0.2, 0.14, d, { ...base, x: x0 + (i * w) / bx, y: top - 0.14, z: cz });
+      for (let j = 1; j < bz; j++) b.box(w, 0.14, 0.2, { ...base, x: cx, y: top - 0.14, z: z0 + (j * d) / bz });
+      // sky：井格里画天（【文献】谐奇趣、方外观、海晏堂后殿"棚顶连墙"画西洋通景画 —— 画的什么不知道，这里只画了天和云）
+      if (sky) for (let i = 0; i < bx; i++) for (let j = 0; j < bz; j++) b.add(gSky, { ...base, x: x0 + ((i + 0.5) * w) / bx, y: top - 0.004, z: z0 + ((j + 0.5) * d) / bz, sx: w / bx - 0.2, sz: d / bz - 0.2, mat: 'inArt' });
+      for (let i = 1; i < bx; i++) for (let j = 1; j < bz; j++) b.box(0.3, 0.05, 0.3, { ...base, x: x0 + (i * w) / bx, y: top - 0.19, z: z0 + (j * d) / bz, mat: 'inGold' });
+    }
+    // 四面墙：每面都在自己的坐标里搭（原点在墙的左端脚下，+x 沿墙，+z 朝屋里）
+    const sides = { n: { x: x0, z: z0, ry: 0, len: w }, s: { x: x1, z: z1, ry: Math.PI, len: w }, w: { x: x0, z: z1, ry: Math.PI / 2, len: d }, e: { x: x1, z: z0, ry: -Math.PI / 2, len: d } };
+    const along = { n: (at) => at - x0, s: (at) => x1 - at, w: (at) => z1 - at, e: (at) => at - z0 };
+    for (const side of 'nswe') {
+      if (open.includes(side)) continue;
+      const S = sides[side];
+      const len = S.len;
+      b.at({ x: S.x, y, z: S.z, ry: S.ry }, (bb) => {
+        wallFace(bb, len, h, dado, paper);
+        // 窗
+        for (const L of lights) {
+          if (L.side !== side) continue;
+          const arch = L.arch !== false;
+          const key = `${L.w}-${L.h}-${arch}`;
+          const gPane = G(`int-pane-${key}`, () => {
+            const r = L.w / 2;
+            const sh = new THREE.Shape();
+            sh.moveTo(-r, 0);
+            sh.lineTo(r, 0);
+            if (arch) {
+              sh.lineTo(r, L.h - r);
+              sh.absarc(0, L.h - r, r, 0, Math.PI, false);
+            } else {
+              sh.lineTo(r, L.h);
+              sh.lineTo(-r, L.h);
+            }
+            sh.closePath();
+            const g = new THREE.ShapeGeometry(sh, 10);
+            const pos = g.attributes.position;
+            for (let i = 0; i < pos.count; i++) g.attributes.uv.setXY(i, pos.getX(i) / L.w + 0.5, pos.getY(i) / L.h);
+            return toTile(g, ART_TILES.window);
+          });
+          const gMun = G(`int-mun-${key}`, () => {
+            if (arch) return muntinGeo(L.w, L.h, 0.72, false); // 【文献】窗上镶的是大块的平板玻璃（用西洋大镜裁的）：屋里看，格子比外立面上画的疏
+            const parts = [];
+            const mx = Math.max(2, Math.round(L.w / 0.7));
+            const my = Math.max(2, Math.round(L.h / 0.7));
+            for (let i = 0; i <= mx; i++) parts.push(boxG(0.045, L.h, 0.05, -L.w / 2 + (i / mx) * L.w, 0, 0));
+            for (let j = 0; j <= my; j++) parts.push(boxG(L.w, 0.045, 0.05, 0, (j / my) * L.h, 0));
+            return mg(parts);
+          });
+          const sill = L.sill || 0;
+          bb.at({ x: along[side](L.at), y: sill }, (wb) => {
+            wb.add(gPane, { ...base, z: 0.05, mat: 'inGlow' });
+            wb.add(gMun, { ...base, z: 0.085 });
+            if (arch) wb.add(G(`int-sur-${key}`, () => archRing(L.w, L.h, 0.15, 0.1)), { ...base, z: 0.03 });
+            else {
+              for (const s of [-1, 1]) wb.box(0.16, L.h + 0.16, 0.12, { ...base, x: s * (L.w / 2 + 0.08), z: 0.06 });
+              wb.box(L.w + 0.32, 0.16, 0.12, { ...base, y: L.h, z: 0.06 });
+            }
+            if (sill > 0.2) wb.box(L.w + 0.4, 0.05, 0.13, { ...base, y: -0.05, z: 0.065, mat: 'inMarble' });
+            if (drape && L.h > 2.2) {
+              const foot = -Math.min(sill - 0.05, 0.5);
+              const dh = Math.min(L.h + 0.3, h - sill - 0.75);
+              for (const s of [-1, 1]) {
+                wb.add(gDrape, { ...base, x: s * (L.w / 2 + 0.34), y: foot, z: 0.2, sx: -s * 0.6, sy: dh - foot, mat: 'inFabric', tint: drape });
+                wb.box(0.07, 0.05, 0.1, { ...base, x: s * (L.w / 2 + 0.22), y: foot + (dh - foot) * 0.36, z: 0.24, mat: 'inGold' });
+              }
+              wb.add(gPelmet, { ...base, y: dh, z: 0.24, sx: L.w + 0.9, mat: 'inFabric', tint: drape });
+              wb.box(L.w + 1.0, 0.05, 0.16, { ...base, y: dh, z: 0.22, mat: 'inGold' });
+            }
+          });
         }
-        for (let j = 0; j <= ny; j++) {
-          const bar = new THREE.BoxGeometry(L.w, 0.045, 0.05);
-          bar.translate(0, (j / ny) * L.h, 0);
-          parts.push(bar);
-        }
-        return merge(parts);
-      });
-      const pose = { n: { x: L.at, z: z0 + 0.05, ry: 0 }, s: { x: L.at, z: z1 - 0.05, ry: Math.PI }, w: { x: x0 + 0.05, z: L.at, ry: Math.PI / 2 }, e: { x: x1 - 0.05, z: L.at, ry: -Math.PI / 2 } }[L.side];
-      b.at({ ...pose, y: y + (L.sill || 0) }, (bb) => {
-        bb.add(gPane, { ...base, z: 0.035, mat: 'daylight', noShadow: true });
-        bb.add(gMun, { ...base, z: 0.075, mat: 'marble', noShadow: true });
       });
     }
   };
 
   // ---- 陈设。都以 (x, y, z) 为落脚点、ry 为朝向（本地 +z 是正面）
-  const gChand = G('int-chandelier', () => {
-    const parts = [lathe([[0, 0], [0.05, 0.02], [0.16, 0.14], [0.07, 0.28], [0.05, 0.5], [0.12, 0.62], [0.04, 0.74], [0.02, 0.9], [0, 0.9]], 10)];
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const arm = new THREE.TorusGeometry(0.3, 0.014, 5, 10, Math.PI);
-      arm.rotateZ(Math.PI);
-      arm.translate(0.3, 0.3, 0);
-      const cup = new THREE.CylinderGeometry(0.05, 0.02, 0.05, 8);
-      cup.translate(0.6, 0.32, 0);
-      const g = merge([arm, cup]);
-      g.rotateY(a);
-      parts.push(g);
-    }
-    return merge(parts);
-  });
-  const ring8 = (f) => merge(Array.from({ length: 8 }, (_, i) => {
-    const g = f();
-    g.translate(0.6, 0, 0);
-    g.rotateY((i / 8) * Math.PI * 2);
-    return g;
-  }));
-  const gCandles = G('int-candles', () => ring8(() => new THREE.CylinderGeometry(0.014, 0.014, 0.16, 6).translate(0, 0.43, 0)));
-  const gFlames = G('int-flames', () => ring8(() => new THREE.SphereGeometry(0.03, 6, 5).scale(1, 1.7, 1).translate(0, 0.56, 0)));
-  /** 吊灯：y 是天花的高度，drop 是吊下来多少 */
-  const chandelier = (b, { x = 0, y, z = 0, s = 1, drop = 1.6 }) => {
-    const o = { ...base, x, y: y - drop * s, z, s, noShadow: true };
-    b.add(gChand, { ...o, mat: 'gold' });
-    b.add(gCandles, { ...o, mat: 'felt' });
-    b.add(gFlames, { ...o, mat: 'daylight' });
-    if (drop > 0.9) b.box(0.035 * s, (drop - 0.9) * s, 0.035 * s, { ...base, x, y: y - (drop - 0.9) * s, z, mat: 'gold', plain: true });
+  // 车削的腿：单位高、半径 1，用的时候缩放
+  const gLeg = G('int-leg', () => latheG([[0.55, 0], [0.75, 0.03], [0.4, 0.09], [0.36, 0.3], [0.62, 0.6], [0.86, 0.78], [0.5, 0.85], [0.95, 0.9], [0.95, 1], [0, 1]], 10));
+  const legs = (bb, hw, hd, hgt, r) => {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) bb.add(gLeg, { ...base, x: sx * hw, z: sz * hd, sx: r, sz: r, sy: hgt, mat: 'inWood' });
   };
 
-  /** 挂毯 / 挂画：金框里一幅织物，当中一块浅色的画心 */
-  const tapestry = (b, { x, y, z, ry = 0, w = 2.4, h = 3, tint = C(0.35, 0.42, 0.62) }) =>
+  const ringOf = (n, r, f, off = 0) =>
+    mg(Array.from({ length: n }, (_, i) => {
+      const g = f();
+      g.translate(r, 0, 0);
+      g.rotateY(((i + off) / n) * Math.PI * 2);
+      return g;
+    }));
+  const gChand = G('int-chandelier', () => {
+    const parts = [latheG([[0, 0], [0.04, 0.02], [0.13, 0.1], [0.17, 0.2], [0.07, 0.3], [0.05, 0.46], [0.13, 0.56], [0.15, 0.64], [0.05, 0.74], [0.03, 0.9], [0, 0.9]], 12)];
+    const tier = (n, r, y, s, off) =>
+      parts.push(ringOf(n, 0, () => {
+        const arm = new THREE.TorusGeometry(r / 2, 0.013 * s, 5, 12, Math.PI);
+        arm.rotateZ(Math.PI);
+        arm.translate(r / 2, y, 0);
+        return mg([arm, cyl(0.055 * s, 0.02 * s, 0.05 * s, 8).translate(r, y + 0.02, 0), cyl(0.085 * s, 0.085 * s, 0.012, 10).translate(r, y - 0.01, 0)]);
+      }, off));
+    tier(8, 0.62, 0.3, 1, 0);
+    tier(6, 0.4, 0.58, 0.8, 0.5);
+    parts.push(cyl(0.2, 0.05, 0.06, 12).translate(0, 0.87, 0));
+    return mg(parts);
+  });
+  const gCandles = G('int-candles', () => mg([ringOf(8, 0.62, () => cyl(0.014, 0.014, 0.17, 6).translate(0, 0.43, 0)), ringOf(6, 0.4, () => cyl(0.012, 0.012, 0.14, 6).translate(0, 0.69, 0), 0.5)]));
+  const flame = (y) => () => new THREE.SphereGeometry(0.03, 6, 5).scale(1, 1.8, 1).translate(0, y, 0);
+  const gFlames = G('int-flames', () => glowUv(mg([ringOf(8, 0.62, flame(0.56)), ringOf(6, 0.4, flame(0.8), 0.5)])));
+  // 水晶坠子：几圈倒挂的小锥，底下一只水晶球
+  const gDrops = G('int-drops', () => {
+    const drop = (y) => () => new THREE.ConeGeometry(0.022, 0.1, 5).rotateX(Math.PI).translate(0, y, 0);
+    return mg([ringOf(16, 0.56, drop(0.2)), ringOf(16, 0.3, drop(0.5)), ringOf(8, 0.1, drop(-0.02)), new THREE.SphereGeometry(0.06, 8, 6).translate(0, -0.05, 0)]);
+  });
+  const gRose = quad(ART_TILES.rose, 'c');
+  /** 吊灯：y 是天花的高度（room 的 y + h），drop 是吊下来多少。顶上天花正中一块描金的灯池 */
+  const chandelier = (b, { x = 0, y, z = 0, s = 1, drop = 1.6 }) => {
+    const o = { ...base, x, y: y - 0.12 - drop * s, z, s };
+    b.add(gChand, { ...o, mat: 'inGold' });
+    b.add(gCandles, { ...o, mat: 'inWhite', tint: IVORY });
+    b.add(gFlames, { ...o, mat: 'inGlow' });
+    b.add(gDrops, { ...o, mat: 'inMirror', tint: C(1.25, 1.25, 1.2) });
+    if (drop > 0.9) b.box(0.03 * s, (drop - 0.9) * s, 0.03 * s, { ...base, x, y: y - 0.12 - (drop - 0.9) * s, z, mat: 'inGold' });
+    b.add(gRose, { ...base, x, y: y - 0.125, z, sx: 1.9 * s, sz: 1.9 * s, mat: 'inArt' });
+  };
+
+  // 画框：四条带线脚的金边，围着 w × h（原点在下边正中）
+  const frame = (bb, w, h, t = 0.11, z = 0.02) => {
+    for (const s of [-1, 1]) {
+      bb.box(t, h + 2 * t, 0.06, { ...base, x: s * (w / 2 + t / 2), y: -t, z, mat: 'inGold', plain: false });
+      bb.box(t * 0.4, h + t, 0.08, { ...base, x: s * (w / 2 + t * 0.2), y: -t / 2, z, mat: 'inGold' });
+    }
+    for (const yy of [-t, h]) bb.box(w + 2 * t, t, 0.06, { ...base, y: yy, z, mat: 'inGold', plain: false });
+    for (const yy of [-t * 0.4, h]) bb.box(w + t, t * 0.4, 0.08, { ...base, y: yy, z, mat: 'inGold' });
+  };
+
+  const TAPS = [ART_TILES.tapA, ART_TILES.tapB, ART_TILES.tapC, ART_TILES.tapD];
+  /** 挂毯：金框里一幅织出来的园林人物。(x, y, z) 是下边正中 */
+  const tapestry = (b, { x, y, z, ry = 0, w = 2.4, h = 3, art }) =>
     b.at({ x, y, z, ry }, (bb) => {
-      bb.box(w + 0.18, h + 0.18, 0.05, { ...base, mat: 'gold', plain: true });
-      bb.box(w, h, 0.07, { ...base, y: 0.09, mat: 'felt', tint, plain: true });
-      bb.box(w * 0.62, h * 0.66, 0.085, { ...base, y: 0.09 + h * 0.17, mat: 'felt', tint: C(0.86, 0.8, 0.62), plain: true });
-      bb.box(w * 0.3, h * 0.3, 0.1, { ...base, y: 0.09 + h * 0.35, mat: 'felt', tint: tint.clone().multiplyScalar(1.5), plain: true });
+      frame(bb, w, h);
+      bb.add(quad(art ?? TAPS[tapN++ % 4]), { ...base, y: h / 2, z: 0.05, sx: w, sy: h, mat: 'inArt' });
     });
 
-  /** 西洋大镜子：金框、顶上一块冠饰 */
+  const gCrest = G('int-crest', () => mg([cyl(0.5, 0.5, 0.07, 20, 1).rotateX(Math.PI / 2).scale(1, 0.62, 1), new THREE.SphereGeometry(0.1, 8, 6).translate(0, 0.34, 0)]));
+  /** 西洋大镜子：金框、顶上一块拱形的冠饰 */
   const mirror = (b, { x, y, z, ry = 0, w = 1.3, h = 2.4 }) =>
     b.at({ x, y, z, ry }, (bb) => {
-      bb.box(w + 0.2, h + 0.2, 0.06, { ...base, mat: 'gold', plain: true });
-      bb.box(w * 0.5, 0.3, 0.07, { ...base, y: h + 0.2, mat: 'gold' });
-      bb.box(w, h, 0.075, { ...base, y: 0.1, mat: 'glass', tint: C(5.2, 5.6, 6), plain: true, noShadow: true });
+      frame(bb, w, h, 0.1);
+      bb.add(gCrest, { ...base, y: h + 0.1, z: 0.03, sx: Math.min(0.8, w * 0.6), sy: 0.6, mat: 'inGold' });
+      bb.box(w, h, 0.03, { ...base, z: 0.03, mat: 'inMirror' });
+      bb.box(w * 0.3, h * 0.9, 0.032, { ...base, x: -w * 0.16, y: h * 0.05, z: 0.031, mat: 'inMirror', tint: C(1.14, 1.14, 1.12) });
     });
 
-  const table = (b, { x, y, z, ry = 0, w = 1.8, d = 0.9, h = 0.8, tint = WOOD }) =>
+  const table = (b, { x, y, z, ry = 0, w = 1.8, d = 0.9, h = 0.8, marble = false }) =>
     b.at({ x, y, z, ry }, (bb) => {
-      bb.box(w, 0.07, d, { ...base, y: h - 0.07, mat: 'wood', tint });
-      bb.box(w - 0.16, 0.1, d - 0.16, { ...base, y: h - 0.17, mat: 'wood', tint, plain: true });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) bb.box(0.08, h - 0.07, 0.08, { ...base, x: sx * (w / 2 - 0.1), z: sz * (d / 2 - 0.1), mat: 'wood', tint, plain: true });
+      bb.box(w, 0.05, d, { ...base, y: h - 0.05, mat: marble ? 'inMarble' : 'inWood', plain: false });
+      bb.box(w - 0.06, 0.03, d - 0.06, { ...base, y: h - 0.08, mat: 'inGold' });
+      bb.box(w - 0.14, 0.12, d - 0.14, { ...base, y: h - 0.2, mat: 'inWood' });
+      legs(bb, w / 2 - 0.1, d / 2 - 0.1, h - 0.08, 0.05);
     });
 
-  const chair = (b, { x, y, z, ry = 0, tint = WOOD }) =>
-    b.at({ x, y, z, ry }, (bb) => {
-      bb.box(0.56, 0.06, 0.5, { ...base, y: 0.44, mat: 'wood', tint });
-      bb.box(0.5, 0.05, 0.44, { ...base, y: 0.5, mat: 'silk', plain: true });
-      bb.box(0.56, 0.62, 0.05, { ...base, y: 0.5, z: -0.225, mat: 'wood', tint });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) bb.box(0.05, 0.44, 0.05, { ...base, x: sx * 0.24, z: sz * 0.2, mat: 'wood', tint, plain: true });
-    });
+  // 椅子：木头的部分一件，包面的部分一件
+  const gChairWood = G('int-chair-wood', () => {
+    const parts = [];
+    for (const sx of [-1, 1]) {
+      parts.push(latheG([[0.03, 0], [0.04, 0.02], [0.022, 0.06], [0.02, 0.2], [0.034, 0.34], [0.03, 0.4], [0.04, 0.44], [0, 0.44]], 8).translate(sx * 0.23, 0, 0.2));
+      parts.push(boxG(0.045, 1.02, 0.045, sx * 0.23, 0, -0.21).rotateX(-0.08).translate(0, 0, 0.03));
+    }
+    parts.push(boxG(0.54, 0.07, 0.5, 0, 0.4, 0));
+    parts.push(boxG(0.5, 0.07, 0.04, 0, 0.94, -0.275));
+    parts.push(cyl(0.25, 0.25, 0.04, 14, 1).rotateX(Math.PI / 2).scale(1, 0.4, 1).translate(0, 1.0, -0.28));
+    parts.push(boxG(0.5, 0.05, 0.04, 0, 0.52, -0.235));
+    return mg(parts);
+  });
+  const gChairPad = G('int-chair-pad', () => mg([boxG(0.48, 0.07, 0.44, 0, 0.46, 0.01), boxG(0.4, 0.36, 0.04, 0, 0.58, -0.235).rotateX(-0.08).translate(0, 0, 0.05)]));
+  const chair = (b, { x, y, z, ry = 0, tint = C(0.62, 0.2, 0.18) }) => {
+    b.add(gChairWood, { ...base, x, y, z, ry, mat: 'inWood' });
+    b.add(gChairPad, { ...base, x, y, z, ry, mat: 'inFabric', tint });
+  };
 
-  /** 宝座：地平床上一张大椅，身后一架三扇的屏风 */
-  const throne = (b, { x, y, z, ry = 0 }) =>
+  const gFinial = G('int-finial', () => latheG([[0, 0], [0.05, 0], [0.05, 0.03], [0.025, 0.06], [0.06, 0.13], [0.03, 0.2], [0.01, 0.27], [0, 0.28]], 8));
+  const gBurner = G('int-burner', () => latheG([[0, 0], [0.16, 0], [0.18, 0.04], [0.06, 0.1], [0.05, 0.62], [0.1, 0.7], [0.2, 0.76], [0.24, 0.9], [0.2, 1.02], [0.1, 1.06], [0.12, 1.12], [0.05, 1.22], [0.02, 1.3], [0, 1.3]], 12));
+  /** 宝座：两层的地平床上一张大椅，身后一架五扇的屏风（屏心画青绿山水），两旁各一只香炉 */
+  const throne = (b, { x, y, z, ry = 0, cushion = YELLOW }) =>
     b.at({ x, y, z, ry }, (bb) => {
-      bb.box(3.6, 0.22, 2.6, { ...base, mat: 'wood', tint: WOOD });
-      bb.box(3.2, 0.03, 2.2, { ...base, y: 0.22, mat: 'felt', tint: C(0.62, 0.2, 0.16), plain: true });
-      bb.box(1.7, 0.5, 1.0, { ...base, y: 0.22, z: -0.3, mat: 'wood', tint: WOOD });
-      bb.box(1.5, 0.1, 0.84, { ...base, y: 0.72, z: -0.26, mat: 'silk' });
-      bb.box(1.7, 0.95, 0.1, { ...base, y: 0.72, z: -0.76, mat: 'gold' });
-      for (const s of [-1, 1]) bb.box(0.1, 0.5, 0.9, { ...base, x: s * 0.82, y: 0.72, z: -0.3, mat: 'gold' });
-      bb.box(0.7, 0.2, 0.36, { ...base, y: 0.22, z: 0.5, mat: 'wood', tint: WOOD });
-      for (const [px, pr, pw] of [[0, 0, 1.7], [-1.62, 0.32, 1.5], [1.62, -0.32, 1.5]]) {
-        bb.at({ x: px, y: 0.22, z: -1.14 + Math.abs(px) * 0.15, ry: pr }, (p) => {
-          p.box(pw, 2.7, 0.07, { ...base, mat: 'wood', tint: WOOD });
-          p.box(pw - 0.3, 1.9, 0.09, { ...base, y: 0.6, mat: 'felt', tint: C(0.3, 0.44, 0.4), plain: true });
-          p.box(pw - 0.1, 0.16, 0.1, { ...base, y: 2.7, mat: 'gold' });
+      bb.box(4.2, 0.16, 3.0, { ...base, mat: 'inWood', plain: false });
+      bb.box(3.7, 0.16, 2.6, { ...base, y: 0.16, z: -0.1, mat: 'inWood', plain: false });
+      bb.box(4.24, 0.03, 3.04, { ...base, y: 0.13, mat: 'inGold' });
+      bb.add(quad(ART_TILES.carpetRed, 'h'), { ...base, y: 0.325, z: -0.1, sx: 3.4, sz: 2.3, mat: 'inArt' });
+      const Y = 0.32;
+      bb.box(1.9, 0.5, 1.05, { ...base, y: Y, z: -0.35, mat: 'inWood', plain: false });
+      bb.box(1.94, 0.04, 1.09, { ...base, y: Y + 0.3, z: -0.35, mat: 'inGold' });
+      bb.box(1.62, 0.12, 0.86, { ...base, y: Y + 0.5, z: -0.3, mat: 'inFabric', tint: cushion, plain: false });
+      // 靠背：三段，中间高
+      bb.box(0.8, 1.05, 0.1, { ...base, y: Y + 0.5, z: -0.84, mat: 'inGold', plain: false });
+      for (const s of [-1, 1]) bb.box(0.56, 0.78, 0.1, { ...base, x: s * 0.68, y: Y + 0.5, z: -0.84, mat: 'inGold', plain: false });
+      bb.box(0.6, 0.8, 0.03, { ...base, y: Y + 0.62, z: -0.78, mat: 'inFabric', tint: cushion });
+      for (const s of [-1, 1]) {
+        bb.box(0.1, 0.42, 0.95, { ...base, x: s * 0.92, y: Y + 0.5, z: -0.35, mat: 'inGold', plain: false });
+        bb.add(gFinial, { ...base, x: s * 0.92, y: Y + 0.92, z: 0.08, mat: 'inGold' });
+        bb.add(gFinial, { ...base, x: s * 0.94, y: Y + 1.28, z: -0.84, mat: 'inGold' });
+        bb.add(gBurner, { ...base, x: s * 1.6, y: Y, z: 0.6, mat: 'inGold' });
+      }
+      bb.add(gFinial, { ...base, y: Y + 1.55, z: -0.84, s: 1.3, mat: 'inGold' });
+      bb.box(0.8, 0.2, 0.4, { ...base, y: Y, z: 0.45, mat: 'inWood', plain: false });
+      bb.box(0.7, 0.03, 0.32, { ...base, y: Y + 0.2, z: 0.45, mat: 'inFabric', tint: cushion });
+      // 屏风
+      for (let i = -2; i <= 2; i++) {
+        const a = Math.abs(i);
+        const pw = 0.84;
+        const ph = 2.9 - a * 0.22;
+        bb.at({ x: i * 0.83 - Math.sign(i) * a * 0.03, y: Y, z: -1.3 + a * a * 0.085, ry: -i * 0.2 }, (p) => {
+          p.box(pw, ph, 0.06, { ...base, mat: 'inWood', plain: false });
+          p.box(pw, 0.34, 0.07, { ...base, mat: 'inGold' });
+          p.add(quad(ART_TILES.screen), { ...base, y: 0.42 + (ph - 0.62) / 2, z: 0.034, sx: pw - 0.14, sy: ph - 0.62, mat: 'inArt' });
+          p.box(pw, 0.1, 0.08, { ...base, y: ph - 0.1, mat: 'inGold' });
+          if (i === 0) p.add(gCrest, { ...base, y: ph, s: 0.5, mat: 'inGold' });
         });
       }
     });
 
-  const carpet = (b, { x, y, z, w = 4, d = 6, tint = C(0.6, 0.18, 0.15) }) => {
-    b.box(w, 0.02, d, { ...base, x, y: y + 0.04, z, mat: 'felt', tint: C(0.2, 0.22, 0.4), plain: true, noShadow: true });
-    b.box(w - 0.5, 0.025, d - 0.5, { ...base, x, y: y + 0.04, z, mat: 'felt', tint, plain: true, noShadow: true });
-    b.box(w * 0.4, 0.03, d * 0.4, { ...base, x, y: y + 0.04, z, mat: 'felt', tint: C(0.85, 0.7, 0.4), plain: true, noShadow: true });
+  /** 地毯。tint 只用来挑花色：偏蓝的铺蓝地毯，偏绿的铺绿地毯，其余铺红的 */
+  const carpet = (b, { x, y, z, w = 4, d = 6, tint }) => {
+    const tile = !tint ? ART_TILES.carpetRed : tint.b > tint.r && tint.b >= tint.g ? ART_TILES.carpetBlue : tint.g > tint.r ? ART_TILES.carpetGreen : ART_TILES.carpetRed;
+    b.add(quad(tile, 'h'), { ...base, x, y: y + 0.045, z, sx: w, sz: d, mat: 'inArt' });
   };
 
-  /** 落地的西洋钟 */
+  /** 落地的西洋钟：底座、钟身（一条看得见钟摆的窗）、钟头、拱顶和尖饰 */
   const gFace = G('int-clock-face', () => clockGeo(0.2).face);
   const gGilt = G('int-clock-gilt', () => clockGeo(0.2).gilt);
   const clock = (b, { x, y, z, ry = 0 }) =>
     b.at({ x, y, z, ry }, (bb) => {
-      bb.box(0.6, 0.5, 0.4, { ...base, mat: 'wood', tint: WOOD });
-      bb.box(0.46, 1.2, 0.3, { ...base, y: 0.5, mat: 'wood', tint: WOOD });
-      bb.box(0.62, 0.6, 0.4, { ...base, y: 1.7, mat: 'wood', tint: WOOD });
-      bb.box(0.5, 0.12, 0.3, { ...base, y: 2.3, mat: 'gold' });
-      bb.add(gFace, { ...base, y: 2.0, z: 0.2, mat: 'marble' });
-      bb.add(gGilt, { ...base, y: 2.0, z: 0.24, mat: 'gold' });
+      bb.box(0.62, 0.5, 0.4, { ...base, mat: 'inWood', plain: false });
+      bb.box(0.66, 0.04, 0.44, { ...base, y: 0.5, mat: 'inGold' });
+      bb.box(0.44, 1.2, 0.3, { ...base, y: 0.54, mat: 'inWood', plain: false });
+      bb.box(0.2, 0.9, 0.02, { ...base, y: 0.68, z: 0.15, mat: 'inMirror' });
+      bb.box(0.03, 0.6, 0.02, { ...base, y: 0.86, z: 0.165, mat: 'inGold' });
+      bb.box(0.12, 0.12, 0.03, { ...base, y: 0.76, z: 0.165, mat: 'inGold', plain: false });
+      bb.box(0.66, 0.04, 0.44, { ...base, y: 1.74, mat: 'inGold' });
+      bb.box(0.6, 0.6, 0.4, { ...base, y: 1.78, mat: 'inWood', plain: false });
+      bb.add(gCrest, { ...base, y: 2.38, sx: 0.6, sz: 5, mat: 'inWood' });
+      for (const s of [-1, 0, 1]) bb.add(gFinial, { ...base, x: s * 0.26, y: s ? 2.38 : 2.7, mat: 'inGold' });
+      bb.add(gFace, { ...base, y: 2.08, z: 0.2, mat: 'inWhite' });
+      bb.add(gGilt, { ...base, y: 2.08, z: 0.24, mat: 'inGold' });
     });
 
-  /** 管风琴（示意）：一座木柜，正面一排高低不等的铜管，下面是琴键 */
-  const gPipes = G('int-organ-pipes', () => merge(Array.from({ length: 13 }, (_, i) => {
-    const hgt = 1.0 + 0.9 * (1 - Math.abs(i - 6) / 6);
-    const g = new THREE.CylinderGeometry(0.055, 0.055, hgt, 8);
-    g.translate((i - 6) * 0.17, hgt / 2, 0);
-    return g;
-  })));
+  /** 管风琴（示意）：一座木柜，正面三组高低不等的铜管，下面是琴键和琴凳 */
+  const gPipes = G('int-organ-pipes', () =>
+    mg(Array.from({ length: 21 }, (_, i) => {
+      const k = i % 7;
+      const hgt = 0.9 + (i >= 7 && i < 14 ? 1.2 : 0.7) * (1 - Math.abs(k - 3) / 3.6);
+      return mg([cyl(0.05, 0.05, hgt, 8).translate(0, hgt / 2, 0), new THREE.ConeGeometry(0.05, 0.1, 8).translate(0, hgt + 0.05, 0)]).translate((i - 10) * 0.125, 0, 0);
+    })));
   const organ = (b, { x, y, z, ry = 0 }) =>
     b.at({ x, y, z, ry }, (bb) => {
-      bb.box(2.6, 1.2, 0.9, { ...base, mat: 'wood', tint: WOOD });
-      bb.box(2.6, 2.2, 0.5, { ...base, y: 1.2, z: -0.2, mat: 'wood', tint: WOOD });
-      bb.box(2.8, 0.14, 0.6, { ...base, y: 3.4, z: -0.2, mat: 'gold' });
-      bb.add(gPipes, { ...base, y: 1.3, z: 0.09, mat: 'gold' });
-      bb.box(1.5, 0.06, 0.3, { ...base, y: 0.95, z: 0.55, mat: 'felt', plain: true });
-      bb.box(0.9, 0.06, 0.4, { ...base, y: 0.42, z: 0.95, mat: 'wood', tint: WOOD });
-      for (const s of [-1, 1]) bb.box(0.06, 0.42, 0.34, { ...base, x: s * 0.4, z: 0.95, mat: 'wood', tint: WOOD, plain: true });
+      bb.box(3.0, 1.2, 0.9, { ...base, mat: 'inWood', plain: false });
+      bb.box(3.0, 2.5, 0.5, { ...base, y: 1.2, z: -0.2, mat: 'inWood', plain: false });
+      for (const s of [-1, 1]) bb.box(0.12, 2.5, 0.56, { ...base, x: s * 0.92, y: 1.2, z: -0.19, mat: 'inGold' });
+      bb.box(3.2, 0.16, 0.66, { ...base, y: 3.7, z: -0.2, mat: 'inGold', plain: false });
+      bb.add(gCrest, { ...base, y: 3.86, z: -0.2, sx: 1.6, mat: 'inGold' });
+      for (const s of [-1, 1]) bb.add(gFinial, { ...base, x: s * 1.45, y: 3.86, z: -0.2, s: 1.4, mat: 'inGold' });
+      bb.add(gPipes, { ...base, y: 1.3, z: 0.09, mat: 'inGold' });
+      bb.box(1.5, 0.05, 0.3, { ...base, y: 0.96, z: 0.55, mat: 'inWhite', tint: IVORY });
+      for (let i = 0; i < 10; i++) bb.box(0.05, 0.02, 0.18, { ...base, x: -0.63 + i * 0.14, y: 1.01, z: 0.5, mat: 'inWood', tint: C(0.2, 0.2, 0.2) });
+      bb.box(1.6, 0.1, 0.36, { ...base, y: 0.86, z: 0.56, mat: 'inWood' });
+      bb.at({ z: 1.05 }, (s) => {
+        s.box(0.9, 0.06, 0.4, { ...base, y: 0.44, mat: 'inFabric', tint: CRIMSON, plain: false });
+        legs(s, 0.38, 0.14, 0.44, 0.04);
+      });
     });
 
-  /** 石碑：碑座、碑身、圆首 */
-  const gSteleHead = G('int-stele-head', () => {
-    const g = new THREE.CylinderGeometry(0.5, 0.5, 0.22, 20, 1, false, 0, Math.PI);
-    g.rotateX(Math.PI / 2);
-    g.rotateZ(Math.PI / 2);
-    return g;
-  });
+  /** 石碑：碑座、碑身、圆首，碑心一块磨光的面（碑文没有刻） */
+  const gSteleHead = G('int-stele-head', () => cyl(0.5, 0.5, 0.22, 20, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2));
   const stele = (b, { x, y, z, ry = 0 }) =>
     b.at({ x, y, z, ry }, (bb) => {
-      bb.box(1.4, 0.4, 0.7, { ...base, mat: 'stone' });
-      bb.box(1.0, 1.9, 0.22, { ...base, y: 0.4, mat: 'marble' });
-      bb.add(gSteleHead, { ...base, y: 2.3, mat: 'marble' });
-      bb.box(0.78, 1.5, 0.23, { ...base, y: 0.6, mat: 'stone', tint: C(0.8, 0.8, 0.78), plain: true });
+      bb.box(1.4, 0.4, 0.7, { ...base, mat: 'inMarble', tint: C(0.8, 0.8, 0.78), plain: false });
+      bb.box(1.0, 1.9, 0.22, { ...base, y: 0.4, mat: 'inMarble', plain: false });
+      bb.add(gSteleHead, { ...base, y: 2.3, mat: 'inMarble' });
+      bb.box(0.78, 1.5, 0.23, { ...base, y: 0.6, mat: 'inMarble', tint: C(0.72, 0.72, 0.7) });
     });
 
   /** 青花大瓶，立在一只木几上 */
-  const gVase = G('int-vase', () => lathe([[0, 0], [0.16, 0], [0.18, 0.04], [0.13, 0.12], [0.26, 0.42], [0.28, 0.6], [0.2, 0.84], [0.1, 0.98], [0.1, 1.08], [0.15, 1.16], [0.13, 1.18], [0, 1.18]], 16));
-  const vase = (b, { x, y, z, tint = C(1, 1, 1), mat = 'paintBlue' }) => {
-    b.box(0.5, 0.5, 0.5, { ...base, x, y, z, mat: 'wood', tint: WOOD });
-    b.add(gVase, { ...base, x, y: y + 0.5, z, mat, tint });
+  const gVase = G('int-vase', () => toTile(latheG([[0.001, 0], [0.16, 0], [0.18, 0.04], [0.13, 0.12], [0.26, 0.42], [0.28, 0.6], [0.2, 0.84], [0.1, 0.98], [0.1, 1.08], [0.15, 1.16], [0.13, 1.18], [0.001, 1.18]], 20), ART_TILES.vase));
+  const vase = (b, { x, y, z }) => {
+    b.box(0.46, 0.05, 0.46, { ...base, x, y: y + 0.5, z, mat: 'inWood', plain: false });
+    b.at({ x, y, z }, (bb) => legs(bb, 0.17, 0.17, 0.5, 0.035));
+    b.add(gVase, { ...base, x, y: y + 0.55, z, mat: 'inArt' });
   };
 
-  return { base, room, chandelier, tapestry, mirror, table, chair, throne, carpet, clock, organ, stele, vase, C };
+  /** 高烛台：一根车削的柱子上三枝烛 */
+  const gTorch = G('int-torchere', () => mg([latheG([[0, 0], [0.2, 0], [0.22, 0.05], [0.07, 0.14], [0.05, 0.5], [0.09, 0.62], [0.04, 0.74], [0.035, 1.3], [0.08, 1.42], [0.16, 1.48], [0.16, 1.52], [0, 1.52]], 10), ...[-1, 0, 1].map((k) => cyl(0.016, 0.016, 0.22, 6).translate(k * 0.1, 1.63, 0))]));
+  const gTorchFlame = G('int-torchere-flame', () => glowUv(mg([-1, 0, 1].map((k) => new THREE.SphereGeometry(0.03, 6, 5).scale(1, 1.8, 1).translate(k * 0.1, 1.79, 0)))));
+  const torchere = (b, { x, y, z, ry = 0 }) => {
+    b.add(gTorch, { ...base, x, y, z, ry, mat: 'inGold' });
+    b.add(gTorchFlame, { ...base, x, y, z, ry, mat: 'inGlow' });
+  };
+
+  /** 壁龛（方外观用）：金框里一面花砖的尖券 */
+  const niche = (b, { x, y, z, ry = 0, w = 1.5, h = 2.9 }) =>
+    b.at({ x, y, z, ry }, (bb) => {
+      frame(bb, w, h, 0.1);
+      bb.add(quad(ART_TILES.niche), { ...base, y: h / 2, z: 0.05, sx: w, sy: h, mat: 'inArt' });
+    });
+
+  /**
+   * 一件西洋珍玩，摆在一张小几上（【文献】晁俊秀 1786 年信：远瀛观厅里摆满了机械玩意，"中间只剩一条小路"）。
+   * 是什么东西信里没有细说，这里轮着摆四样：座钟、玻璃罩里的机械人偶、天球仪、带塔顶的自鸣钟 —— 样子是我配的
+   */
+  const gArch = G('int-curio-arch', () => mg([0, Math.PI / 2].map((r) => mg([new THREE.TorusGeometry(0.19, 0.012, 5, 14, Math.PI).translate(0, 0.25, 0), cyl(0.012, 0.012, 0.25, 5).translate(0.19, 0.125, 0), cyl(0.012, 0.012, 0.25, 5).translate(-0.19, 0.125, 0)]).rotateY(r))));
+  const gDoll = G('int-doll', () => mg([latheG([[0, 0], [0.09, 0], [0.07, 0.1], [0.04, 0.2], [0.06, 0.26], [0.03, 0.3], [0, 0.3]], 8), new THREE.SphereGeometry(0.035, 8, 6).translate(0, 0.335, 0), cyl(0.012, 0.012, 0.16, 5).rotateZ(1.1).translate(0.06, 0.23, 0)]));
+  const gGlobe = G('int-globe', () => mg([new THREE.SphereGeometry(0.2, 14, 10).translate(0, 0.36, 0), new THREE.TorusGeometry(0.225, 0.012, 5, 20).translate(0, 0.36, 0), new THREE.TorusGeometry(0.225, 0.012, 5, 20).rotateX(Math.PI / 2 - 0.4).translate(0, 0.36, 0)]));
+  const gGlobeFoot = G('int-globe-foot', () => latheG([[0, 0], [0.15, 0], [0.16, 0.03], [0.04, 0.08], [0.03, 0.14], [0.06, 0.16], [0, 0.16]], 10));
+  const gTower = G('int-tower-clock', () => mg([boxG(0.34, 0.3, 0.26), boxG(0.26, 0.26, 0.2, 0, 0.3), cyl(0.1, 0.12, 0.14, 8).translate(0, 0.63, 0), new THREE.ConeGeometry(0.12, 0.2, 8).translate(0, 0.8, 0), new THREE.SphereGeometry(0.03, 6, 5).translate(0, 0.92, 0)]));
+  const curio = (b, { x, y, z, ry = 0, kind = 0, h = 0.82 }) =>
+    b.at({ x, y, z, ry }, (bb) => {
+      bb.box(0.7, 0.04, 0.5, { ...base, y: h - 0.04, mat: 'inMarble', plain: false });
+      bb.box(0.62, 0.1, 0.42, { ...base, y: h - 0.14, mat: 'inWood' });
+      legs(bb, 0.27, 0.17, h - 0.04, 0.04);
+      const k = ((kind % 4) + 4) % 4;
+      if (k === 0) {
+        bb.box(0.3, 0.36, 0.2, { ...base, y: h, mat: 'inGold', plain: false });
+        bb.add(gFace, { ...base, y: h + 0.2, z: 0.1, s: 0.55, mat: 'inWhite' });
+        bb.add(gFinial, { ...base, y: h + 0.36, mat: 'inGold' });
+      } else if (k === 1) {
+        bb.box(0.44, 0.06, 0.44, { ...base, y: h, mat: 'inGold', plain: false });
+        bb.add(gDoll, { ...base, y: h + 0.06, s: 1.2, mat: 'inFabric', tint: kind % 8 < 4 ? C(0.3, 0.4, 0.7) : C(0.7, 0.25, 0.22) });
+        // 人偶头上一道镀金的拱架（原想做玻璃罩，这套材质不透明，罩上就什么也看不见了）
+        bb.add(gArch, { ...base, y: h + 0.06, mat: 'inGold' });
+        bb.add(gFinial, { ...base, y: h + 0.5, s: 0.6, mat: 'inGold' });
+      } else if (k === 2) {
+        bb.add(gGlobeFoot, { ...base, y: h, mat: 'inGold' });
+        bb.add(gGlobe, { ...base, y: h, mat: 'inGold', tint: C(0.5, 0.62, 0.8) });
+      } else {
+        bb.add(gTower, { ...base, y: h, mat: 'inGold' });
+        bb.add(gFace, { ...base, y: h + 0.43, z: 0.105, s: 0.42, mat: 'inWhite' });
+      }
+    });
+
+  /** "西洋琴"（【文献】乾隆二十五年陈设清单里谐奇趣水法殿有"西洋琴"，是哪一种琴没有说）：这里做成一架羽管键琴 —— 一头宽一头窄的琴身架在车削的腿上，是我的推测 */
+  const gHarp = G('int-harpsichord', () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.45, 0);
+    sh.lineTo(0.45, 0);
+    sh.lineTo(0.45, 0.7);
+    sh.quadraticCurveTo(0.2, 1.3, -0.15, 2.1);
+    sh.lineTo(-0.45, 2.1);
+    sh.closePath();
+    return new THREE.ExtrudeGeometry(sh, { depth: 0.24, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, 0.98, -2.1);
+  });
+  const harpsichord = (b, { x, y, z, ry = 0 }) =>
+    b.at({ x, y, z, ry }, (bb) => {
+      bb.add(gHarp, { ...base, mat: 'inWood' });
+      bb.box(0.84, 0.03, 0.2, { ...base, y: 0.88, z: 0.02, mat: 'inWhite', tint: IVORY });
+      bb.box(0.94, 0.02, 2.14, { ...base, y: 0.985, z: -1.05, mat: 'inGold' });
+      for (const [lx, lz] of [[-0.38, -0.1], [0.38, -0.1], [-0.3, -1.95], [0.36, -0.75]]) bb.add(gLeg, { ...base, x: lx, z: lz, sx: 0.045, sz: 0.045, sy: 0.74, mat: 'inWood' });
+      bb.at({ z: 0.55 }, (s) => {
+        s.box(0.7, 0.06, 0.36, { ...base, y: 0.44, mat: 'inFabric', tint: CRIMSON, plain: false });
+        legs(s, 0.3, 0.13, 0.44, 0.035);
+      });
+    });
+
+  /** 嵌在墙上的圆碑（【文献】方外观的两块阿拉伯文碑：圆形白石，径四尺，嵌在室内墙上；碑佚，碑文没有刻）。(x, y, z) 是圆心 */
+  const gDisc = G('int-disc', () => cyl(0.5, 0.5, 0.08, 28, 1).rotateX(Math.PI / 2));
+  const roundStele = (b, { x, y, z, ry = 0, dia = 1.28 }) =>
+    b.at({ x, y, z, ry }, (bb) => {
+      bb.add(gDisc, { ...base, z: 0.04, s: dia + 0.16, mat: 'inMarble', tint: C(0.8, 0.8, 0.78) });
+      bb.add(gDisc, { ...base, z: 0.06, s: dia, mat: 'inMarble' });
+      bb.add(gDisc, { ...base, z: 0.07, s: dia * 0.86, mat: 'inMarble', tint: C(0.9, 0.9, 0.88) });
+    });
+
+  /** 紫檀雕花的大挂屏（【文献】海晏堂"南楼下挂紫檀雕西洋人物大挂屏"）：深色木板上几块起地的雕板，雕的什么没有做 */
+  const woodScreen = (b, { x, y, z, ry = 0, w = 2.6, h = 1.7 }) =>
+    b.at({ x, y, z, ry }, (bb) => {
+      bb.box(w, h, 0.07, { ...base, mat: 'inWood', plain: false });
+      for (let i = 0; i < 3; i++) bb.box(w / 3 - 0.16, h - 0.3, 0.09, { ...base, x: (i - 1) * (w / 3), y: 0.15, mat: 'inWood', tint: C(1.5, 1.3, 1.2), plain: false });
+      bb.box(w + 0.06, 0.05, 0.09, { ...base, y: h, mat: 'inGold' });
+    });
+
+  /** 风琴时钟（【文献】谐奇趣西八方亭有"风琴时钟"）：一座钟，下半截是一排小风琴管 */
+  const organClock = (b, { x, y, z, ry = 0 }) =>
+    b.at({ x, y, z, ry }, (bb) => {
+      bb.box(1.1, 1.0, 0.6, { ...base, mat: 'inWood', plain: false });
+      bb.add(gPipes, { ...base, y: 1.0, z: 0.2, s: 0.34, mat: 'inGold' });
+      bb.box(1.0, 0.9, 0.3, { ...base, y: 1.0, z: -0.1, mat: 'inWood' });
+      bb.box(1.14, 0.05, 0.64, { ...base, y: 1.9, mat: 'inGold' });
+      bb.box(0.7, 0.7, 0.4, { ...base, y: 1.95, mat: 'inWood', plain: false });
+      bb.add(gFace, { ...base, y: 2.3, z: 0.2, s: 1.2, mat: 'inWhite' });
+      bb.add(gGilt, { ...base, y: 2.3, z: 0.24, s: 1.2, mat: 'inGold' });
+      for (const s of [-1, 0, 1]) bb.add(gFinial, { ...base, x: s * 0.3, y: 2.65, s: s ? 1 : 1.5, mat: 'inGold' });
+    });
+  return { base, room, panel, curio, harpsichord, roundStele, woodScreen, organClock, chandelier, tapestry, mirror, table, chair, throne, carpet, clock, organ, stele, vase, torchere, niche, C };
 }

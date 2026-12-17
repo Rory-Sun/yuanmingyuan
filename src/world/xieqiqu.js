@@ -217,8 +217,13 @@ export function buildXieqiqu(pieces) {
         bb.add(gCrest, { y: 3.25, s: 0.7, mat: 'gold', group: 'xqq-top', fate: 'pop', order: 1 });
       });
 
-      // ---- 室内（见 interior.js）。【文献】谐奇趣是演奏中西音乐的地方 —— 二层正厅按"音乐厅"布置：一架管风琴、几排坐椅；
-      // 琴是什么琴、厅在哪一层都没有记载，全是示意。一层是石地面的门厅，三层是一间小阁
+      // ---- 室内（构件见 interior.js）
+      // 【文献·二手转引内务府活计档，未见档案原件】（"乾隆的娱乐空间——谐奇趣"一文；晁俊秀 1786 年信）：
+      //   乾隆十五年旨：郎世宁起稿、王致诚放大，水法殿"棚顶连墙"画通景画；十七、十八年送进西洋陈设二百余件（玻璃挂灯、钟表、天体仪、珐琅、桌椅）；
+      //   二十五年清单：水法殿玻璃灯八盏、油画挂屏、"西洋琴"；东八方楼下"水银筋斗人"；西八方亭"风琴时钟"；每座楼里都有宝座。
+      // 照这些做的：二层正厅八盏灯、天花画天、墙上挂屏、一架西洋琴、宝座、天体仪和钟表；八方亭里的两样见下面八角楼一段。
+      // 没有记载、我定的：哪一层是"水法殿"正厅（放在二层 —— 正门在二层）、西洋琴是哪种琴（做成羽管键琴）、各样东西的位置；通景画画的什么（只画了天）。
+      // "乐队在这里演奏"只是一说：查到的档案里太监学西洋乐器是在紫禁城，不在这里，所以没有摆乐队的坐席。
       {
         const I = interiorKit(pieces, 'xqq-wall', 'xqqIn');
         const IX = HW - 0.5;
@@ -226,31 +231,40 @@ export function buildXieqiqu(pieces) {
         const ls = (side, xs, w, h, sill) => xs.map((at) => ({ side, at, w, h, sill }));
         const both = (xs, w, h, sill) => [...ls('s', xs, w, h, sill), ...ls('n', xs, w, h, sill)];
         const ends = (zs, w, h, sill) => [...ls('e', zs, w, h, sill), ...ls('w', zs, w, h, sill)];
+        const BLUE = I.C(0.86, 0.98, 1.06);
+        // 一层：石地面的门厅
         I.room(b, { x0: -IX + 0.12, x1: IX - 0.12, z0: -IZ + 0.12, z1: IZ - 0.12, y: ST, h: GH, floor: 'stone', dado: 0, wall: I.C(1.0, 1.06, 1.06), lights: [...both([...wingX, -3.6, 3.6], 1.7, 2.9, 0.5), ...ends([-2.4, 2.4], 1.7, 2.9, 0.5)] });
         for (const sx of [-1, 1]) {
-          for (const sz of [-1, 1]) I.vase(b, { x: sx * 5.6, y: ST, z: sz * (IZ - 0.6) });
-          I.table(b, { x: sx * 9.2, y: ST, z: 0, w: 2.2, d: 1.1 });
+          for (const sz of [-1, 1]) I.vase(b, { x: sx * 5.6, y: ST, z: sz * (IZ - 0.7) });
+          I.table(b, { x: sx * 9.2, y: ST, z: 0, w: 2.2, d: 1.1, marble: true });
           I.chandelier(b, { x: sx * 6.4, y: ST + GH, z: 0, s: 1.0, drop: 1.1 });
+          I.clock(b, { x: sx * (IX - 0.55), y: ST, z: 0, ry: (-sx * Math.PI) / 2 });
+          I.torchere(b, { x: sx * 1.9, y: ST, z: -IZ + 0.7 });
         }
-        I.room(b, { x0: -IX, x1: IX, z0: -IZ, z1: IZ, y: Y1, h: UH, slab: 0.1, wall: I.C(0.86, 0.98, 1.06), lights: [...both([...wingX, -3.6, 3.6], 1.8, 3.2, 0.45), ...both([0], 2.0, 3.3, 0.05), ...ends([-2.4, 2.4], 1.8, 3.2, 0.45)] });
-        I.organ(b, { x: -IX + 0.75, y: Y1, z: 0, ry: Math.PI / 2 });
-        for (let r = 0; r < 3; r++) for (const z of [-2.4, -1.2, 1.2, 2.4]) I.chair(b, { x: -7.6 + r * 1.3, y: Y1, z, ry: -Math.PI / 2 });
-        I.carpet(b, { x: 0, y: Y1, z: 0, w: 5.4, d: 5.6 });
-        for (const x of [-7.4, 0, 7.4]) I.chandelier(b, { x, y: Y1 + UH, z: 0, s: 1.15, drop: 1.05 });
-        for (const sx of [-1, 1]) {
-          for (const sz of [-1, 1]) {
-            I.mirror(b, { x: sx * 5.62, y: Y1 + 0.9, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.9, h: 2.3 });
-            I.mirror(b, { x: sx * 9.25, y: Y1 + 0.9, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.9, h: 2.3 });
+        // 二层：正厅
+        I.room(b, { x0: -IX, x1: IX, z0: -IZ, z1: IZ, y: Y1, h: UH, slab: 0.1, wall: BLUE, sky: true, lights: [...both([...wingX, -3.6, 3.6], 1.8, 3.2, 0.45), ...both([0], 2.0, 3.3, 0.05), ...ends([-2.4, 2.4], 1.8, 3.2, 0.45)] });
+        for (const x of [-9.3, -3.1, 3.1, 9.3]) for (const z of [-2.2, 2.2]) I.chandelier(b, { x, y: Y1 + UH, z, s: 0.8, drop: 1.2 }); // 玻璃灯八盏
+        I.throne(b, { x: -IX + 2.3, y: Y1, z: 0, ry: Math.PI / 2 });
+        I.carpet(b, { x: -3.2, y: Y1, z: 0, w: 6.4, d: 3.4 });
+        I.harpsichord(b, { x: 6.2, y: Y1, z: 1.9, ry: Math.PI / 2 });
+        for (const z of [-1.5, 0.3]) I.chair(b, { x: 4.6 + z, y: Y1, z: -0.4, ry: 0 });
+        I.table(b, { x: 8.6, y: Y1, z: -2.1, w: 2.0, d: 1.0, marble: true });
+        I.curio(b, { x: IX - 1.0, y: Y1, z: 0, ry: -Math.PI / 2, kind: 2 }); // 天体仪
+        for (const sz of [-1, 1]) {
+          I.curio(b, { x: IX - 1.0, y: Y1, z: sz * 1.3, ry: -Math.PI / 2, kind: sz > 0 ? 0 : 3 });
+          // 窗间墙：油画挂屏和镜子隔着排
+          for (const sx of [-1, 1]) {
+            I.tapestry(b, { x: sx * 5.62, y: Y1 + 1.2, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.95, h: 1.7 });
+            I.mirror(b, { x: sx * 9.25, y: Y1 + 1.05, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.9, h: 2.2 });
+            I.mirror(b, { x: sx * 1.8, y: Y1 + 1.05, z: sz * (IZ - 0.06), ry: sz > 0 ? Math.PI : 0, w: 0.7, h: 2.2 });
+            I.torchere(b, { x: sx * 5.62, y: Y1, z: sz * (IZ - 0.5) });
           }
         }
-        I.table(b, { x: 8.4, y: Y1, z: 0, w: 1.1, d: 2.2 });
-        for (const z of [-1.7, 1.7]) I.chair(b, { x: 8.4, y: Y1, z, ry: z > 0 ? Math.PI : 0 });
-        I.clock(b, { x: IX - 0.4, y: Y1, z: 0, ry: -Math.PI / 2 });
-        // 三层：只有正中三间
+        // 三层：只有正中三间，一间小阁
         const TX = CW - 0.5;
         const TZ = D2 + PJ - 0.5;
         I.room(b, { x0: -TX, x1: TX, z0: -TZ, z1: TZ, y: Y2, h: TH, slab: 0.1, wall: I.C(1.0, 0.96, 0.84), lights: [...both(cenX, 1.6, 2.6, 0.5), ...ends([-2.9, 2.9], 1.6, 2.6, 0.5)] });
-        I.carpet(b, { x: 0, y: Y2, z: 0, w: 4.4, d: 5, tint: I.C(0.3, 0.42, 0.36) });
+        I.carpet(b, { x: 0, y: Y2, z: 0, w: 4.0, d: 5, tint: I.C(0.3, 0.42, 0.36) });
         I.table(b, { x: 0, y: Y2, z: 0, w: 1.6, d: 1.6 });
         for (let k = 0; k < 4; k++) I.chair(b, { x: Math.sin((k * Math.PI) / 2) * 1.35, y: Y2, z: Math.cos((k * Math.PI) / 2) * 1.35, ry: (k * Math.PI) / 2 + Math.PI });
         I.chandelier(b, { x: 0, y: Y2 + TH, z: 0, s: 1.0, drop: 0.95 });
@@ -383,6 +397,13 @@ export function buildXieqiqu(pieces) {
             const side = 2 * R * Math.sin(Math.PI / 8);
             const H1 = 3.7;
             const H2 = 3.3;
+            // 【文献·二手转引】乾隆二十五年清单：西八方亭"风琴时钟"，东八方楼下"水银筋斗人"（一种靠水银流动翻跟头的机械人偶，样子是我配的）
+            {
+              const I = interiorKit(pieces, 'xqq-wall', 'xqqIn');
+              I.carpet(p, { x: 0, y: ST - 0.03, z: 0, w: 4.2, d: 4.2, tint: s > 0 ? null : I.C(0.3, 0.36, 0.56) });
+              if (s < 0) I.organClock(p, { x: 0, y: ST, z: -1.6 });
+              else for (const k of [-1, 0, 1]) I.curio(p, { x: k * 1.2, y: ST, z: -1.5 + Math.abs(k) * 0.5, kind: 1 });
+            }
             const v = ringOf(R, 8, Math.PI / 8);
             for (let j = 0; j < 8; j++) {
               const a = Math.PI / 4 + (j / 8) * Math.PI * 2;

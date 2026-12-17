@@ -186,36 +186,56 @@ export function buildYuanyingguan(pieces) {
     for (const i of [2, 10]) along(i, (bb, len) => crestAt(bb, len / 2, PL + 0.25 + 4.5 + 0.55));
     for (const i of [3, 9]) along(i, (bb, len) => [len * 0.27, len * 0.73].forEach((x) => crestAt(bb, x, PL + 0.25 + 4.5 + 0.55)));
 
-    // ---------- 室内（陈设见 interior.js：挂毯有文字依据 —— 远瀛观里挂着法王路易十六送的博韦挂毯；其余的样子、位置都是示意） ----------
+    // ---------- 室内（构件见 interior.js） ----------
+    // 【文献】晁俊秀（Bourgeois）1786 年致 Delatour 的信（Delatour《Essais sur l'architecture des Chinois》1803，165 页）：
+    //   皇帝新建了一座厅，陈放 1767 年法国宫廷送来的挂毯；厅长 70 法尺（约 22.7 米），"处处是华丽的窗间镜"，
+    //   厅里摆满了机械珍玩，"中间只剩一条小路"；每座西洋楼里都有宝座 —— 几级台阶的大平台，铺黄色绣花的坐褥。
+    //   挂毯是路易十五送的，共六幅，布歇设计、博韦厂织的第二套《中国组画》（MIT Visualizing Cultures；HKU 2017）。
+    //   Delatour 解说铜版画：此楼只有一层。
+    // 照这些做的：六幅挂毯、窗间墙上的镜子、满厅的珍玩小几只留中间一条路、带台阶的宝座和黄坐褥、整座楼一层通高。
+    // 没有记载、我定的：六幅各挂在哪面墙、宝座朝南摆在正厅后墙、珍玩是哪几样、地面和天花的做法。
+    // 一说（未采用）：这里是容妃的寝宫，有西洋镀金铜床 —— 容妃 1788 年去世，此楼 1783 年才成，存疑。
     {
       const I = interiorKit(pieces, 'yyg-wall', 'yygIn');
       const HH = WALL - 0.3;
       const win = { w: 2.3, h: 4.5, sill: PL + 0.25 };
+      const GREEN = I.C(0.84, 1.0, 0.9);
       I.room(b, {
-        x0: -CW, x1: CW, z0: -CD + 0.5, z1: CD - 0.5, y: ST, h: HH, wall: I.C(0.84, 1.0, 0.9), open: 'ew',
-        lights: [{ side: 's', at: 0, w: 2.7, h: 5.3 }, { side: 's', at: -5.6, w: 2.5, h: 5.0 }, { side: 's', at: 5.6, w: 2.5, h: 5.0 }, ...[-5.1, 0, 5.1].map((at) => ({ side: 'n', at, ...win }))],
+        x0: -CW, x1: CW, z0: -CD + 0.5, z1: CD - 0.5, y: ST, h: HH, wall: GREEN, open: 'ew',
+        lights: [{ side: 's', at: 0, w: 2.7, h: 5.3 }, { side: 's', at: -5.6, w: 2.5, h: 5.0 }, { side: 's', at: 5.6, w: 2.5, h: 5.0 }, ...[-5.1, 5.1].map((at) => ({ side: 'n', at, ...win }))],
       });
       I.throne(b, { x: 0, y: ST, z: -CD + 2.4 });
-      I.carpet(b, { x: 0, y: ST, z: 1.6, w: 4.6, d: 5.2 });
+      I.carpet(b, { x: 0, y: ST, z: 2.0, w: 2.4, d: 5.0 });
       for (const s of [-1, 1]) {
         I.chandelier(b, { x: s * 4.6, y: ST + HH, z: 0, s: 1.6, drop: 1.7 });
-        I.tapestry(b, { x: s * 2.55, y: ST + 1.5, z: -CD + 0.56, w: 1.7, h: 3.6, tint: s > 0 ? I.C(0.32, 0.4, 0.66) : I.C(0.62, 0.24, 0.2) });
-        I.vase(b, { x: s * 7.4, y: ST, z: -CD + 1.1 });
+        // 正厅后墙：宝座两旁各一幅挂毯；南墙门与门之间是窗间镜
+        I.tapestry(b, { x: s * 2.62, y: ST + 1.4, z: -CD + 0.56, w: 1.8, h: 3.9 });
+        I.mirror(b, { x: s * 7.5, y: ST + 1.15, z: -CD + 0.56, w: 1.1, h: 3.4 });
+        I.mirror(b, { x: s * 2.8, y: ST + 1.15, z: CD - 0.56, ry: Math.PI, w: 1.2, h: 3.6 });
+        I.mirror(b, { x: s * 7.7, y: ST + 1.15, z: CD - 0.56, ry: Math.PI, w: 0.9, h: 3.4 });
         // 两翼各一间：东西两头的外墙上开窗，北墙上挂毯
         const x0 = s > 0 ? CW : -WX + 0.5;
         const x1 = s > 0 ? WX - 0.5 : -CW;
         I.room(b, {
-          x0, x1, z0: WZ0 + 0.5, z1: WZ1 - 0.5, y: ST, h: HH, wall: I.C(1.0, 0.98, 0.86), open: s > 0 ? 'w' : 'e',
+          x0, x1, z0: WZ0 + 0.5, z1: WZ1 - 0.5, y: ST, h: HH, wall: GREEN, open: s > 0 ? 'w' : 'e',
           lights: [{ side: 's', at: s * WCX, ...win }, { side: s > 0 ? 'e' : 'w', at: 6.8, ...win }, { side: s > 0 ? 'e' : 'w', at: 2.2, ...win }],
         });
-        I.tapestry(b, { x: s * 11.4, y: ST + 1.4, z: WZ0 + 0.56, w: 2.6, h: 3.8, tint: s > 0 ? I.C(0.3, 0.5, 0.42) : I.C(0.5, 0.3, 0.56) });
-        I.tapestry(b, { x: s * 15.4, y: ST + 1.4, z: WZ0 + 0.56, w: 2.6, h: 3.8, tint: s > 0 ? I.C(0.62, 0.5, 0.24) : I.C(0.3, 0.42, 0.62) });
+        // 正厅和翼楼错开的两小段：正厅后半的侧墙、翼楼前半的内侧墙
+        I.panel(b, { x: s * (CW - 0.5), y: ST, z: s > 0 ? -CD + 0.5 : WZ0 + 0.5, ry: (-s * Math.PI) / 2, len: CD + WZ0, h: HH, wall: GREEN });
+        I.panel(b, { x: s * (CW + 0.5), y: ST, z: s > 0 ? WZ1 - 0.5 : CD + 0.5, ry: (s * Math.PI) / 2, len: WZ1 - CD - 1, h: HH, wall: GREEN });
+        I.tapestry(b, { x: s * 11.3, y: ST + 1.4, z: WZ0 + 0.56, w: 2.7, h: 3.9 });
+        I.tapestry(b, { x: s * 15.6, y: ST + 1.4, z: WZ0 + 0.56, w: 2.7, h: 3.9 });
+        I.mirror(b, { x: s * 13.45, y: ST + 1.15, z: WZ0 + 0.56, w: 0.8, h: 3.4 });
+        I.mirror(b, { x: s * (WX - 0.56), y: ST + 1.15, z: 4.5, ry: (-s * Math.PI) / 2, w: 1.1, h: 3.4 });
+        for (const dx of [-3.6, 3.6]) I.mirror(b, { x: s * WCX + dx, y: ST + 1.15, z: WZ1 - 0.56, ry: Math.PI, w: 1.2, h: 3.4 });
+        I.mirror(b, { x: s * (CW + 0.56), y: ST + 1.15, z: 7.5, ry: (s * Math.PI) / 2, w: 1.4, h: 3.2 });
         I.chandelier(b, { x: s * WCX, y: ST + HH, z: WCZ, s: 1.3, drop: 1.9 });
-        I.carpet(b, { x: s * WCX, y: ST, z: WCZ, w: 5, d: 4, tint: I.C(0.3, 0.36, 0.56) });
-        I.table(b, { x: s * WCX, y: ST, z: WCZ, w: 2.0, d: 1.0 });
-        for (const k of [-1, 1]) I.chair(b, { x: s * WCX + k * 1.5, y: ST, z: WCZ, ry: (-k * Math.PI) / 2 });
-        I.clock(b, { x: s * (WX - 0.85), y: ST, z: 4.5, ry: (-s * Math.PI) / 2 });
-        I.mirror(b, { x: s * (CW + 0.56), y: ST + 1.1, z: 7.5, ry: (s * Math.PI) / 2, w: 1.4, h: 2.8 });
+        // 珍玩：翼楼里排三行，当中一行让出一条东西向的小路；正厅两侧各两行，让出正中到宝座的路
+        let k = s > 0 ? 0 : 2;
+        for (const z of [1.6, 3.3, 5.9, 7.6]) for (let i = 0; i < 5; i++) I.curio(b, { x: s * (CW + 1.6 + i * 1.75), y: ST, z, ry: z < 4.6 ? 0 : Math.PI, kind: k++ });
+        for (const x of [2.6, 4.3, 6.1]) for (const z of [-0.6, 1.3, 3.2]) I.curio(b, { x: s * x, y: ST, z, ry: (-s * Math.PI) / 2, kind: k++ });
+        I.clock(b, { x: s * (CW - 0.9), y: ST, z: -CD + 1.0 });
+        I.vase(b, { x: s * 5.2, y: ST, z: -CD + 1.0 });
       }
     }
     // ---------- 两翼：女儿墙栏杆 + 小钟楼 ----------

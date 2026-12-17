@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { patchSurface } from './patch.js';
 import { shared } from '../core/shared.js';
 import { L } from '../world/layout.js';
+import { makeChecker, makeDamask, makeInteriorArt, makeParquet } from './interiortex.js';
 
 /**
  * 材质库。颜色取自实物与史料：
@@ -223,6 +224,34 @@ export function createMaterials() {
   M.daylight = patchSurface(new THREE.MeshStandardMaterial({ color: 0xfff3da, emissive: 0xffeecb, emissiveIntensity: 1.5, roughness: 1 }), {
     detailScale: 0.4, bump: 0.0, mottle: 0.03, weather: 0, topDirt: 0, streak: 0,
   });
+  // ---- 室内（world/interior.js）。屋里晒不到太阳：照外头那套光照算，朝阳的一面墙亮、背阴的发灰发冷、天花板是黑的。
+  // 所以室内另用一套材质，颜色八成半按"均匀的暖光"直接给（正对着镜头的面略亮一点，家具才有起伏），只留一成半真实光照
+  const inside = (mat, opts = {}) => {
+    patchSurface(mat, { detailScale: 1.2, bump: 0.06, mottle: 0.05, weather: 0, topDirt: 0, streak: 0, ...opts });
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, renderer) => {
+      prev(shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        'outgoingLight = mix( outgoingLight - totalEmissiveRadiance, diffuseColor.rgb * vec3( 1.0, 0.96, 0.9 ) * ( 0.64 + 0.36 * abs( normal.z ) ), 0.86 ) + totalEmissiveRadiance;\n#include <opaque_fragment>',
+      );
+    };
+    const key = mat.customProgramCacheKey;
+    mat.customProgramCacheKey = () => key() + '-inside';
+    return mat;
+  };
+  const art = makeInteriorArt();
+  M.inWhite = inside(new THREE.MeshStandardMaterial({ color: 0xf1ece0, roughness: 0.9 }));
+  M.inWall = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, map: makeDamask() }), { mottle: 0.02, bump: 0 });
+  M.inParquet = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, map: makeParquet() }), { mottle: 0.02, bump: 0 });
+  M.inChecker = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, map: makeChecker() }), { mottle: 0.02, bump: 0 });
+  M.inArt = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, map: art }), { mottle: 0, bump: 0 });
+  M.inGlow = inside(new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 1, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 1.25 }), { mottle: 0, bump: 0 });
+  M.inWood = inside(new THREE.MeshStandardMaterial({ color: 0x5b3422, roughness: 0.5 }), { detailScale: 1.6, mottle: 0.16 });
+  M.inGold = inside(new THREE.MeshStandardMaterial({ color: 0xd8ae52, roughness: 0.34, metalness: 0.5 }), { mottle: 0.08 });
+  M.inFabric = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, side: THREE.DoubleSide }), { detailScale: 3, bump: 0.12, mottle: 0.1 });
+  M.inMirror = inside(new THREE.MeshStandardMaterial({ color: 0xb9c9d0, roughness: 0.12 }), { mottle: 0.03, bump: 0 });
+  M.inMarble = inside(new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.4 }), { detailScale: 0.9, mottle: 0.14 });
   // 今天福海上的脚踏船：玻璃钢船身刷的黄漆（不风化 —— 它本来就是今天的东西）
   M.paintYellow = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe0b11e, roughness: 0.45 }), {
     detailScale: 0.5, bump: 0.02, mottle: 0.05, weather: 0, topDirt: 0.05, streak: 0,

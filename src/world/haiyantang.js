@@ -370,9 +370,12 @@ export function buildHaiyantang(pieces, scene, materials) {
       balustrade(b, [[Math.min(xa, xb), HD + 1.7], [Math.max(xa, xb), HD + 1.7]], { y: F1, bay: 2.2, lod: true, group: 'hyt-top', fate: [0, 0.03] });
     }
 
-    // =====================================================================  室内（见 interior.js）
-    // 【文献】西洋楼各处陈设西洋钟表、镜子、玩器；海晏堂里具体摆了什么、怎么隔间没有查到。
-    // 这里二层通做一座大厅（正门从月台进来就是）：正中靠后一张宝座，两翼是长厅，镜子和钟沿后墙排开 —— 全是示意。一层只铺了石地面
+    // =====================================================================  室内（构件见 interior.js）
+    // 【文献·二手转引内务府活计档，未见档案原件】（刘阳《圆明园的故事》等）：宝座两张，铺皮花象牙席；乾隆二十四年做藕色洋锦靠背坐褥；
+    //   "南楼下"挂紫檀雕西洋人物大挂屏；二十五年楼后三间殿棚顶连墙画西洋通景画；陈设有西洋瓷花尊、钟表、玻璃鹅项灯、射光镜。
+    // 照这些做的：两张宝座（坐褥用藕色）、一层南头的紫檀大挂屏、正中三间天花画天、瓷瓶、钟、镜子。
+    // 没有记载、我定的：怎么隔间（二层通做一座大厅）、两张宝座的位置（一张在正中后墙、一张在南翼尽头）、其余东西摆在哪儿。
+    // 没有做：皮花象牙席、玻璃鹅项灯、射光镜（不知道样子）。
     {
       const I = interiorKit(pieces, 'hyt-wall', 'hytIn');
       const HH = F2 + ENT - 0.4;
@@ -381,25 +384,36 @@ export function buildHaiyantang(pieces, scene, materials) {
       const ls = (side, xs, w, h, sill) => xs.map((at) => ({ side, at, w, h, sill }));
       const backX = Array.from({ length: 11 }, (_, k) => x0 - (0.5 + ((k + 0.5) * (W - 1)) / 11));
       const sideZ = [0.25, 0.5, 0.75].map((t) => EZ - (EZ + HD) * t);
-      I.room(b, { x0: -x0 + 0.9, x1: x0 - 0.9, z0: -HD + 0.9, z1: HD - 0.9, y: 0, h: F1 - 0.34, floor: 'stone', dado: 0, wall: I.C(1.0, 1.05, 1.05), lights: [...ls('n', backX, 2.0, 3.3, 0.6), ...ls('e', sideZ, 2.0, 3.3, 0.6), ...ls('w', sideZ, 2.0, 3.3, 0.6)] });
+      const LOTUS = I.C(0.78, 0.55, 0.6); // 藕色
+      const YEL = I.C(1.0, 0.97, 0.84);
+      I.room(b, { x0: -x0 + 0.9, x1: x0 - 0.9, z0: -HD + 0.9, z1: HD - 0.9, y: 0, h: F1 - 0.34, floor: 'stone', dado: 0, wall: I.C(1.0, 1.05, 1.05), drape: null, lights: [...ls('n', backX, 2.0, 3.3, 0.6), ...ls('e', sideZ.filter((z) => z < HD - 2), 2.0, 3.3, 0.6), ...ls('w', sideZ.filter((z) => z < HD - 2), 2.0, 3.3, 0.6)] });
+      // "南楼下"：一层的南头（本地 +x 是南）。大挂屏挂在朝里的那面墙上
+      I.woodScreen(b, { x: x0 - 6.5, y: 1.5, z: HD - 0.96, ry: Math.PI, w: 3.4, h: 2.0 });
+      for (const x of [-16, -5.5, 5.5, 16]) I.chandelier(b, { x, y: F1 - 0.34, z: 0, s: 1.1, drop: 1.0 });
+      for (const s of [-1, 1]) {
+        I.table(b, { x: s * 10.5, y: 0, z: HD - 1.5, w: 2.6, d: 0.8, marble: true });
+        I.vase(b, { x: s * 13, y: 0, z: HD - 1.5 });
+        I.vase(b, { x: s * 8, y: 0, z: HD - 1.5 });
+      }
       // 二层正中三间：一直通到正门
       I.room(b, {
-        x0: -CWH, x1: CWH, z0: Z0, z1: CZ - 0.5, y: F1, h: HH, slab: 0.1, wall: I.C(1.0, 0.97, 0.84), open: 'ew',
-        lights: [{ side: 's', at: 0, w: 2.9, h: 5.0, sill: 0.05 }, ...ls('s', [-3.4, 3.4], 2.2, 4.3, 0.9), ...ls('n', backX.filter((x) => Math.abs(x) < CWH), 2.2, 4.3, 0.9)],
+        x0: -CWH, x1: CWH, z0: Z0, z1: CZ - 0.5, y: F1, h: HH, slab: 0.1, wall: YEL, open: 'ew', sky: true,
+        lights: [{ side: 's', at: 0, w: 2.9, h: 5.0, sill: 0.05 }, ...ls('s', [-3.4, 3.4], 2.2, 4.3, 0.9), ...ls('n', backX.filter((x) => Math.abs(x) < CWH && Math.abs(x) > 1), 2.2, 4.3, 0.9)],
       });
-      I.throne(b, { x: 0, y: F1, z: Z0 + 2.3 });
-      I.carpet(b, { x: 0, y: F1, z: 3.2, w: 5, d: 8.4 });
+      I.throne(b, { x: 0, y: F1, z: Z0 + 2.3, cushion: LOTUS });
+      I.carpet(b, { x: 0, y: F1, z: 3.4, w: 3.6, d: 7.6 });
       I.chandelier(b, { x: 0, y: F1 + HH, z: 2.6, s: 1.9, drop: 1.3 });
       for (const s of [-1, 1]) {
         const xa = s > 0 ? CWH : -x0 + 0.5;
         const xb = s > 0 ? x0 - 0.5 : -CWH;
         const wingF = [0, 1, 2].map((k) => s * (CWH + 0.5 + ((k + 0.5) * (xe - CWH - 1)) / 3));
         I.room(b, {
-          x0: xa, x1: xb, z0: Z0, z1: ZW, y: F1, h: HH, slab: 0.1, wall: I.C(0.86, 0.98, 1.04), open: s > 0 ? 'w' : 'e',
-          lights: [...ls('n', backX.filter((x) => x * s > CWH), 2.2, 4.3, 0.9), ...ls('s', wingF, 2.2, 4.3, 0.9), ...ls(s > 0 ? 'e' : 'w', sideZ.filter((z) => z < ZW - 1.2), 2.2, 4.3, 0.9)],
+          x0: xa, x1: xb, z0: Z0, z1: ZW, y: F1, h: HH, slab: 0.1, wall: YEL, open: s > 0 ? 'w' : 'e',
+          lights: [...ls('n', backX.filter((x) => x * s > CWH), 2.2, 4.3, 0.9), ...ls('s', wingF, 2.2, 4.3, 0.9), ...(s > 0 ? [] : ls('w', sideZ.filter((z) => z < ZW - 1.2), 2.2, 4.3, 0.9))],
         });
+        I.panel(b, { x: s * (CWH - 0.5), y: F1, z: s > 0 ? ZW : CZ - 0.5, ry: (-s * Math.PI) / 2, len: CZ - 0.5 - ZW, h: HH, wall: YEL });
         for (const x of [9.5, 15.5]) I.chandelier(b, { x: s * x, y: F1 + HH, z: 0, s: 1.5, drop: 1.5 });
-        I.carpet(b, { x: s * 13.5, y: F1, z: 0, w: 12, d: 5.4, tint: I.C(0.3, 0.36, 0.56) });
+        I.carpet(b, { x: s * 12.5, y: F1, z: 0, w: 8.4, d: 5.6, tint: I.C(0.3, 0.36, 0.56) });
         // 后墙上，窗与窗之间：镜子和钟轮着排
         for (let k = 0; k < 5; k++) {
           const x = s * ((Math.abs(backX[k]) + Math.abs(backX[k + 1])) / 2);
@@ -407,12 +421,15 @@ export function buildHaiyantang(pieces, scene, materials) {
           if (k % 2) I.clock(b, { x, y: F1, z: Z0 + 0.3 });
           else I.mirror(b, { x, y: F1 + 1.0, z: Z0 + 0.07, w: 1.0, h: 3.2 });
         }
-        I.table(b, { x: s * 12, y: F1, z: 0.4, w: 2.6, d: 1.2 });
-        for (const k of [-1, 1]) I.chair(b, { x: s * 12 + k * 1.9, y: F1, z: 0.4, ry: (-k * Math.PI) / 2 });
-        I.table(b, { x: s * 18, y: F1, z: -1, w: 1.2, d: 2.4 });
-        for (const z of [-4.6, 4.6]) I.vase(b, { x: s * 21.4, y: F1, z });
-        I.vase(b, { x: s * (CWH - 0.7), y: F1, z: CZ - 1.2 });
+        I.table(b, { x: s * 12, y: F1, z: 0.4, w: 2.6, d: 1.2, marble: true });
+        for (const k of [-1, 1]) I.chair(b, { x: s * 12 + k * 1.9, y: F1, z: 0.4, ry: (-k * Math.PI) / 2, tint: LOTUS });
+        for (const k of [0, 1, 2]) I.curio(b, { x: s * (8 + k * 3.6), y: F1, z: ZW - 0.6, ry: Math.PI, kind: k + (s > 0 ? 0 : 1) });
+        for (const z of [-4.6, 4.6]) I.vase(b, { x: s * (s > 0 ? 17.2 : 21.4), y: F1, z });
+        I.vase(b, { x: s * (CWH - 1.2), y: F1, z: CZ - 1.2 });
+        I.torchere(b, { x: s * 3.2, y: F1, z: Z0 + 1.0 });
       }
+      // 第二张宝座：南翼的尽头，朝北对着长厅
+      I.throne(b, { x: x0 - 2.6, y: F1, z: 0, ry: -Math.PI / 2, cushion: LOTUS });
     }
     // =====================================================================  屋顶
     const roofY = TOP;

@@ -425,9 +425,13 @@ export function buildWestGardens(pieces) {
       const ENT = [[0, 0], [0.05, 0], [0.05, 0.14], [0.09, 0.14], [0.09, 0.3], [0.04, 0.32], [0.04, 0.56], [0.1, 0.6], [0.16, 0.68], [0.3, 0.76], [0.38, 0.84], [0.38, 0.9], [0, 0.9]];
       b.add(G('fwg-entab', () => sweep(ENT, OUT, { closed: true })), { y: Y2 - 0.9, group: 'fwg-wall', fate: 'rise', order: 0.96 });
 
-      // ---- 室内（见 interior.js）。【文献】方外观后来改作容妃做礼拜的地方，里面有两块刻着阿拉伯文的石碑（碑已不存，拓片存世）。
-      // 这里二层按礼拜殿布置：满铺地毯，西墙正中（朝着麦加的方向）一座壁龛，垂着几盏灯；两块碑立在一层。碑文没有刻
-      // （拓片的字我做不出来），碑放在哪儿、礼拜殿在哪一层都没有记载 —— 布置全是示意
+      // ---- 室内（构件见 interior.js）
+      // 【文献·二手转引，未注档案号】：棚顶连墙满画西洋通景画；楼上东西墙四扇玻璃挂屏，贴王致诚画的人物绢画；
+      //   楼下明间一面大玻璃镜，东间有西洋借光镜和"龙凤水法"，西间墙上挂郎世宁仿画的"西洋毯"；
+      //   两块圆形白石的阿拉伯文碑，径四尺（约 1.3 米），嵌在室内墙上（碑佚，二十世纪初有照片；碑文这里没有刻）。
+      // 照这些做的：天花画天、楼上东西墙四幅挂屏、楼下正中的大镜、西墙的挂毯、墙上两块圆碑。
+      // 没有做：借光镜和龙凤水法（不知道是什么样子）。我定的：圆碑嵌在楼下后墙大镜两旁、宝座在楼上后墙正中（每座西洋楼都有宝座 —— 晁俊秀信）。
+      // "为容妃改作清真寺"是传说（MIT Visualizing Cultures 称 legend）：没有查到任何礼拜陈设的记载，所以不摆礼拜用的东西。
       {
         const I = interiorKit(pieces, 'fwg-wall', 'fwgIn');
         const IX = HW - 0.6;
@@ -435,24 +439,30 @@ export function buildWestGardens(pieces) {
         const Z1 = -0.6;
         const ZC = -D / 2;
         const ls = (side, xs, w, h, sill) => xs.map((at) => ({ side, at, w, h, sill }));
-        I.room(b, { x0: -IX, x1: IX, z0: Z0, z1: Z1, y: ST, h: GH, floor: 'stone', dado: 0, wall: I.C(1.0, 1.05, 1.02), lights: [{ side: 's', at: 0, w: 1.7, h: 2.9 }, ...ls('s', [-4.4, 4.4], 1.1, 1.7, 1.05)] });
+        const GREEN = I.C(0.9, 1.04, 0.94);
+        I.room(b, { x0: -IX, x1: IX, z0: Z0, z1: Z1, y: ST, h: GH, floor: 'stone', dado: 0, wall: GREEN, sky: true, lights: [{ side: 's', at: 0, w: 1.7, h: 2.9 }, ...ls('s', [-4.4, 4.4], 1.1, 1.7, 1.05)] });
+        I.mirror(b, { x: 0, y: ST + 0.5, z: Z0 + 0.06, w: 1.7, h: 2.2 });
+        I.table(b, { x: 0, y: ST, z: Z0 + 0.5, w: 1.9, d: 0.55, marble: true });
         for (const s of [-1, 1]) {
-          I.stele(b, { x: s * 2.6, y: ST, z: Z0 + 1.2 });
-          I.vase(b, { x: s * 5.4, y: ST, z: Z1 - 0.8, mat: 'paintGreen' });
+          I.roundStele(b, { x: s * 3.4, y: ST + 1.75, z: Z0 + 0.04 });
+          I.vase(b, { x: s * 5.5, y: ST, z: Z0 + 0.7 });
+          I.torchere(b, { x: s * 1.5, y: ST, z: Z0 + 0.6 });
+          I.chandelier(b, { x: s * 3.2, y: ST + GH, z: ZC, s: 0.8, drop: 0.95 });
         }
-        I.carpet(b, { x: 0, y: ST, z: ZC + 1.2, w: 3, d: 5 });
-        I.chandelier(b, { x: 0, y: ST + GH, z: ZC, s: 0.9, drop: 0.9 });
-        I.room(b, { x0: -IX, x1: IX, z0: Z0, z1: Z1, y: Y1, h: UH, slab: 0.1, dado: 0.7, wall: I.C(0.96, 1.06, 0.98), lights: [...ls('s', [-4.4, 0, 4.4], 1.5, 2.5, 0.5), ...ls('n', [-4.4, 0, 4.4], 1.5, 2.5, 0.5), ...ls('e', [ZC - 2.2, ZC + 2.2], 1.5, 2.5, 0.5), ...ls('w', [ZC - 2.2, ZC + 2.2], 1.5, 2.5, 0.5)] });
-        for (const x of [-4.1, 0, 4.1]) {
-          I.carpet(b, { x, y: Y1, z: ZC, w: 3.7, d: 6.6, tint: x === 0 ? I.C(0.6, 0.18, 0.15) : I.C(0.2, 0.36, 0.3) });
-          I.chandelier(b, { x, y: Y1 + UH, z: ZC, s: 0.7, drop: 1.2 });
+        I.tapestry(b, { x: -IX + 0.06, y: ST + 0.7, z: ZC, ry: Math.PI / 2, w: 3.2, h: 2.0 }); // 西间墙上的"西洋毯"
+        I.clock(b, { x: IX - 0.45, y: ST, z: ZC, ry: -Math.PI / 2 });
+        I.carpet(b, { x: 0, y: ST, z: ZC + 0.6, w: 3.4, d: 5.2 });
+        // 楼上
+        I.room(b, { x0: -IX, x1: IX, z0: Z0, z1: Z1, y: Y1, h: UH, slab: 0.1, dado: 0.8, wall: GREEN, sky: true, lights: [...ls('s', [-4.4, 0, 4.4], 1.5, 2.5, 0.5), ...ls('n', [-4.4, 4.4], 1.5, 2.5, 0.5), ...ls('e', [ZC - 2.2, ZC + 2.2], 1.5, 2.5, 0.5), ...ls('w', [ZC - 2.2, ZC + 2.2], 1.5, 2.5, 0.5)] });
+        I.throne(b, { x: 0, y: Y1, z: Z0 + 2.1 });
+        I.carpet(b, { x: 0, y: Y1, z: ZC + 2.0, w: 3.6, d: 3.2, tint: I.C(0.2, 0.36, 0.3) });
+        for (const s of [-1, 1]) {
+          I.chandelier(b, { x: s * 3.6, y: Y1 + UH, z: ZC + 0.6, s: 0.75, drop: 1.0 });
+          // 东西墙：两窗之间并排两幅挂屏（一面墙两幅，共四幅）
+          for (const dz of [-0.72, 0.72]) I.tapestry(b, { x: s * (IX - 0.06), y: Y1 + 1.15, z: ZC + dz, ry: (-s * Math.PI) / 2, w: 0.95, h: 1.6 });
+          I.curio(b, { x: s * 5.2, y: Y1, z: Z1 - 0.7, ry: Math.PI, kind: s > 0 ? 0 : 3 });
+          I.chair(b, { x: s * 3.0, y: Y1, z: Z1 - 0.7, ry: Math.PI });
         }
-        // 壁龛：西墙正中，两窗之间
-        b.at({ x: -IX + 0.06, y: Y1 + 0.2, z: ZC, ry: Math.PI / 2 }, (bb) => {
-          bb.box(1.5, 2.9, 0.08, { ...I.base, mat: 'gold', plain: true });
-          bb.box(1.2, 2.6, 0.1, { ...I.base, y: 0.1, mat: 'paintGreen', plain: true });
-          bb.box(0.7, 1.9, 0.12, { ...I.base, y: 0.3, mat: 'paintBlue', plain: true });
-        });
       }
       // ---- 屋顶：重檐庑殿（画上是中式的瓦顶，脊上、角上立着西洋卷草式的脊饰）。瓦的颜色画上看不出 —— 绿瓦黄剪边是我定的
       b.at({ y: Y2, z: -D / 2, group: 'fwg-roof' }, (bb) => {
