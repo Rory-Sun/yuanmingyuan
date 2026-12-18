@@ -300,6 +300,7 @@ export function createMaterials() {
   M.inTap = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: makeTapestries() }), { detailScale: 0, macroScale: 0, bump: 0, mottle: 0 }, 0.12);
   M.inCarpet = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: makeCarpets() }), { detailScale: 3, bump: 0.1, mottle: 0.06 }, 0.12);
   M.inGlow = inside(new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 1, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 1.5 }), flat, 0);
+  M.inFlame = inside(new THREE.MeshStandardMaterial({ color: 0x221a10, roughness: 1, emissive: 0xffb44e, emissiveMap: art, emissiveIntensity: 2.2 }), flat, 0); // 烛火：暖黄
   M.inWood = inside(new THREE.MeshStandardMaterial({ color: 0x3a2318, roughness: 0.25 }), flat, 1.0);
   M.inGold = inside(new THREE.MeshStandardMaterial({ color: 0xcfa954, roughness: 0.24, metalness: 0.9 }), flat, 1.0);
   M.inFabric = inside(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide }), { detailScale: 3, bump: 0.16, mottle: 0.1 }, 0.3);
