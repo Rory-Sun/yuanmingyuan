@@ -471,24 +471,69 @@ export function interiorKit(pieces, group, region) {
     });
 
   // 椅子：木头的部分一件，包面的部分一件
-  const gChairWood = G('int-chair-wood2', () => {
+  // 椅子：十八世纪中叶法国式的扶手椅（档案只说有"西洋椅"一类的陈设，样式是我配的）—— 四条三弯腿、曲边的牙板、
+  // 一圈起线的木框围着软包靠背、顶上一朵贝壳花、两只带软垫的扶手；木框描金，面子是锦
+  const ni = (g) => (g.index ? g.toNonIndexed() : g);
+  const cabriole = (dx, dz, back = false) => {
+    const g = latheG([[0.02, 0], [0.03, 0.012], [0.019, 0.045], [0.016, 0.14], [0.021, 0.26], [0.034, 0.35], [0.04, 0.4], [0.036, 0.44], [0, 0.44]], 12);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = p.getY(i) / 0.44;
+      const o = 0.03 * Math.sin(2 * Math.PI * (t - 0.55)) + 0.008; // 膝头鼓出去、脚踝收进来、脚尖又翻出去
+      p.setX(i, p.getX(i) + dx * o * 0.75);
+      p.setZ(i, p.getZ(i) + (back ? -1 : 1) * o * 0.75);
+    }
+    g.computeVertexNormals();
+    return g.translate(dx * 0.23, 0, dz);
+  };
+  const backShape = (w, h, inset) => {
+    const sh = new THREE.Shape();
+    const a = w / 2 - inset;
+    const t = h - inset;
+    const b0 = inset;
+    sh.moveTo(-a * 0.86, b0);
+    sh.quadraticCurveTo(0, b0 - 0.02 * (inset ? 0.4 : 1), a * 0.86, b0);
+    sh.bezierCurveTo(a * 1.02, b0 + 0.02, a * 1.04, t * 0.5, a, t * 0.82);
+    sh.bezierCurveTo(a * 0.96, t * 0.98, a * 0.5, t * 0.96, 0, t + 0.035 * (inset ? 0.5 : 1));
+    sh.bezierCurveTo(-a * 0.5, t * 0.96, -a * 0.96, t * 0.98, -a, t * 0.82);
+    sh.bezierCurveTo(-a * 1.04, t * 0.5, -a * 1.02, b0 + 0.02, -a * 0.86, b0);
+    return sh;
+  };
+  const BACK_TILT = -0.13;
+  const backAt = (g) => g.rotateX(BACK_TILT).translate(0, 0.5, -0.22);
+  const gChairWood = G('int-chair-wood3', () => {
     const parts = [];
     for (const sx of [-1, 1]) {
-      // 前腿：弯腿，膝头鼓、脚踝细、脚头略外翻
-      parts.push(latheG([[0.026, 0], [0.034, 0.015], [0.02, 0.05], [0.017, 0.16], [0.024, 0.28], [0.036, 0.36], [0.032, 0.41], [0.04, 0.44], [0, 0.44]], 10).translate(sx * 0.23, 0, 0.2));
-      // 后腿连靠背的立柱：下头往后撇，上头往后仰
-      parts.push(boxG(0.04, 0.46, 0.04, sx * 0.22, 0, -0.2).rotateX(0.09).translate(0, 0, -0.035));
-      parts.push(boxG(0.036, 0.56, 0.034, sx * 0.21, 0.45, -0.21).rotateX(-0.11).translate(0, 0, 0.048));
+      parts.push(cabriole(sx, 0.2));
+      parts.push(cabriole(sx, -0.2, true));
+      // 扶手：从靠背框上出来，往前平伸，再一道弯落到座框上
+      const arm = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * 0.235, 0.74, -0.25), new THREE.Vector3(sx * 0.275, 0.7, -0.1), new THREE.Vector3(sx * 0.285, 0.69, 0.04), new THREE.Vector3(sx * 0.275, 0.62, 0.1), new THREE.Vector3(sx * 0.255, 0.52, 0.1), new THREE.Vector3(sx * 0.245, 0.45, 0.14)]);
+      parts.push(new THREE.TubeGeometry(arm, 20, 0.017, 8));
     }
-    // 座框：四面牙板，前头一道曲边
-    parts.push(boxG(0.52, 0.06, 0.48, 0, 0.4, 0));
-    parts.push(new THREE.TorusGeometry(0.5, 0.014, 6, 12, 0.5).rotateZ(Math.PI * 1.5 - 0.25).translate(0, 0.89, 0.245));
-    // 靠背：上头一根两端下垂的搭脑，下头一根横枨，中间留给软包
-    parts.push(new THREE.TorusGeometry(0.62, 0.021, 6, 16, 0.74).rotateZ(Math.PI / 2 - 0.37).translate(0, 0.4, -0.27));
-    parts.push(boxG(0.4, 0.035, 0.03, 0, 0.55, -0.225));
-    return mg(parts);
+    // 座框：四面牙板，前面和两侧的下沿是曲的
+    parts.push(boxG(0.54, 0.05, 0.5, 0, 0.41, 0));
+    parts.push(new THREE.TorusGeometry(0.42, 0.016, 6, 16, 0.62).rotateZ(Math.PI * 1.5 - 0.31).translate(0, 0.825, 0.245));
+    for (const sx of [-1, 1]) parts.push(new THREE.TorusGeometry(0.42, 0.014, 6, 16, 0.56).rotateZ(Math.PI * 1.5 - 0.28).rotateY(Math.PI / 2).translate(sx * 0.265, 0.825, 0));
+    // 靠背：一圈起线的框（外圈大、里头挖空留给软包）
+    const ring = backShape(0.5, 0.56, 0);
+    ring.holes.push(backShape(0.5, 0.56, 0.045));
+    parts.push(backAt(new THREE.ExtrudeGeometry(ring, { depth: 0.034, bevelEnabled: true, bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, -0.017)));
+    parts.push(backAt(new THREE.ExtrudeGeometry(backShape(0.5, 0.56, 0.03), { depth: 0.008, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.02))); // 背板
+    return mg(parts.map(ni));
   });
-  const gChairGilt = G('int-chair-gilt', () => mg([new THREE.TorusGeometry(0.62, 0.006, 4, 16, 0.6).rotateZ(Math.PI / 2 - 0.3).translate(0, 0.4, -0.248), boxG(0.44, 0.006, 0.004, 0, 0.428, 0.242), boxG(0.36, 0.006, 0.004, 0, 0.565, -0.208)]));  const gChairPad = G('int-chair-pad', () => {
+  // 描金：靠背顶上一朵贝壳花（一把扇形的瓣）、两边各一片卷叶，前腿膝头各一朵小贝壳，前牙板正中一朵花
+  const gChairGilt = G('int-chair-gilt3', () => {
+    const parts = [];
+    const shell = (r) => mg([...Array.from({ length: 7 }, (_, k) => new THREE.SphereGeometry(r * 0.3, 8, 6).scale(0.5, 1.5, 0.4).translate(0, r * 0.62, 0).rotateZ((k - 3) * 0.36)), new THREE.SphereGeometry(r * 0.26, 8, 6).scale(1, 0.8, 0.5)].map(ni));
+    parts.push(backAt(shell(0.075).translate(0, 0.585, 0.022)));
+    for (const sx of [-1, 1]) {
+      for (const k of [0, 1]) parts.push(backAt(new THREE.SphereGeometry(0.02, 8, 6).scale(1.7 - k * 0.5, 0.5, 0.4).rotateZ(-sx * (0.25 + k * 0.2)).translate(sx * (0.07 + k * 0.05), 0.585 - k * 0.014, 0.022)));
+      parts.push(shell(0.04).rotateX(Math.PI).rotateY(sx * 0.6).translate(sx * 0.245, 0.385, 0.232));
+    }
+    parts.push(shell(0.05).rotateX(Math.PI).translate(0, 0.4, 0.262));
+    return mg(parts.map(ni));
+  });
+  const gChairPad = G('int-chair-pad2', () => {
     const pad = (w, hh, d) => {
       const g = new THREE.BoxGeometry(w, hh, d, 6, 2, 6);
       const p = g.attributes.position;
@@ -499,14 +544,22 @@ export function interiorKit(pieces, group, region) {
       g.computeVertexNormals();
       return g.translate(0, hh / 2, 0);
     };
-    return mg([pad(0.48, 0.07, 0.44).translate(0, 0.46, 0.01), pad(0.4, 0.04, 0.36).rotateX(Math.PI / 2 - 0.08).translate(0, 0.76, -0.2)]);
+    // 靠背的软包：照框里那块的形状挤出来，面上略鼓
+    const bp = new THREE.ExtrudeGeometry(backShape(0.5, 0.56, 0.048), { depth: 0.012, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.014, bevelSegments: 3, curveSegments: 10 });
+    const parts = [pad(0.5, 0.075, 0.46).translate(0, 0.435, 0.01), backAt(bp.translate(0, 0, -0.004))];
+    for (const sx of [-1, 1]) parts.push(pad(0.05, 0.022, 0.17).translate(sx * 0.282, 0.7, -0.03)); // 扶手上的小垫
+    const g = mg(parts.map(ni));
+    // 锦面：按位置铺一层团花（贴图用图集里的锦）
+    const uv = g.attributes.uv;
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, Math.min(1, Math.max(0, (p.getX(i) + 0.32) / 0.64)), Math.min(1, Math.max(0, (p.getY(i) + p.getZ(i) - 0.1) / 0.9)));
+    return toTile(g, ART_TILES.brocade);
   });
   const chair = (b, { x, y, z, ry = 0, tint = C(0.62, 0.2, 0.18), wood = null }) => {
     b.add(gChairWood, { ...base, x, y, z, ry, mat: 'inWood', ...(wood ? { tint: wood } : {}) });
     b.add(gChairGilt, { ...base, x, y, z, ry, mat: 'inGold' });
-    b.add(gChairPad, { ...base, x, y, z, ry, mat: 'inFabric', tint });
+    b.add(gChairPad, { ...base, x, y, z, ry, mat: 'inArt', tint: C(Math.min(1, tint.r * 1.35), Math.min(1, tint.g * 1.5 + 0.06), Math.min(1, tint.b * 1.5 + 0.05)) });
   };
-
   const gFinial = G('int-finial', () => latheG([[0, 0], [0.05, 0], [0.05, 0.03], [0.025, 0.06], [0.045, 0.09], [0.06, 0.13], [0.05, 0.17], [0.03, 0.2], [0.015, 0.24], [0.01, 0.27], [0, 0.28]], 16));
   const gBurner = G('int-burner', () => latheG([[0, 0], [0.16, 0], [0.18, 0.04], [0.06, 0.1], [0.05, 0.62], [0.1, 0.7], [0.2, 0.76], [0.24, 0.9], [0.2, 1.02], [0.1, 1.06], [0.12, 1.12], [0.05, 1.22], [0.02, 1.3], [0, 1.3]].flatMap((p, i, a) => (i ? [[(a[i - 1][0] * 0.5 + p[0] * 0.5) * (Math.abs(a[i - 1][0] - p[0]) > 0.03 ? 1.06 : 1), (a[i - 1][1] + p[1]) / 2], p] : [p])), 28));
   // 方的带线脚的座子 / 顶子：车削的轮廓只转四段，再拧 45 度，就是一个四方的、上下有叠涩的台子
