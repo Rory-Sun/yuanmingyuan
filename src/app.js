@@ -202,9 +202,21 @@ pieces.onInsideShow = (region, c) => {
   cam.update(renderer, scene);
 };
 
+function zoneLod() {
+  vegetation.update(camera);
+  if (zone === 'jz' && jz) jz.update(camera);
+  if (zone === 'fu' && fu) fu.update(camera);
+  if (zone === 'cy' && cy) cy.update(camera);
+  if (zone === 'xb' && xb) xb.update(camera);
+  if (zone === 'xn' && xn) xn.update(camera);
+  if (zone === 'sw' && sw) sw.update(camera);
+  if (zone === 'qc' && qc) qc.update(camera);
+}
+
 // 画一帧：池里有水之后先画水面的倒影，再画主画面
 function renderFrame(t, force = false) {
   pieces.cullInside(camera);
+  zoneLod(); // 按距离显隐的小构件也在这里算：逐帧刷新被节流（后台标签页、截图）时，镜头瞬移后柱子和槅扇不能还停在上一个位置的显隐状态
   // 雾是给平视时衔接地平线用的：贴着地面的那层霾最浓，视线又是横着穿过它。
   // 升到高空往下看，穿过的霾少得多 —— 还按地面的浓度算，整个园子就像蒙了一层灰，看着发糊
   const hy = Math.min(1, Math.max(0, (camera.position.y - 22) / 70));
@@ -764,14 +776,6 @@ function step() {
   controls.update();
   env.update(dt);
   fountain.update(pipeline.height * pipeline.dpr);
-  vegetation.update(camera);
-  if (zone === 'jz' && jz) jz.update(camera);
-  if (zone === 'fu' && fu) fu.update(camera);
-  if (zone === 'cy' && cy) cy.update(camera);
-  if (zone === 'xb' && xb) xb.update(camera);
-  if (zone === 'xn' && xn) xn.update(camera);
-  if (zone === 'sw' && sw) sw.update(camera);
-  if (zone === 'qc' && qc) qc.update(camera);
   ambience.update(progress, zone === 'xyl' ? fountain.flow : 0);
   // 1860 年前后：画面泛起火光
   const fire = Math.exp(-Math.pow((progress - 0.53) / 0.075, 2));

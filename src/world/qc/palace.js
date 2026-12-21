@@ -70,7 +70,10 @@ export const palace = {
       for (const s of [-1, 1]) {
         yardWall(c, pieces, s * 10.6, 0, s * 15, 0, wo);
         yardWall(c, pieces, s * 18.4, 0, s * (s < 0 ? 35 : 45), 0, wo);
-        c.box(4.6, 0.5, 1.2, { x: s * 16.7, y: 3.3, mat: 'tileGrey', plain: true, group: 'qcgate', fate: 'survive' }); // 旁门的门罩
+        // 旁门：随墙门，门洞上面的墙照样砌过去、墙帽连着（原先是一块悬着的灰板，远看像没有门洞的门楣）
+        c.box(3.4, 1.0, 0.42, { x: s * 16.7, y: 3.0, mat: 'redwall', plain: true, group: 'qcgate', fate: 'survive', order: 0.3 });
+        c.box(3.5, 0.16, 0.5, { x: s * 16.7, y: 2.84, mat: 'stone', plain: true, group: 'qcgate', fate: 'survive' }); // 过梁
+        c.add(pieces.geo('jz-wallcap', () => { throw new Error('jz-wallcap 应已由 yardWall 建好'); }), { x: s * 16.7, y: 4.0, sx: 3.4, mat: 'tileGrey', group: 'qcgate', fate: 'survive', order: 0.9 });
       }
       yardWall(c, pieces, -33, 0, -33, -36, wo);
       yardWall(c, pieces, 29, 0, 29, -36, wo);
@@ -91,6 +94,26 @@ export const palace = {
       for (const s of [-1, 1]) {
         c.at({ x: s * 27, z: 34, ry: (s * -Math.PI) / 2 }, (q) => hall(q, pieces, { ...S, rows: 5, bays: [3.2, 3.3, 3.4, 3.3, 3.2], deep: [4.6, 1.4], colH: 3.4, roof: 'yingshan', porch: 's',
           plinth: 0.5, out: 0.7, doors: [2], stairs: [{ side: 's', at: 0, w: 3 }] }));
+      }
+      // 月牙河两岸的条石驳岸（推定：宫门里的月牙河照例是砌岸的；没有它，窄窄一道水贴在砖地上像一块污迹）
+      {
+        const pts = [];
+        const ctl = [[-25, -25], [-15, -17], [0, -13.5], [15, -17], [25, -25]];
+        for (let i = 0; i < ctl.length - 1; i++) for (let k = 0; k < 8; k++) pts.push([ctl[i][0] + ((ctl[i + 1][0] - ctl[i][0]) * k) / 8, ctl[i][1] + ((ctl[i + 1][1] - ctl[i][1]) * k) / 8]);
+        pts.push(ctl[ctl.length - 1]);
+        // 折线抹圆一点：每个点取前后两点的平均
+        let sm = pts;
+        for (let n = 0; n < 6; n++) sm = sm.map((p, i) => (i === 0 || i === sm.length - 1 ? p : [(sm[i - 1][0] + 2 * p[0] + sm[i + 1][0]) / 4, (sm[i - 1][1] + 2 * p[1] + sm[i + 1][1]) / 4]));
+        for (let i = 0; i < sm.length - 1; i++) {
+          const [x0, z0] = sm[i];
+          const [x1, z1] = sm[i + 1];
+          const len = Math.hypot(x1 - x0, z1 - z0);
+          const nx = -(z1 - z0) / len;
+          const nz = (x1 - x0) / len;
+          const mid = [(x0 + x1) / 2, (z0 + z1) / 2];
+          if (Math.abs(mid[0]) < 2.6) continue; // 桥下不砌
+          for (const s of [-1, 1]) c.at({ x: mid[0] + nx * s * 2.45, z: mid[1] + nz * s * 2.45, ry: -Math.atan2(z1 - z0, x1 - x0) }, (q) => q.box(len + 0.3, 0.75, 0.7, { y: -0.45, mat: 'stone', plain: true, group: 'qcgm' }));
+        }
       }
       // 月牙河上的汉白玉石桥
       flatBridge(c, 0, -13.5, { ry: Math.PI / 2, len: 8.5, w: 4.6, kind: 'stone', group: 'qcgm' });

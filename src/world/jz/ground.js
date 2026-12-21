@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createNoise2D } from '../../lib/noise.js';
-import { groundMaterial } from '../ground.js';
+import { groundMaterial, skirtGeometry } from '../ground.js';
 import { J } from './layout.js';
 import { maskKernel, composeMask, landBlur } from './maskwork.js';
 import { vertexNormals } from '../../geo/normals.js';
@@ -291,10 +291,14 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
     const deep = x > P.x0 + 20 && x < P.x1 - 20 && z > P.z0 + 20 && z < P.z1 - 20;
     return deep ? -6 : inside ? -0.4 : far(x, z);
   });
-  const ground = new THREE.Mesh(coarse, material);
+  // 粗网格不画湖床：它在细网格边上那一圈只压低 0.4 米，比水面高，水面伸到细网格边界的地方（池塘被景区边界切开）会露出一条湖床色的黑板
+  const ground = new THREE.Mesh(coarse, groundMaterial({ ...uniforms, uGWater: { value: 0 } }, shaderOpts));
   ground.receiveShadow = true;
   ground.matrixAutoUpdate = false;
   parent.add(ground);
+  const skirt = new THREE.Mesh(skirtGeometry(cx, cz, far), ground.material); // 大地外面的裙边（见 ground.js）
+  skirt.matrixAutoUpdate = false;
+  parent.add(skirt);
 
   const STEP = 2;
   const nx = Math.round(w / STEP);

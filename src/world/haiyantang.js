@@ -317,6 +317,9 @@ export function buildHaiyantang(pieces, scene, materials) {
     }
 
     // 门窗：拱券洞口。一层是低矮的券洞，二层是高窗；两翼二层是敞廊（券洞里不镶玻璃，露出深色的廊子）
+    const LOGGIA_WALL = new THREE.Color(0.3, 0.27, 0.25);
+    const LOGGIA_DOOR = new THREE.Color(0.07, 0.06, 0.055);
+    const LOGGIA_TRIM = new THREE.Color(0.52, 0.5, 0.46);
     const opening = (w, h, door) => ({
       sur: G(`hyt-sur-${w}-${h}`, () => archSurroundGeo(w, h, 0.36, 0.36)),
       glass: G(`hyt-glass-${w}-${h}`, () => archGlassGeo(w, h)),
@@ -326,8 +329,16 @@ export function buildHaiyantang(pieces, scene, materials) {
     const o2 = opening(2.2, 4.3, false);
     const oDoor = opening(2.9, 5.0, true);
     const put = (bb, o, x, y, { glazed = true, surFate = [0, 0.25], base = false } = {}) => {
-      bb.add(o.glass, { x, y, z: 0.06, mat: 'glass', group: base ? 'hyt-base' : 'hyt-wall', fate: 'rise' });
-      if (glazed) bb.add(o.mun, { x, y, z: 0.12, mat: 'marble', group: 'hyt-wall', fate: 'rise' });
+      if (glazed) {
+        bb.add(o.glass, { x, y, z: 0.06, mat: 'glass', group: base ? 'hyt-base' : 'hyt-wall', fate: 'rise' });
+        bb.add(o.mun, { x, y, z: 0.12, mat: 'marble', group: 'hyt-wall', fate: 'rise' });
+      } else {
+        // 敞廊的券洞：不镶玻璃。原先用一块深色玻璃代替，远看是六个黑窟窿；改成背阴的廊子后墙、当中一道通里屋的券门、脚下一条受光的地面
+        bb.add(o.glass, { x, y, z: 0.06, mat: 'marble', tint: LOGGIA_WALL, group: 'hyt-wall', fate: 'rise', noShadow: true });
+        bb.add(G('hyt-loggia-door', () => archGlassGeo(1.15, 3.0)), { x, y, z: 0.09, mat: 'marble', tint: LOGGIA_DOOR, group: 'hyt-wall', fate: 'rise', noShadow: true });
+        bb.add(G('hyt-loggia-doorsur', () => archSurroundGeo(1.15, 3.0, 0.14, 0.06)), { x, y, z: 0.09, mat: 'marble', tint: LOGGIA_TRIM, group: 'hyt-wall', fate: 'rise', noShadow: true });
+        bb.box(2.2, 0.05, 0.1, { x, y, z: 0.09, mat: 'marble', tint: LOGGIA_TRIM, plain: true, group: 'hyt-wall', fate: 'rise', noShadow: true });
+      }
       bb.add(o.sur, { x, y, z: 0, mat: 'marble', fate: surFate });
     };
     const gCrest = G('hyt-win-crest', () => merge([xf(shellFan(0.62, 0.26, 7), { y: 0.08 }), xf(urn(0.5, 0.17), { y: 0.7 })]));

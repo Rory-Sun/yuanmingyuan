@@ -294,8 +294,11 @@ if ( gDia > 0.5 ) {
 }
 vec2 gsf = fract( gsp );
 float gJoint = smoothstep( 0.0, gjw.x, gsf.x ) * smoothstep( 1.0, 1.0 - gjw.x, gsf.x ) * smoothstep( 0.0, gjw.y, gsf.y ) * smoothstep( 1.0, 1.0 - gjw.y, gsf.y );
-vec3 gPaveC = uGPave * ( 0.84 + 0.26 * gHash( floor( gsp ) ) ) * ( 0.82 + 0.36 * g1.b );
-gPaveC *= mix( 0.5, 1.0, gJoint );
+// 一块石板缩到不足一个像素以后，砖缝和每块的深浅就不再画（换成它们的平均值）：否则远处的铺地上会干涉出一圈圈弧纹
+vec2 gFp = fwidth( gp );
+float gKeep = 1.0 - smoothstep( 0.3, 0.8, max( gFp.x / 1.25, gFp.y / 0.62 ) );
+vec3 gPaveC = uGPave * mix( 0.97, 0.84 + 0.26 * gHash( floor( gsp ) ), gKeep ) * ( 0.82 + 0.36 * g1.b );
+gPaveC *= mix( 0.95, mix( 0.5, 1.0, gJoint ), gKeep );
 vec3 gRest = mix( gMeadow, gLawn, gm.g );
 gRest = mix( gRest, gPaveC, gm.r );
 // 草坪与铺地交界处一道深色的土边
@@ -355,10 +358,56 @@ export function groundMaterial(uniforms, { wood, dist, key }) {
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${frag}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`);
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
+      // 远处的地面化进地平线的颜色里：升到高空以后雾调淡了（见 app.js 的 renderFrame），一两公里外的地面不再被雾盖住，
+      // 大地的边和镜头远裁剪面在天上切出一条硬线。雾色本来就是从地平线量来的，照它收掉
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, smoothstep( 1250.0, 2300.0, vFogDepth ) );\n#endif');
   };
   material.customProgramCacheKey = () => key;
   return material;
+}
+
+/**
+ * 大地外面再接一圈裙边：大地只有 2600 米见方，升到高空朝角上看，方角直接露在天上。
+ * 一圈 130 米一格的粗格子接到 3500 米外（镜头远裁剪面 2600 米，远处的地面在着色器里已经化进地平线色）；
+ * 落在大地范围里面的顶点压到地下，边上那一排和大地的边对齐。
+ */
+export function skirtGeometry(cx, cz, heightAt) {
+  const HALF = 1300;
+  const CELL = 130;
+  const N = 54; // 2600 / 130 = 20 格盖住大地，外面每边再接 17 格
+  const x0 = cx - (N / 2) * CELL;
+  const z0 = cz - (N / 2) * CELL;
+  const pos = new Float32Array((N + 1) * (N + 1) * 3);
+  const inside = new Uint8Array((N + 1) * (N + 1));
+  for (let j = 0; j <= N; j++) {
+    for (let i = 0; i <= N; i++) {
+      const x = x0 + i * CELL;
+      const z = z0 + j * CELL;
+      const o = j * (N + 1) + i;
+      const d = Math.max(Math.abs(x - cx), Math.abs(z - cz));
+      inside[o] = d < HALF - 1 ? 1 : 0;
+      pos[o * 3] = x;
+      pos[o * 3 + 1] = inside[o] ? -30 : heightAt(x, z) - 0.8;
+      pos[o * 3 + 2] = z;
+    }
+  }
+  const idx = [];
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      const a = j * (N + 1) + i;
+      const b = a + 1;
+      const c = a + N + 1;
+      const d = c + 1;
+      if (inside[a] && inside[b] && inside[c] && inside[d]) continue;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 export function createGround(scene, textures) {
@@ -400,6 +449,9 @@ export function createGround(scene, textures) {
   ground.receiveShadow = true;
   ground.matrixAutoUpdate = false;
   scene.add(ground);
+  const skirt = new THREE.Mesh(skirtGeometry(0, 0, terrainHeight), material);
+  skirt.matrixAutoUpdate = false;
+  ground.add(skirt); // 跟着大地一起显隐
 
   // 远瀛观高台的土丘：遗址状态是坍塌的夯土缓坡；复原时收拢进包砌的石台里
   const t = L.terrace;
