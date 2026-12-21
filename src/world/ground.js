@@ -300,7 +300,9 @@ float gKeep = 1.0 - smoothstep( 0.3, 0.8, max( gFp.x / 1.25, gFp.y / 0.62 ) );
 vec3 gPaveC = uGPave * mix( 0.97, 0.84 + 0.26 * gHash( floor( gsp ) ), gKeep ) * ( 0.82 + 0.36 * g1.b );
 gPaveC *= mix( 0.95, mix( 0.5, 1.0, gJoint ), gKeep );
 vec3 gRest = mix( gMeadow, gLawn, gm.g );
-gRest = mix( gRest, gPaveC, gm.r );
+// 铺地的边收紧：遮罩是模糊过的，照它线性地混，浅色的铺地会在深色草地上晕出一两米宽的白边
+float gPr = smoothstep( 0.3, 0.7, gm.r );
+gRest = mix( gRest, gPaveC, gPr );
 // 草坪与铺地交界处一道深色的土边
 gRest *= 1.0 - 0.4 * smoothstep( 0.04, 0.3, gm.r ) * ( 1.0 - smoothstep( 0.3, 0.8, gm.r ) ) * gm.g;
 float gLawnK = gm.g * ( 1.0 - gm.r );
@@ -322,10 +324,10 @@ float gBed = uGWater * ( 1.0 - gm.a ) * gIn;
 gRuin = mix( gRuin, vec3( 0.045, 0.05, 0.035 ), gBed );
 gRest = mix( gRest, vec3( 0.04, 0.05, 0.036 ), gBed );
 diffuseColor.rgb = mix( gRuin, gRest, gL );
-float gPave = gm.r * gL;
+float gPave = gPr * gL;
 gLawnK *= gL;
 // 长着草的地方（遗址上是没被踩秃的地，盛世是铺地以外）：给法线加上草叶尺度的细碎起伏
-float gGrassK = mix( 1.0 - gBare, 1.0 - gm.r, gL );
+float gGrassK = mix( 1.0 - gBare, 1.0 - gPr, gL );
 `;
 
 const FRAG_ROUGH = /* glsl */ `

@@ -389,7 +389,15 @@ export function buildWestGardens(pieces) {
         c.scale(0.56, 0.86, 1);
         return c;
       });
+      // 椭圆窗的窗棂：两竖三横（没有它，一块深色玻璃远看是个黑洞）
+      const gOvalM = G('fwg-oval-mun', () => {
+        const bars = [];
+        for (const x of [-0.19, 0.19]) { const h = 2 * 0.86 * Math.sqrt(1 - (x / 0.56) ** 2); const g = new THREE.BoxGeometry(0.045, h, 0.05); g.translate(x, 0, 0); bars.push(g); }
+        for (const y of [-0.43, 0, 0.43]) { const w = 2 * 0.56 * Math.sqrt(1 - (y / 0.86) ** 2); const g = new THREE.BoxGeometry(w, 0.045, 0.05); g.translate(0, y, 0); bars.push(g); }
+        return merge(bars);
+      });
       for (const s of [-1, 1]) {
+        b.add(gOvalM, { x: s * 4.4, y: ST + 1.9, z: 0.06, mat: 'marble', group: 'fwg-wall', fate: 'rise' });
         b.add(gOvalP, { x: s * 4.4, y: ST + 1.9, z: 0.03, mat: 'glass', group: 'fwg-wall', fate: 'rise' });
         b.add(gOvalF, { x: s * 4.4, y: ST + 1.9, z: 0.06, group: 'fwg-order', fate: [0, 0.3] });
       }
@@ -569,8 +577,9 @@ export function buildWestGardens(pieces) {
       for (const [z0, dir] of [[BZ1 + 0.9, 1], [BZ0 - 0.9, -1]]) {
         for (const s of [-1, 1]) {
           const P0 = [s * 2.0, z0];
-          const P1 = [s * 2.5, z0 + dir * 2.2];
-          const P2 = [s * 5.0, z0 + dir * 3.2];
+          // 靠楼的那一头收短一点：照南头的尺寸撇出去，涡卷正好顶到楼的墙根上，像靠墙立着一个圆环
+          const P1 = dir > 0 ? [s * 2.5, z0 + dir * 2.2] : [s * 2.4, z0 + dir * 1.3];
+          const P2 = dir > 0 ? [s * 5.0, z0 + dir * 3.2] : [s * 4.0, z0 + dir * 1.9];
           const at = (t) => [(1 - t) * (1 - t) * P0[0] + 2 * t * (1 - t) * P1[0] + t * t * P2[0], (1 - t) * (1 - t) * P0[1] + 2 * t * (1 - t) * P1[1] + t * t * P2[1]];
           for (let k = 0; k < 5; k++) {
             const p = at(k / 5);

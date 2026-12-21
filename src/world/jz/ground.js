@@ -289,7 +289,8 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   const coarse = gridGeometry(cx - 1300, cz - 1300, 2600, 2600, 150, 150, (x, z) => {
     const inside = x > P.x0 && x < P.x1 && z > P.z0 && z < P.z1;
     const deep = x > P.x0 + 20 && x < P.x1 - 20 && z > P.z0 + 20 && z < P.z1 - 20;
-    return deep ? -6 : inside ? -0.4 : far(x, z);
+    // 边上那一圈落在水里的顶点也压到湖床底下：只压 0.4 米的话它比湖床高，水面下会垫着一块浅色的面，贴着边界的地方还会冒出水面
+    return deep ? -6 : inside ? (landAt(x, z) < 0.5 ? -6 : -0.4) : far(x, z);
   });
   // 粗网格不画湖床：它在细网格边上那一圈只压低 0.4 米，比水面高，水面伸到细网格边界的地方（池塘被景区边界切开）会露出一条湖床色的黑板
   const ground = new THREE.Mesh(coarse, groundMaterial({ ...uniforms, uGWater: { value: 0 } }, shaderOpts));
