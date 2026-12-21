@@ -110,7 +110,7 @@ export function plantFu(add, ground) {
     const today = r2.chance(0.85);
     const then = r2.chance(0.45);
     if (!today && !then) continue;
-    put('broadleaf', x, z, r2.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r2, r2.range(0.3, 0.9));
+    put(nearWater(x, z, 9) > 0.5 ? 'broadleaf' : 'willow', x, z, r2.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r2, r2.range(0.3, 0.9));
   }
 
   // ---- 湖岸往外一百米上下：今天是连成片的林子（卫星影像上福海四周一圈都是树），盛时稀一些 ----

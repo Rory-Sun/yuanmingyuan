@@ -93,7 +93,7 @@ export function plantXb(add, ground) {
     const today = r2.chance(0.75);
     const then = r2.chance(0.4);
     if (!today && !then) continue;
-    put('broadleaf', x, z, r2.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r2, r2.range(0.3, 0.9));
+    put(nearWater(x, z, 9) > 0.5 ? 'broadleaf' : 'willow', x, z, r2.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r2, r2.range(0.3, 0.9));
   }
   // ---- 岸上：今天是成片的林子（草地那几片除外）；盛时是土山上的松和杂树，稀得多 ----
   const r3 = new RNG(9103);
@@ -111,6 +111,9 @@ export function plantXb(add, ground) {
   // ---- 盛时按位置种的松柏 ----
   const r4 = new RNG(9104);
   for (const [x, z, kind] of XB_PINES) put(kind || 'pine', x, z, r4.range(7, 10), [0, 1], r4, 0, false, true);
+  // ---- 武陵春色溪边点名栽几组柳（桃红柳绿：位置是我定的，没有记录）----
+  const r6 = new RNG(9106);
+  for (const [x, z] of [[-1655, 617], [-1660, 603], [-1662, 584], [-1663, 571], [-1654, 541], [-1651, 527], [-1653, 505], [-1620, 512], [-1619, 531], [-1622, 548]]) put('willow1', x + r6.range(-0.5, 0.5), z + r6.range(-0.5, 0.5), r6.range(8, 12), [0, 1], r6, 0.5, false, true);
   // ---- 武陵春色的山桃（"複谷環抱，山桃萬株，參錯林麓間"）：盛时山坳里、溪边、土山脚下一片矮矮的桃树，照《四十景图》画成开着花的 ----
   const r5 = new RNG(9105);
   const B = X.boxes.xbwl;

@@ -19,14 +19,16 @@ import { XY_WALLS } from './enclosure.js';
  *   每团叶簇另有一条"树冠向外"的法线和一个"埋得多深"的系数，整个树冠因此像一个体积那样受光。
  */
 
-// ---------- 叶簇图集（2×2：槐叶 / 松针 / 柏枝 / 树皮） ----------
+// ---------- 叶簇图集（4×2：槐叶 / 松针 / 柳条 / 榆叶；柏枝 / 树皮 / 桃花 / 空） ----------
 // 每格 R = 明暗，G、B = 叶面朝向（x、y），A = 镂空
 const AT = 512;
 
 function makeFoliageAtlas() {
-  const S = AT * 2;
+  const S = AT * 4; // 宽
+  const SH = AT * 2; // 高
   const cv = document.createElement('canvas');
-  cv.width = cv.height = S;
+  cv.width = S;
+  cv.height = SH;
   const g = cv.getContext('2d', { willReadFrequently: true });
   g.lineCap = 'round';
   const col = (l, nx = 0, ny = 0) => `rgb(${Math.round(Math.max(0, Math.min(1, l)) * 255)},${Math.round(128 + Math.max(-1, Math.min(1, nx)) * 110)},${Math.round(128 + Math.max(-1, Math.min(1, ny)) * 110)})`;
@@ -81,9 +83,9 @@ function makeFoliageAtlas() {
       g.stroke();
     }
     const leaves = [];
-    for (let i = 0; i < 118; i++) {
+    for (let i = 0; i < 300; i++) {
       const a = rng.range(0, Math.PI * 2);
-      const r = Math.pow(rng.next(), 0.7) * R * 0.58;
+      const r = Math.pow(rng.next(), 0.62) * R * 0.76 * (0.82 + 0.18 * Math.sin(a * 3 + 0.7) * Math.sin(a * 4 + 2.1));
       leaves.push({ x: C + Math.cos(a) * r, y: C + Math.sin(a) * r * 0.94, out: a, l: rng.next() });
     }
     leaves.sort((p, q) => p.l - q.l);
@@ -95,7 +97,7 @@ function makeFoliageAtlas() {
       const dl = Math.hypot(dx, dy);
       dx /= dl;
       dy /= dl;
-      const len = rng.range(36, 70);
+      const len = rng.range(22, 40);
       const l = 0.3 + 0.7 * lf.l;
       const bias = [((lf.x + dx * len * 0.5 - C) / R) * 0.5, (-(lf.y + dy * len * 0.5 - C) / R) * 0.5];
       const base = Math.atan2(dy, dx);
@@ -105,7 +107,7 @@ function makeFoliageAtlas() {
       g.moveTo(lf.x, lf.y);
       g.lineTo(lf.x + dx * len, lf.y + dy * len);
       g.stroke();
-      const pairs = 5 + rng.int(0, 3);
+      const pairs = 4 + rng.int(0, 2);
       for (let k = 0; k <= pairs; k++) {
         const t = (k + 0.7) / (pairs + 0.9);
         const px = lf.x + dx * len * t;
@@ -216,11 +218,143 @@ function makeFoliageAtlas() {
     }
   });
 
+  // 垂柳：一把从上垂到底的细枝条，两边互生着窄长的柳叶，叶尖朝下
+  tile(AT * 2, 0, () => {
+    const rng = new RNG(812);
+    const strands = [];
+    for (let i = 0; i < 22; i++) strands.push({ x: C + rng.gauss() * 62, y0: rng.range(4, 70), len: rng.chance(0.3) ? rng.range(170, 320) : rng.range(330, 495), sway: rng.gauss() * 44, l: rng.next() });
+    strands.sort((p, q) => p.l - q.l);
+    for (const st of strands) {
+      const x0 = Math.max(60, Math.min(AT - 60, st.x));
+      const len = Math.min(st.len, AT - 14 - st.y0);
+      const l0 = 0.32 + 0.68 * st.l;
+      const at = (t) => [x0 + st.sway * t * t + Math.sin(t * 5 + st.l * 9) * 5, st.y0 + len * t];
+      const bias = [((x0 - C) / C) * 0.5, 0.1];
+      g.strokeStyle = col(l0 * 0.55, bias[0], bias[1]);
+      g.lineWidth = 1.5;
+      g.beginPath();
+      for (let k = 0; k <= 12; k++) {
+        const p = at(k / 12);
+        if (k) g.lineTo(p[0], p[1]);
+        else g.moveTo(p[0], p[1]);
+      }
+      g.stroke();
+      const n = Math.floor(len / 9);
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n;
+        const p = at(t);
+        const sgn = k % 2 ? 1 : -1;
+        const ll = rng.range(30, 46) * (1 - 0.3 * t);
+        leaflet(p[0], p[1], Math.PI / 2 + sgn * rng.range(0.28, 0.62), ll, ll * 0.085, l0 * rng.range(0.8, 1.14), facet(rng, bias, 0.5));
+      }
+    }
+  });
+
+  // 榆（杂树）：单叶，卵形带尖，密密地攒成一个圆团
+  tile(AT * 3, 0, () => {
+    const rng = new RNG(813);
+    const R = AT * 0.45;
+    g.lineWidth = 2.2;
+    for (let i = 0; i < 9; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const r = R * rng.range(0.5, 0.8);
+      g.strokeStyle = col(0.28);
+      g.beginPath();
+      g.moveTo(C + rng.gauss() * 12, C + rng.gauss() * 12);
+      g.quadraticCurveTo(C + Math.cos(a) * r * 0.5 + rng.gauss() * 16, C + Math.sin(a) * r * 0.5 + rng.gauss() * 16, C + Math.cos(a) * r, C + Math.sin(a) * r);
+      g.stroke();
+    }
+    const leaves = [];
+    for (let i = 0; i < 430; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      // 轮廓有凹有凸：半径随方向起伏
+      const edge = 0.8 + 0.2 * Math.sin(a * 3 + 1.3) * Math.sin(a * 5 + 0.4);
+      const r = Math.pow(rng.next(), 0.6) * R * 0.86 * edge;
+      leaves.push({ x: C + Math.cos(a) * r, y: C + Math.sin(a) * r * 0.92, out: a, l: rng.next() });
+    }
+    leaves.sort((p, q) => p.l - q.l);
+    for (const lf of leaves) {
+      const dir = rng.chance(0.45) ? lf.out + rng.gauss() * 0.9 : rng.range(0, Math.PI * 2);
+      const ang = Math.atan2(Math.sin(dir) * 0.9 + 0.3, Math.cos(dir));
+      const len = rng.range(30, 46);
+      const l = 0.26 + 0.74 * lf.l;
+      const bias = [((lf.x - C) / R) * 0.55, (-(lf.y - C) / R) * 0.55];
+      leaflet(lf.x - Math.cos(ang) * len * 0.5, lf.y - Math.sin(ang) * len * 0.5, ang, len, len * 0.27, l * rng.range(0.85, 1.12), facet(rng, bias));
+    }
+  });
+
+  // 山桃：细枝上一朵挨一朵的五瓣花，夹着零星刚展开的小叶
+  tile(AT * 2, AT, () => {
+    const rng = new RNG(814);
+    const R = AT * 0.44;
+    const twigs = [];
+    for (let i = 0; i < 13; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const r0 = rng.range(0, 0.25) * R;
+      const b = a + rng.gauss() * 0.5;
+      twigs.push({ x: C + Math.cos(a) * r0, y: C + Math.sin(a) * r0, a: b, len: R * rng.range(0.55, 0.95), bend: rng.gauss() * 0.5, l: rng.next() });
+    }
+    const flowers = [];
+    for (const tw of twigs) {
+      const at = (t) => {
+        const aa = tw.a + tw.bend * t;
+        return [tw.x + Math.cos(aa) * tw.len * t, tw.y + Math.sin(aa) * tw.len * t * 0.94];
+      };
+      g.strokeStyle = col(0.2);
+      g.lineWidth = 2.6;
+      g.beginPath();
+      for (let k = 0; k <= 8; k++) {
+        const p = at(k / 8);
+        if (k) g.lineTo(p[0], p[1]);
+        else g.moveTo(p[0], p[1]);
+      }
+      g.stroke();
+      const n = Math.floor(tw.len / 11);
+      for (let k = 0; k < n; k++) {
+        const p = at((k + 0.6) / n);
+        flowers.push({ x: p[0] + rng.gauss() * 7, y: p[1] + rng.gauss() * 7, l: rng.next(), leaf: rng.chance(0.14) });
+      }
+    }
+    flowers.sort((p, q) => p.l - q.l);
+    for (const fl of flowers) {
+      const bias = [((fl.x - C) / R) * 0.5, (-(fl.y - C) / R) * 0.5];
+      if (fl.leaf) {
+        const ang = rng.range(0, Math.PI * 2);
+        leaflet(fl.x, fl.y, ang, rng.range(20, 30), 4.2, 0.2 + 0.2 * fl.l, facet(rng, bias));
+        continue;
+      }
+      const l = 0.5 + 0.5 * fl.l;
+      const rr = rng.range(7.5, 11.5);
+      const a0 = rng.range(0, Math.PI * 2);
+      const sq = rng.range(0.55, 1); // 花朵朝向各异：侧着的压扁
+      const tilt = rng.range(0, Math.PI);
+      g.save();
+      g.translate(fl.x, fl.y);
+      g.rotate(tilt);
+      g.scale(1, sq);
+      for (let k = 0; k < 5; k++) {
+        const a = a0 + (k / 5) * Math.PI * 2;
+        const f = facet(rng, bias, 0.45);
+        g.fillStyle = col(l * rng.range(0.86, 1.1), f[0], f[1]);
+        g.beginPath();
+        g.ellipse(Math.cos(a) * rr * 0.62, Math.sin(a) * rr * 0.62, rr * 0.56, rr * 0.4, a, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = col(l * 0.5, bias[0], bias[1]); // 花心深一点
+      g.beginPath();
+      g.arc(0, 0, rr * 0.2, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+  });
+
   // 画布 → 贴图。镂空处的颜色填成该格的平均叶色：否则缩小时叶缘会混进黑色，出现黑边
-  const src = g.getImageData(0, 0, S, S).data;
-  const out = new Uint8Array(S * S * 4);
+  const src = g.getImageData(0, 0, S, SH).data;
+  const out = new Uint8Array(S * SH * 4);
   const mean = [];
-  for (const [ox, oy] of [[0, 0], [AT, 0], [0, AT], [AT, AT]]) {
+  const cells = [];
+  for (let cy = 0; cy < 2; cy++) for (let cx = 0; cx < 4; cx++) cells.push([cx * AT, cy * AT]);
+  for (const [ox, oy] of cells) {
     let r = 0;
     let gg = 0;
     let b = 0;
@@ -238,14 +372,14 @@ function makeFoliageAtlas() {
     }
     mean.push(n ? [r / n, gg / n, b / n] : [128, 128, 128]);
   }
-  for (let y = 0; y < S; y++) {
-    const row = (S - 1 - y) * S; // 上下翻转：画布的顶边是贴图的 v = 1
+  for (let y = 0; y < SH; y++) {
+    const row = (SH - 1 - y) * S; // 上下翻转：画布的顶边是贴图的 v = 1
     for (let x = 0; x < S; x++) {
       const i = (y * S + x) * 4;
       const o = (row + x) * 4;
       const a = src[i + 3];
       if (a < 10) {
-        const m = mean[(y >= AT ? 2 : 0) + (x >= AT ? 1 : 0)];
+        const m = mean[(y >= AT ? 4 : 0) + Math.min(3, Math.floor(x / AT))];
         out[o] = m[0];
         out[o + 1] = m[1];
         out[o + 2] = m[2];
@@ -258,7 +392,7 @@ function makeFoliageAtlas() {
       }
     }
   }
-  const tex = new THREE.DataTexture(out, S, S, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(out, S, SH, THREE.RGBAFormat);
   tex.colorSpace = THREE.NoColorSpace;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -322,10 +456,13 @@ function makeHedgeTexture() {
 
 // 图集里各小图的 UV 范围（留出边距，避免 mipmap 串色）
 const TILE = {
-  leaf: [0.008, 0.508, 0.492, 0.992],
-  needle: [0.508, 0.508, 0.992, 0.992],
-  cypress: [0.008, 0.008, 0.492, 0.492],
-  bark: [0.54, 0.04, 0.96, 0.46],
+  leaf: [0.004, 0.508, 0.246, 0.992],
+  needle: [0.254, 0.508, 0.496, 0.992],
+  willow: [0.504, 0.508, 0.746, 0.992],
+  elm: [0.754, 0.508, 0.996, 0.992],
+  cypress: [0.004, 0.008, 0.246, 0.492],
+  bark: [0.27, 0.04, 0.48, 0.46],
+  blossom: [0.504, 0.008, 0.746, 0.492],
 };
 
 // ---------- 树的几何 ----------
@@ -338,6 +475,7 @@ class TreeMesh {
     this.card = [];
     this.shade = [];
     this.kind = [];
+    this.hang = []; // 1 = 垂挂的面片（柳丝）：不管从哪儿看都竖直
     this.idx = [];
     this.barkRun = 0; // 沿枝干累计走过的长度（米）：让树皮纹理一段接一段连续
   }
@@ -373,6 +511,7 @@ class TreeMesh {
         this.card.push(1, 0, 0);
         this.shade.push(1);
         this.kind.push(1);
+        this.hang.push(0);
       }
     }
     for (let k = 0; k < seg; k++) {
@@ -386,7 +525,7 @@ class TreeMesh {
    *   c 中心；size 宽（米）；aspect 高宽比；n 受光用的"树冠向外"方向；shade 埋得多深（1 = 最外层）；
    *   roll 允许随机转多大的角度（松针团、柏枝要保持上下方向，只能小转）
    */
-  puff(c, size, tile, n, shade, rng, aspect = 1, roll = Math.PI) {
+  puff(c, size, tile, n, shade, rng, aspect = 1, roll = Math.PI, hang = 0) {
     const a = rng.range(-roll, roll);
     const flip = rng.chance(0.5) ? -1 : 1;
     // 面片在树上的朝向是固定的：法线 n 朝树冠外，T 是面片自己的"右"（绕 n 转过 a 角），"上"尽量朝天。
@@ -410,6 +549,7 @@ class TreeMesh {
       this.card.push(T.x, T.y, T.z);
       this.shade.push(shade);
       this.kind.push(0);
+      this.hang.push(hang);
     }
     this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
@@ -423,6 +563,7 @@ class TreeMesh {
     g.setAttribute('aCard', new THREE.Float32BufferAttribute(this.card, 3));
     g.setAttribute('aShade', new THREE.Float32BufferAttribute(this.shade, 1));
     g.setAttribute('aKind', new THREE.Float32BufferAttribute(this.kind, 1));
+    g.setAttribute('aHang', new THREE.Float32BufferAttribute(this.hang, 1));
     g.setIndex(this.idx);
     return g;
   }
@@ -439,7 +580,7 @@ const randDir = (rng, upBias = 0) => {
  * 每根大枝和它的侧枝梢头各托着一团叶，树冠因此是几个圆团攒成的，轮廓有凹有凸，枝干在叶隙里看得见。
  * far = 远处用的简化版。
  */
-function broadleaf(seed, far = false) {
+function broadleaf(seed, far = false, elm = false) {
   const rng = new RNG(seed);
   const m = new TreeMesh();
   const seg = far ? 5 : 7;
@@ -486,7 +627,8 @@ function broadleaf(seed, far = false) {
     const d = randDir(rng, 0.6);
     lobes.push(crown.clone().add(V(d.x * 2.2, d.y * 1.8 + 0.6, d.z * 2.2)));
   }
-  const per = far ? 4 : 6;
+  const per = (far ? 4 : 6) + (elm ? 1 : 0);
+  const leafTile = elm ? TILE.elm : TILE.leaf;
   for (const lobe of lobes) {
     for (let j = 0; j < per; j++) {
       const c = lobe.clone().add(V(rng.gauss() * 0.72, rng.gauss() * 0.5 + 0.15, rng.gauss() * 0.72));
@@ -494,7 +636,7 @@ function broadleaf(seed, far = false) {
       const depth = Math.min(1, out.length() / 3.6);
       const hf = Math.min(1, Math.max(0, (c.y - 3.6) / 5.2));
       const n = V(out.x / 3.8, out.y / 3.0 + 0.3, out.z / 3.8).normalize();
-      m.puff(c, rng.range(1.75, 2.35) * (far ? 1.3 : 1), TILE.leaf, n, (0.4 + 0.6 * depth) * (0.72 + 0.28 * hf), rng);
+      m.puff(c, (elm ? rng.range(1.55, 2.05) : rng.range(1.75, 2.35)) * (far ? 1.3 : 1), leafTile, n, (0.4 + 0.6 * depth) * (0.72 + 0.28 * hf), rng);
     }
   }
   return m.build();
@@ -578,12 +720,121 @@ function cypress(seed, far = false) {
   return m.build();
 }
 
+const elm = (seed, far = false) => broadleaf(seed + 500, far, true);
+
+/**
+ * 垂柳：主干粗短、微斜，两三米处分成几根大枝，向上向外拱出去，梢头往下弯；
+ * 枝的外半段挂满一条条垂下来的柳丝（竖长的面片，只许小角度转），越靠外垂得越低。
+ */
+function willow(seed, far = false) {
+  const rng = new RNG(seed);
+  const m = new TreeMesh();
+  const seg = far ? 5 : 7;
+  const lean = V(rng.range(-1.3, 1.3), 0, rng.range(-1.3, 1.3)); // 柳树多半是斜的
+  const t0 = V(0, 0.9, 0);
+  const t1 = V(lean.x * 0.35, 2.0, lean.z * 0.35);
+  const t2 = V(lean.x, 3.2 + rng.range(-0.3, 0.3), lean.z);
+  m.stick(V(-lean.x * 0.12, -0.35, -lean.z * 0.12), t1, 0.56, 0.27, seg); // 根到分杈下一段到底：中间不接头，树干上不出环
+  m.stick(t1, t2, 0.27, 0.23, seg);
+  const crown = V(lean.x, 6.4, lean.z);
+  const nb = far ? 5 : 7;
+  const strand = (at, u, k = 1) => {
+    const w = rng.range(0.8, 1.2) * (far ? 1.5 : 1);
+    const asp = rng.range(1.3, 4.2) * (0.7 + 0.3 * u) * k; // 长短错开：下缘才不齐
+    const c = V(at.x, at.y + 0.3 - (w * asp) / 2, at.z); // 面片的顶边挂在枝上
+    const out = V(c.x - crown.x, 0, c.z - crown.z);
+    const depth = Math.min(1, out.length() / 3.6);
+    m.puff(c, w, TILE.willow, V(out.x, 1.6, out.z).normalize(), (0.5 + 0.5 * depth) * (0.8 + 0.2 * Math.min(1, at.y / 8.5)), rng, asp, 0.1, 1);
+  };
+  for (let i = 0; i < nb; i++) {
+    const a = i * 2.4 + rng.range(-0.3, 0.3);
+    const reach = rng.range(2.6, 4.1) * (i === 0 ? 0.35 : 1); // 头一根近乎直上，撑起树顶
+    const top = rng.range(7.6, 9.4) - (i === 0 ? 0 : reach * 0.25);
+    const dir = V(Math.cos(a), 0, Math.sin(a));
+    // 一条先上扬、到顶再弯下来的曲线（三次贝塞尔），分成小段画，不出折角
+    const c1 = t2.clone().addScaledVector(dir, reach * 0.12).add(V(0, (top - t2.y) * 0.75, 0));
+    const c2 = t2.clone().addScaledVector(dir, reach * 0.75).add(V(rng.range(-0.3, 0.3), top - t2.y + 0.9, rng.range(-0.3, 0.3)));
+    const e = t2.clone().addScaledVector(dir, reach * 1.12).add(V(0, top - t2.y - 1.3, 0));
+    const bez = (t) => {
+      const k = 1 - t;
+      return t2.clone().multiplyScalar(k * k * k).addScaledVector(c1, 3 * k * k * t).addScaledVector(c2, 3 * k * t * t).addScaledVector(e, t * t * t);
+    };
+    const r0 = 0.17 - 0.012 * i;
+    const ns = far ? 4 : 8;
+    let prev = t2;
+    for (let k = 1; k <= ns; k++) {
+      const p = bez(k / ns);
+      const ra = r0 * (1 - (k - 1) / ns) ** 1.3 + 0.022;
+      const rb = r0 * (1 - k / ns) ** 1.3 + 0.022;
+      m.stick(prev, p, ra, rb, k < 3 ? 5 : 4);
+      prev = p;
+    }
+    const nst = far ? 6 : 10;
+    for (let j = 0; j < nst; j++) {
+      const u = rng.range(0.3, 1.0);
+      strand(bez(u).add(V(rng.gauss() * 0.6, rng.range(-0.1, 0.25), rng.gauss() * 0.6)), u);
+    }
+  }
+  // 树顶补一圈短的，盖住枝架
+  for (let j = 0; j < (far ? 6 : 14); j++) {
+    const a = rng.range(0, Math.PI * 2);
+    const r = Math.sqrt(rng.next()) * 2.6;
+    strand(V(crown.x + Math.cos(a) * r, rng.range(7.3, 8.4) - r * 0.3, crown.z + Math.sin(a) * r), 0.3, 1.25);
+  }
+  return m.build();
+}
+
+/**
+ * 山桃：矮树。主干很短，一米上下就分成三四根斜出的枝，再分小枝，树冠是敞开的杯形，枝条从花间露出来。
+ * 照十个单位高来搭（和别的树一样），栽的时候按三到五米缩小。
+ */
+function peach(seed, far = false) {
+  const rng = new RNG(seed);
+  const m = new TreeMesh();
+  const fork = V(rng.range(-0.3, 0.3), 2.3 + rng.range(-0.3, 0.3), rng.range(-0.3, 0.3));
+  m.stick(V(0, -0.5, 0), V(fork.x * 0.4, 1.1, fork.z * 0.4), 0.42, 0.27, far ? 5 : 6);
+  m.stick(V(fork.x * 0.4, 1.1, fork.z * 0.4), fork, 0.27, 0.24, far ? 5 : 6);
+  const crown = V(fork.x, 6.6, fork.z);
+  const nb = far ? 3 : 4;
+  for (let i = 0; i < nb; i++) {
+    const a = (i / nb) * Math.PI * 2 + rng.range(-0.4, 0.4);
+    const dir = V(Math.cos(a), 0, Math.sin(a));
+    const reach = rng.range(2.6, 3.8);
+    const p1 = fork.clone().addScaledVector(dir, reach * 0.45).add(V(0, rng.range(1.9, 2.6), 0));
+    const p2 = fork.clone().addScaledVector(dir, reach).add(V(rng.range(-0.3, 0.3), rng.range(4.6, 6.4), rng.range(-0.3, 0.3)));
+    const q0 = fork.clone().lerp(p1, 0.5).add(V(dir.x * 0.25 + rng.range(-0.15, 0.15), -0.3, dir.z * 0.25 + rng.range(-0.15, 0.15)));
+    const q1 = p1.clone().lerp(p2, 0.5).add(V(dir.x * 0.4 + rng.range(-0.25, 0.25), 0.3, dir.z * 0.4 + rng.range(-0.25, 0.25)));
+    m.stick(fork, q0, 0.18, 0.15, 5);
+    m.stick(q0, p1, 0.15, 0.12, 5);
+    m.stick(p1, q1, 0.12, 0.07, 4);
+    m.stick(q1, p2, 0.07, 0.03, 4);
+    const tips = [p2];
+    for (let k = 0; k < (far ? 1 : 2); k++) {
+      const a2 = a + (k ? -1 : 1) * rng.range(0.6, 1.1);
+      const e = p1.clone().add(V(Math.cos(a2) * rng.range(1.6, 2.4), rng.range(1.6, 3.4), Math.sin(a2) * rng.range(1.6, 2.4)));
+      m.stick(p1, e, 0.08, 0.025, 4);
+      tips.push(e);
+    }
+    for (const tip of tips) {
+      for (let j = 0; j < (far ? 3 : 4); j++) {
+        const back = rng.range(0, 0.45); // 花沿着枝往回开，不只在梢头
+        const c = tip.clone().lerp(p1, back).add(V(rng.gauss() * 0.6, rng.gauss() * 0.5 + 0.2, rng.gauss() * 0.6));
+        const out = c.clone().sub(crown);
+        const n = V(out.x / 3.6, out.y / 3 + 0.4, out.z / 3.6).normalize();
+        m.puff(c, rng.range(2.1, 2.8) * (far ? 1.25 : 1), TILE.blossom, n, 0.62 + 0.38 * Math.min(1, out.length() / 3.4), rng);
+      }
+    }
+  }
+  return m.build();
+}
+
 // ---------- 材质 ----------
 const TREE_VERT_PARS = /* glsl */ `
 attribute vec2 aOff;   // 叶簇面片的角点偏移（米）；枝干为 0
 attribute vec3 aCard;  // 面片在树上的"右"方向（长度为 2 表示贴图左右镜像）
 attribute float aShade;
 attribute float aKind;
+attribute float aHang;
 attribute vec3 aTint; // x: 明暗  y: 入秋后变黄的程度  z: 色相偏移
 attribute vec2 aLife; // x: 今天存在  y: 盛世存在
 uniform float uTime;
@@ -635,6 +886,11 @@ const TREE_VERT_BILLBOARD = /* glsl */ `
   #endif
   tT -= tNb * dot( tT, tNb );
   tT = dot( tT, tT ) > 1e-8 ? normalize( tT ) : vec3( 1.0, 0.0, 0.0 );
+  if ( aHang > 0.5 ) {
+    // 垂挂的面片："右"取水平方向，"上"就是竖直的 —— 否则俯看、侧看时柳丝会歪成交叉的一把
+    vec3 tA = cross( normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) ), tNb );
+    if ( dot( tA, tA ) > 1e-6 ) tT = normalize( tA ) * ( dot( tA, tT ) < 0.0 ? -1.0 : 1.0 );
+  }
   vec3 tB = cross( tNb, tT );
   mvPosition.xyz += tT * tO.x + tB * tO.y;
   gl_Position = projectionMatrix * mvPosition;
@@ -654,6 +910,7 @@ const TREE_FRAG_PARS = /* glsl */ `
 uniform sampler2D uAtlas;
 uniform float uSeason;
 uniform float uThin;
+uniform float uHue;
 uniform vec3 uSummer;
 uniform vec3 uAutumn;
 uniform vec3 uBark;
@@ -688,7 +945,7 @@ tLeafK = 1.0 - vKind;
   diffuseColor.a = mix( 1.0, tCov, tLeafK );
 }
 float tBloom = step( 2.0, vTint.z ); // 色相偏移给到 3：一树桃花（只有盛时）
-float tHue = vTint.z * ( 1.0 - tBloom );
+float tHue = vTint.z * ( 1.0 - tBloom ) * uHue;
 vec3 tBase = mix( mix( uSummer, uAutumn, vTint.y ), uSummer, uSeason ) * vTint.x;
 tBase.r *= 1.0 + tHue * 0.42;
 tBase.g *= 1.0 + tHue * 0.1;
@@ -728,8 +985,8 @@ const TREE_FRAG_EMISSIVE = /* glsl */ `
 }
 `;
 
-function foliageMaterial(uniforms, { summer, autumn, bark, thin = 0 }) {
-  const u = { ...uniforms, uSummer: { value: new THREE.Color(...summer) }, uAutumn: { value: new THREE.Color(...autumn) }, uBark: { value: new THREE.Color(...bark) }, uThin: { value: thin } };
+function foliageMaterial(uniforms, { summer, autumn, bark, thin = 0, hue = 1 }) {
+  const u = { ...uniforms, uHue: { value: hue }, uSummer: { value: new THREE.Color(...summer) }, uAutumn: { value: new THREE.Color(...autumn) }, uBark: { value: new THREE.Color(...bark) }, uThin: { value: thin } };
   // 树叶用兰伯特光照 + 手动加天光、透光：比整套 PBR 省得多，核显上差别明显
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.alphaToCoverage = true; // 开着多重采样时叶缘是柔的，不是锯齿
@@ -748,7 +1005,7 @@ function foliageMaterial(uniforms, { summer, autumn, bark, thin = 0 }) {
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${TREE_FRAG_NORMAL}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${TREE_FRAG_EMISSIVE}`);
   };
-  mat.customProgramCacheKey = () => 'ymy-foliage-3';
+  mat.customProgramCacheKey = () => 'ymy-foliage-6';
   return mat;
 }
 
@@ -759,7 +1016,7 @@ function foliageDepthMaterial(uniforms) {
     shader.uniforms.uGone = uniforms.uGone;
     shader.uniforms.uGrow = uniforms.uGrow;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aOff;\nattribute vec3 aCard;\nattribute float aKind;\nattribute vec2 aLife;\nuniform float uGone;\nuniform float uGrow;\nvarying vec2 vLUv;\nvarying float vKind;')
+      .replace('#include <common>', '#include <common>\nattribute vec2 aOff;\nattribute vec3 aCard;\nattribute float aKind;\nattribute float aHang;\nattribute vec2 aLife;\nuniform float uGone;\nuniform float uGrow;\nvarying vec2 vLUv;\nvarying float vKind;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLUv = uv;\nvKind = aKind;\nfloat tLife = max( max( aLife.x * ( 1.0 - uGone ), aLife.y * uGrow ), aLife.x * aLife.y );\ntransformed *= tLife;')
       .replace(
         '#include <project_vertex>',
@@ -772,6 +1029,10 @@ function foliageDepthMaterial(uniforms) {
           vec2 tT = ( mat3( modelViewMatrix ) * aCard ).xy;
         #endif
         tT = dot( tT, tT ) > 1e-8 ? normalize( tT ) : vec2( 1.0, 0.0 );
+        if ( aHang > 0.5 ) {
+          vec2 tU = ( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) ).xy;
+          if ( dot( tU, tU ) > 1e-6 ) { tU = normalize( tU ); tT = vec2( tU.y, - tU.x ) * ( dot( vec2( tU.y, - tU.x ), tT ) < 0.0 ? -1.0 : 1.0 ); }
+        }
         vec2 tO = aOff * ( tScale * tLife );
         mvPosition.xy += tT * tO.x + vec2( - tT.y, tT.x ) * tO.y;
         gl_Position = projectionMatrix * mvPosition;`,
@@ -780,7 +1041,7 @@ function foliageDepthMaterial(uniforms) {
       .replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas;\nvarying vec2 vLUv;\nvarying float vKind;')
       .replace('void main() {', 'void main() {\n  if ( vKind < 0.5 && texture2D( uAtlas, vLUv ).a < 0.42 ) discard;');
   };
-  mat.customProgramCacheKey = () => 'ymy-foliage-depth-3';
+  mat.customProgramCacheKey = () => 'ymy-foliage-depth-4';
   return mat;
 }
 
@@ -1005,6 +1266,24 @@ export function createVegetation(scene, ground, groundUniforms) {
     broadleaf: { make: broadleaf, variants: [11, 23, 37], mat: foliageMaterial(uniforms, { summer: [0.075, 0.118, 0.036], autumn: [0.36, 0.25, 0.05], bark: [0.11, 0.09, 0.072], thin: 0.5 }) },
     pine: { make: pine, variants: [5, 17, 41], mat: foliageMaterial(uniforms, { summer: [0.04, 0.076, 0.04], autumn: [0.058, 0.09, 0.042], bark: [0.17, 0.095, 0.065] }) },
     cypress: { make: cypress, variants: [3, 29, 43], mat: foliageMaterial(uniforms, { summer: [0.036, 0.068, 0.036], autumn: [0.05, 0.08, 0.038], bark: [0.12, 0.092, 0.075] }) },
+    elm: { make: elm, variants: [13, 31, 47], mat: foliageMaterial(uniforms, { summer: [0.056, 0.1, 0.034], autumn: [0.33, 0.2, 0.045], bark: [0.1, 0.085, 0.07], thin: 0.45 }) },
+    willow: { make: willow, variants: [7, 19, 53], mat: foliageMaterial(uniforms, { summer: [0.082, 0.126, 0.034], autumn: [0.34, 0.27, 0.06], bark: [0.1, 0.088, 0.07], thin: 0.35, hue: 0.25 }) },
+    peach: { make: peach, variants: [9, 27, 59], mat: foliageMaterial(uniforms, { summer: [0.075, 0.118, 0.036], autumn: [0.36, 0.25, 0.05], bark: [0.085, 0.06, 0.055] }) },
+  };
+  const emptyLists = () => Object.fromEntries(Object.keys(species).map((k) => [k, [[], [], []]]));
+  // 阔叶树不止一种：成片地分槐、榆（几十米一片，不是一棵隔一棵地掺）；开花的是山桃；
+  // 水边点名要柳的，今天的岸上掺三成杂树
+  const kindNoise = createNoise2D(6203);
+  const pickKind = (kind, x, z, life, bloom) => {
+    if (kind === 'broadleaf' && bloom) return 'peach';
+    const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+    if (kind === 'willow1') return 'willow'; // 点名栽的柳
+    if (kind === 'willow') {
+      if (kindNoise.fbm(x * 0.05 + 31, z * 0.05 + 17, 256, 2, 0.5) + (h - 0.5) * 0.3 > -0.14) return 'willow';
+      kind = 'broadleaf';
+    }
+    if (kind === 'broadleaf') return kindNoise.fbm(x * 0.021 + 3, z * 0.021 + 7, 256, 2, 0.5) + (h - 0.5) * 0.5 > 0.06 ? 'elm' : 'broadleaf';
+    return kind;
   };
 
   const T = L.terrace;
@@ -1046,8 +1325,9 @@ export function createVegetation(scene, ground, groundUniforms) {
   let w2Own = false;
   const EA = L.east;
   let eOwn = false;
-  const list = { broadleaf: [[], [], []], pine: [[], [], []], cypress: [[], [], []] };
+  const list = emptyLists();
   const add = (kind, x, z, h, life, rng, autumn) => {
+    kind = pickKind(kind, x, z, life, false);
     let v = rng.int(0, 1);
     // 离场地一百多米开外的树用简化的样子：那么远看不出枝杈，省下一半的三角形
     if (distToAxis(x, z) > 135) v = 2;
@@ -1534,8 +1814,9 @@ export function createVegetation(scene, ground, groundUniforms) {
      * 另一片景区的树：plant(add) 里逐棵登记 —— add(kind, x, y, z, h, life, rng, autumn, far)；按 cell 米见方的格子分片，挂到 parent 底下
      */
     plantZone(plant, parent, tag, cell = 80) {
-      const lz = { broadleaf: [[], [], []], pine: [[], [], []], cypress: [[], [], []] };
+      const lz = emptyLists();
       plant((kind, x, y, z, h, life, rng, autumn, far = false, bloom = false) => {
+        kind = pickKind(kind, x, z, life, bloom);
         const v = far ? 2 : rng.int(0, 1);
         const tint = [rng.range(0.78, 1.18), autumn, rng.range(-1, 1)];
         if (bloom) tint[2] = 3;

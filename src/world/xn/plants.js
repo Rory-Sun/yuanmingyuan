@@ -92,7 +92,7 @@ export function plantXn(add, ground) {
     const today = r2.chance(0.75);
     const then = r2.chance(0.4);
     if (!today && !then) continue;
-    put('broadleaf', x, z, r2.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r2, r2.range(0.3, 0.9));
+    put(nearWater(x, z, 9) > 0.5 ? 'broadleaf' : 'willow', x, z, r2.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r2, r2.range(0.3, 0.9));
   }
   // ---- 岸上：今天是成片的林子（草地那几片除外）；盛时是土山上的松和杂树，稀得多 ----
   const r3 = new RNG(9203);

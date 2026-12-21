@@ -90,7 +90,7 @@ export function plantQc(add, ground) {
     const today = r2.chance(school(x) ? 0.25 : 0.75);
     const then = r2.chance(0.4);
     if (!today && !then) continue;
-    put('broadleaf', x, z, r2.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r2, r2.range(0.3, 0.9));
+    put(nearWater(x, z, 9) > 0.5 ? 'broadleaf' : 'willow', x, z, r2.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r2, r2.range(0.3, 0.9));
   }
   // ---- 岸上：今天公园里是成片的林子（草地、广场那几片除外），学校里稀稀几片；盛时是土山上的松和杂树，稀得多 ----
   const r3 = new RNG(8303);

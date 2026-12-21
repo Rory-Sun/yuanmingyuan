@@ -125,7 +125,7 @@ export function plantJz(add, ground) {
     const today = r3.chance(0.75);
     const then = r3.chance(0.3);
     if (!today && !then) continue;
-    put('broadleaf', x, z, r3.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r3, r3.range(0.3, 0.9));
+    put('willow', x, z, r3.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r3, r3.range(0.3, 0.9));
   }
 
   // ---- 九州清晏岛 ----
@@ -151,7 +151,7 @@ export function plantJz(add, ground) {
     const x = side === 0 ? I.x0 + 2.8 : side === 1 ? I.x1 - 2.8 : I.x0 + 4 + t * (I.x1 - I.x0 - 8);
     const z = side === 2 ? I.z0 + 3.2 : side === 3 ? I.z1 - 2.6 : I.z0 + 4 + t * (I.z1 - I.z0 - 8);
     if (Math.abs(x - X) < 20) continue; // 中路南北两头：码头和殿门
-    put('broadleaf', x, z, r4.range(6.5, 10), [0, 1], r4, r4.range(0.2, 0.7));
+    put('willow', x, z, r4.range(6.5, 10), [0, 1], r4, r4.range(0.2, 0.7));
   }
   fixed = true;
   for (const [dx, z, kind] of JZ.yardTrees) {
@@ -189,7 +189,7 @@ export function plantJz(add, ground) {
   for (let k = 0; k < 26; k++) {
     const x = X + r5.range(-96, 96);
     if (Math.abs(x - X) < 30) continue;
-    put('broadleaf', x, r5.chance(0.5) ? 1240.5 : 1253.5, r5.range(7, 10), [0, 1], r5, r5.range(0.2, 0.6));
+    put('willow', x, r5.chance(0.5) ? 1240.5 : 1253.5, r5.range(7, 10), [0, 1], r5, r5.range(0.2, 0.6));
   }
 
   // ---- 两侧两组 ----
