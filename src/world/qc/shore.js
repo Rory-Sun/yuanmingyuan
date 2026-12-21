@@ -159,7 +159,7 @@ export const shoreQc = {
       c.box(TRACK.len - TRACK.w + 14, 0.05, TRACK.w - 24, { y: 0.03, mat: 'paddy', plain: true, noShadow: true });
     });
     // 盛时有水、今天填平了的几段
-    lostLids(b, pieces, LOST.filter((l) => l.line), 'qc-lost');
+    lostLids(b, pieces, LOST.filter((l) => l.line && l.mat !== 'paving'), 'qc-lost'); // 宫门里的月牙河另盖（见 more.js 的 attach）：用带子盖的话，砖地上会多出一条长草的锯齿边
     // 今天的桥
     for (const [x0, z0, x1, z1, k] of BRIDGES) {
       flatBridge(b, (x0 + x1) / 2, (z0 + z1) / 2, { ry: Math.atan2(-(z1 - z0), x1 - x0), len: Math.hypot(x1 - x0, z1 - z0) + 3, w: 3, kind: k === 'w' ? 'wood' : 'stone', group: 'qc-now', region: 'qcNow', fate: 'rubble' });

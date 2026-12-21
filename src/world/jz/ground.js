@@ -303,7 +303,8 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   const STEP = 2;
   const nx = Math.round(w / STEP);
   const nz = Math.round(h / STEP);
-  const fine = gridGeometry(P.x0, P.z0, w, h, nx, nz, groundY);
+  // 最外一圈顶点往下压 0.6 米，扎到粗网格底下：粗网格在边界上比细网格低一点（见上），两层之间那道缝里会露出一线被细网格遮了阴影的地面
+  const fine = gridGeometry(P.x0, P.z0, w, h, nx, nz, (x, z) => groundY(x, z) - (x < P.x0 + 0.5 || x > P.x1 - 0.5 || z < P.z0 + 0.5 || z > P.z1 - 0.5 ? 0.6 : 0));
   lap('地形');
   const patch = new THREE.Mesh(fine, material);
   patch.receiveShadow = true;

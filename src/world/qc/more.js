@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { twoStorey, flatBridge } from '../jz/compound.js';
 import { FACE } from '../jz/jiuzhou.js';
-import { Q, QC_THEN } from './layout.js';
+import { Q, QC_THEN, PG, grid } from './layout.js';
 import { yard, ringWall } from '../xb/kit.js';
 
 /**
@@ -82,6 +82,14 @@ export const more = {
       group.add(m);
       return m;
     });
+    // 宫门里的月牙河今天是两道门之间的砖地：整个院子盖一层和四周一样的地面（同一张遮罩，接不出边），复原时沉下去
+    const yard = new THREE.Mesh(new THREE.PlaneGeometry(58, 27).rotateX(-Math.PI / 2), ground.fillMaterial());
+    const [yx, yz] = grid(PG.x, PG.z, -2, -19.5, PG.tilt);
+    yard.position.set(yx, 0.03, yz);
+    yard.rotation.y = PG.tilt;
+    yard.receiveShadow = true;
+    group.add(yard);
+    this.fills.push(yard);
   },
   setProgress(p) {
     if (!this.fills) return;
