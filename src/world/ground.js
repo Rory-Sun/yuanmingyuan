@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createNoise2D } from '../lib/noise.js';
 import { L, distToAxis, poolOutline, moundRuinHeight, hillHeight } from './layout.js';
+import { markOutside } from './extent.js';
 
 // 地面遮罩覆盖的世界范围（正方形）
 // 每米 5 个像素
@@ -252,10 +253,19 @@ uniform vec4 uGTrack; // 一条踩出来的土道（山高水长的马道）：�
 uniform vec3 uGPave; // 铺地的底色
 uniform float uGWater; // 1 = 这片地的遮罩 A 通道记着湖床；-1 = 外圈的粗网格，不看遮罩，只有压到水面以下的部分算湖床
 varying vec3 vGW;
+varying float vGOut; // 离园墙多远（米），园内是负的
 float gHash( vec2 p ) {
   vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
   q += dot( q, q.yzx + 33.33 );
   return fract( ( q.x + q.y ) * q.z );
+}
+// 格子编号先折回 0–255 再取随机数：离原点一两公里的地方编号上万，同一个格点从左右两格算出来差着舍入误差，被放大成一条条黑线
+float gVal( vec2 p ) {
+  vec2 i = mod( floor( p ), 256.0 );
+  vec2 j = mod( i + 1.0, 256.0 );
+  vec2 f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( gHash( i ), gHash( vec2( j.x, i.y ) ), f.x ), mix( gHash( vec2( i.x, j.y ) ), gHash( j ), f.x ), f.y );
 }
 vec3 gPerturb( vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir ) {
   vec3 sx = dFdx( surfPos );
@@ -306,8 +316,8 @@ if ( uGroundP < 0.99 ) {
   float gLa = gLh * 43.0;
   gLo = mat2( cos( gLa ), - sin( gLa ), sin( gLa ), cos( gLa ) ) * gLo;
   float gLf = clamp( max( fwidth( gp.x ), fwidth( gp.y ) ) * 9.0, 0.0, 1.0 );
-  float gLk = mix( step( gLh, gLd ) * ( 1.0 - smoothstep( 0.2, 0.3, length( gLo * vec2( 1.0, 1.7 ) ) ) ), gLd * 0.46, smoothstep( 0.4, 1.0, gLf ) );
-  vec3 gLcol = mix( vec3( 0.23, 0.12, 0.04 ), vec3( 0.47, 0.31, 0.08 ), fract( gLh * 91.7 ) );
+  float gLk = mix( step( gLh, gLd ) * ( 1.0 - smoothstep( 0.2, 0.3, length( gLo * vec2( 1.0, 1.7 ) ) ) ), gLd * 0.46, smoothstep( 0.22, 0.7, gLf ) );
+  vec3 gLcol = mix( vec3( 0.2, 0.108, 0.04 ), vec3( 0.37, 0.25, 0.08 ), fract( gLh * 91.7 ) );
   gRuin = mix( gRuin, gLcol, gLk );
 }
 
@@ -340,9 +350,23 @@ vec3 gMeadow = mix( vec3( 0.046, 0.068, 0.027 ), vec3( 0.092, 0.108, 0.044 ), gP
 gMeadow = mix( gMeadow, vec3( 0.14, 0.132, 0.054 ), gDryK * 0.45 );
 gMeadow = mix( gMeadow, vec3( 0.034, 0.058, 0.026 ), gWetK * 0.5 );
 gMeadow *= 0.62 + 0.46 * g0.a + 0.3 * g1.a;
+// 土山上存不住水：坡上的草矮、发黄，山头上露土的地方多（颜色深浅是推定的）
+float gHill = smoothstep( 0.4, 2.6, vGW.y ) * step( vGOut, 1.0 );
+gMeadow = mix( gMeadow, mix( vec3( 0.088, 0.096, 0.036 ), vec3( 0.142, 0.138, 0.056 ), g2.b * 0.6 + g1.b * 0.4 ) * ( 0.7 + 0.45 * g0.a ), gHill * 0.6 );
+gSoil = min( 1.25, gSoil + gHill * 0.3 * smoothstep( 0.5, 0.7, g2.b * 0.6 + g4.b * 0.4 ) );
 vec3 gSoilC = mix( vec3( 0.12, 0.1, 0.062 ), vec3( 0.185, 0.155, 0.098 ), g1.b * 0.6 + g2.a * 0.4 );
+{
+  // 一两尺一簇的草墩子：高的发亮、低的压暗。隔着二十来米、一簇缩到不足一个像素时化开（真草叶按同一张起伏长得高高低低，见 meadow.js）
+  float gTf = 1.0 - smoothstep( 0.25, 1.0, max( fwidth( gp.x ), fwidth( gp.y ) ) * 2.4 );
+  if ( gTf > 0.0 ) {
+    float gTu = gVal( gp * 2.1 + 17.0 ) * 0.5 + gVal( gp * 5.9 ) * 0.5;
+    gMeadow *= mix( 1.0, 0.72 + 0.56 * gTu, gTf );
+    gLawn *= mix( 1.0, 0.84 + 0.32 * gTu, gTf );
+  }
+}
 gMeadow = mix( gMeadow, gSoilC, gSoil * 0.7 );
 gMeadow *= 1.4;
+gMeadow = mix( gMeadow, gMeadow * 1.32 + vec3( 0.008, 0.009, 0.003 ), gGraze * 0.55 );
 // 草地（打过的草）也跟着这几张大图有干有湿，只是轻一些；不露土
 gLawn = mix( gLawn, vec3( 0.125, 0.128, 0.05 ) * ( 0.7 + 0.6 * g0.a ), gDryK * 0.38 );
 gLawn = mix( gLawn, gLawn * vec3( 0.72, 0.8, 0.8 ), gWetK * 0.5 );
@@ -383,16 +407,33 @@ float gYard = smoothstep( 0.2, 0.42, gm.g + ( g2.b - 0.5 ) * 0.3 * step( 0.02, g
 // 两张转过角度的噪声叠着用，免得近看是一格一格重复的布纹
 vec4 gy1 = texture2D( uGDetail, vec2( gp.x * 0.8 - gp.y * 0.6, gp.x * 0.6 + gp.y * 0.8 ) * 0.83 );
 vec4 gy2 = texture2D( uGDetail, vec2( gp.x * 0.28 + gp.y * 0.96, gp.y * 0.28 - gp.x * 0.96 ) * 0.17 + 0.41 );
+float gCrumb = 0.0; // 近处土面的细碎起伏（米）
 vec3 gYardC = mix( vec3( 0.185, 0.148, 0.096 ), vec3( 0.27, 0.22, 0.148 ), gy2.b * 0.5 + g2.b * 0.5 ) * ( 0.8 + 0.26 * gy1.b + 0.14 * g0.a );
 {
-  // 踩实的土面上散着的砂粒、小石子：两三厘米一粒，远到看不清时化成平均色
-  vec2 gKc = vec2( gp.x * 0.8 - gp.y * 0.6, gp.x * 0.6 + gp.y * 0.8 ) * 30.0;
+  // 踩实的土面：蹲下来看是几毫米的砂粒和土疙瘩
+  float gNear = 1.0 - smoothstep( 5.0, 16.0, length( vViewPosition ) );
+  if ( gNear > 0.0 ) {
+    vec2 gq = mat2( 0.81, 0.59, - 0.59, 0.81 ) * gp;
+    float gFw = max( fwidth( gp.x ), fwidth( gp.y ) );
+    float gn1 = gVal( gq * 17.0 );
+    float gn2 = mix( gVal( gq * 53.0 + 9.0 ), 0.5, clamp( gFw * 53.0, 0.0, 1.0 ) );
+    float gn3 = mix( gVal( gp * 160.0 + 3.0 ), 0.5, clamp( gFw * 160.0, 0.0, 1.0 ) );
+    float gn = gn1 * 0.4 + gn2 * 0.35 + gn3 * 0.25;
+    gYardC *= 1.0 + ( gn - 0.5 ) * 0.62 * gNear;
+    // 草地也一样：近处是一簇簇草叶的明暗，不是一块糊的绿
+    gMeadow *= 1.0 + ( gn - 0.5 ) * 0.9 * gNear;
+    gLawn *= 1.0 + ( gn - 0.5 ) * 0.7 * gNear;
+    gCrumb = ( gn1 * 0.006 + gn2 * 0.0034 + gn3 * 0.0009 ) * gNear;
+  }
+  // 散着的砂粒、小石子：两三厘米一粒，远到看不清时化成平均色
+  vec2 gKc = vec2( gp.x * 0.8 - gp.y * 0.6, gp.x * 0.6 + gp.y * 0.8 ) * 30.0 + ( vec2( gVal( gp * 2.7 ), gVal( gp * 2.7 + 31.0 ) ) - 0.5 ) * 16.0; // 格子搅歪，不然砂粒排成一行行
   vec2 gKi = floor( gKc );
   float gKh = gHash( gKi );
-  vec2 gKo = gKc - gKi - 0.5 - ( vec2( gHash( gKi + 5.3 ), gHash( gKi + 11.9 ) ) - 0.5 ) * 0.6;
-  float gKf = 1.0 - smoothstep( 0.3, 0.9, max( fwidth( gp.x ), fwidth( gp.y ) ) * 30.0 );
-  float gKs = step( 1.0 - 0.16 * smoothstep( 0.3, 0.7, gy1.b ) - 0.03, gKh ) * ( 1.0 - smoothstep( 0.12, 0.3, length( gKo ) ) ) * gKf;
+  vec2 gKo = gKc - gKi - 0.5 - ( vec2( gHash( gKi + 5.3 ), gHash( gKi + 11.9 ) ) - 0.5 ) * 0.44;
+  float gKf = 1.0 - smoothstep( 0.2, 0.6, max( fwidth( gp.x ), fwidth( gp.y ) ) * 30.0 );
+  float gKs = step( 1.0 - 0.16 * smoothstep( 0.3, 0.7, gy1.b ) - 0.03, gKh ) * ( 1.0 - smoothstep( 0.1, 0.24, length( gKo ) ) ) * gKf;
   gYardC = mix( gYardC, mix( vec3( 0.13, 0.115, 0.09 ), vec3( 0.42, 0.38, 0.3 ), fract( gKh * 57.3 ) ), gKs * 0.8 );
+  gYardC *= 1.0 - 0.3 * gKf * step( 0.88, gKh ) * smoothstep( 0.14, 0.2, length( gKo ) ) * ( 1.0 - smoothstep( 0.2, 0.28, length( gKo ) ) );
 }
 gYardC = mix( gYardC, vec3( 0.335, 0.28, 0.195 ), smoothstep( 0.44, 0.66, g4.b * 0.6 + gy2.b * 0.4 ) * 0.5 ); // 走得多的地方踩白了
 gYardC *= mix( 0.72, 1.0, smoothstep( 0.3, 0.52, g5.b * 0.5 + g2.b * 0.5 ) ); // 低处返潮
@@ -401,18 +442,29 @@ gYardC = mix( gYardC, gMeadow, smoothstep( 0.52, 0.7, g2.b * 0.5 + ( 1.0 - g4.b 
   // 零星一丛丛的草（铜版画《海晏堂南面》地上点着的就是这个）。脚边的真草叶按同一套算法长在同样的地方，见 vegetation.js
   vec2 gTi = floor( gp * YMY_TUFT );
   float gTh = gHash( gTi + 31.0 );
-  vec2 gTo = ( gp * YMY_TUFT - gTi - 0.5 - ( vec2( gHash( gTi + 5.0 ), gHash( gTi + 13.0 ) ) - 0.5 ) * 0.6 ) / YMY_TUFT;
-  float gTr = mix( 0.09, 0.27, gHash( gTi + 23.0 ) );
-  float gTk = step( gTh, 0.42 * gHash( floor( gTi / 5.0 ) + 3.0 ) ) * ( 1.0 - smoothstep( gTr * 0.35, gTr, length( gTo ) + ( gy1.b - 0.5 ) * 0.34 ) );
-  gYardC = mix( gYardC, mix( vec3( 0.07, 0.095, 0.034 ), vec3( 0.15, 0.17, 0.062 ), g0.a ), gTk * 0.7 );
+  float gTk = 0.0;
+  if ( gYard > 0.0 && gTh < 0.42 * gHash( floor( gTi / 5.0 ) + 3.0 ) ) {
+    vec2 gTo = ( gp * YMY_TUFT - gTi - 0.5 - ( vec2( gHash( gTi + 5.0 ), gHash( gTi + 13.0 ) ) - 0.5 ) * 0.6 ) / YMY_TUFT;
+    float gTr = mix( 0.09, 0.27, gHash( gTi + 23.0 ) );
+    // 一丛是大小不一的三小撮挤在一起，不是一个圆
+    for ( int k = 0; k < 3; k ++ ) {
+      vec2 gTc = ( vec2( gHash( gTi + 41.0 + float( k ) * 7.0 ), gHash( gTi + 47.0 + float( k ) * 7.0 ) ) - 0.5 ) * 2.4 * gTr;
+      float gTs = gTr * ( 0.8 - 0.22 * float( k ) );
+      gTk = max( gTk, 1.0 - smoothstep( gTs * 0.2, gTs, length( gTo - gTc ) + ( gy1.b - 0.5 ) * 0.2 + ( g0.b - 0.5 ) * 0.1 ) );
+    }
+  }
+  // 草根下是压暗的土色掺着草，远处看只是地面上的一点深浅，不是一个个绿圆点
+  gYardC = mix( gYardC, mix( vec3( 0.082, 0.082, 0.038 ), vec3( 0.16, 0.152, 0.07 ), g0.a ), gTk * mix( 0.62, 0.34, smoothstep( 9.0, 40.0, length( vViewPosition ) ) ) );
 }
 if ( uGFore > - 1e5 && gm.g > 0.4 && gm.r > 0.3 ) {
   // 西洋楼甬路的石子边：一粒粒七八厘米的卵石嵌在灰里；远了换成平均色
-  vec2 gCc = gp * 13.0;
+  vec2 gCc = mat2( 0.91, 0.42, - 0.42, 0.91 ) * gp * 14.0 + ( vec2( gVal( gp * 1.7 ), gVal( gp * 1.7 + 17.0 ) ) - 0.5 ) * 2.6; // 格子转个角、搅歪，不然一行行像冲孔板
   vec2 gCi = floor( gCc );
   float gCh = gHash( gCi );
-  vec2 gCo = gCc - gCi - 0.5 - ( vec2( gHash( gCi + 3.1 ), gHash( gCi + 9.7 ) ) - 0.5 ) * 0.3;
-  float gCs = 1.0 - smoothstep( 0.26, 0.46, length( gCo * vec2( 1.0, 0.8 + 0.5 * gCh ) ) );
+  vec2 gCo = gCc - gCi - 0.5 - ( vec2( gHash( gCi + 3.1 ), gHash( gCi + 9.7 ) ) - 0.5 ) * 0.46;
+  float gCd = length( gCo * vec2( 0.85 + 0.3 * gHash( gCi + 21.0 ), 0.8 + 0.5 * gCh ) );
+  float gCr = mix( 0.24, 0.5, gHash( gCi + 33.0 ) ); // 有大有小，几粒特别小的留出灰缝
+  float gCs = 1.0 - smoothstep( gCr * 0.62, gCr, gCd );
   vec3 gCob = mix( vec3( 0.15, 0.14, 0.12 ), mix( vec3( 0.2, 0.2, 0.19 ), vec3( 0.42, 0.4, 0.35 ), gCh ), gCs );
   gCob = mix( gCob, vec3( 0.235, 0.226, 0.2 ), smoothstep( 0.35, 0.9, max( fwidth( gp.x ), fwidth( gp.y ) ) * 13.0 ) );
   gPaveC = mix( gPaveC, gCob, smoothstep( 0.45, 0.7, gm.g ) );
@@ -429,6 +481,34 @@ ${wood}
 float gWood = smoothstep( 0.36, 0.66, g3.b * 0.5 + g2.b * 0.3 + g1.b * 0.2 ) * smoothstep( 84.0, 170.0, gAx ) * 0.8;
 gRuin = mix( gRuin, vec3( 0.13, 0.102, 0.047 ) * ( 0.6 + 0.8 * g1.b ), gWood );
 gRest = mix( gRest, vec3( 0.062, 0.092, 0.036 ) * ( 0.6 + 0.8 * g1.b ), gWood );
+
+// 园墙外面是村子和田（海淀一带的平野；一块块怎么分、种的什么是推定的）：百来米一大块，里面再横着或竖着分成一条条，垄沟远了就化成平均色。
+// 南面不是田，是一片赐园（见 extent.js 的 southGardens）
+if ( vGOut > 1.0 && uGroundP > 0.01 ) {
+  float gSouth = smoothstep( 1170.0, 1290.0, gp.y - max( 0.0, gp.x - 140.0 ) * 0.6 ) * smoothstep( -1980.0, -1850.0, gp.x );
+  vec2 gFq = vec2( gp.x * 0.9955 + gp.y * 0.0945, gp.y * 0.9955 - gp.x * 0.0945 ) + vec2( sin( gp.y * 0.023 + gp.x * 0.009 ), sin( gp.x * 0.019 - gp.y * 0.007 ) ) * 4.5; // 田埂不是尺子画的
+  gFq.x += gHash( vec2( floor( gFq.y / 96.0 ), 3.5 ) ) * 124.0;
+  vec2 gFb = floor( gFq / vec2( 124.0, 96.0 ) );
+  vec2 gFi = gFq - gFb * vec2( 124.0, 96.0 );
+  float gFh = gHash( gFb + 0.5 );
+  vec2 gFt = gFh < 0.6 ? gFi : gFi.yx;
+  float gFn = gFh < 0.6 ? 124.0 : 96.0;
+  float gFw2 = gFn / floor( mix( 4.0, 10.0, gHash( gFb + 7.5 ) ) );
+  float gFs2 = floor( gFt.x / gFw2 );
+  float gFk = gHash( vec2( gFb.x * 7.0 + gFs2, gFb.y + 1.5 ) );
+  vec3 gFc = gFk < 0.32 ? vec3( 0.068, 0.09, 0.035 ) : gFk < 0.54 ? vec3( 0.058, 0.08, 0.033 ) : gFk < 0.78 ? vec3( 0.094, 0.105, 0.042 ) : gFk < 0.9 ? vec3( 0.128, 0.12, 0.053 ) : vec3( 0.115, 0.1, 0.06 );
+  gFc *= ( 0.86 + 0.28 * g2.b ) * ( 0.7 + 0.35 * g0.a + 0.25 * g1.a );
+  float gFpx = max( fwidth( gp.x ), fwidth( gp.y ) );
+  gFc *= 1.0 + 0.2 * sin( gFt.x * 7.4 ) * ( 1.0 - smoothstep( 0.12, 0.4, gFpx ) ); // 垄
+  float gFe = min( gFt.x - gFs2 * gFw2, ( gFs2 + 1.0 ) * gFw2 - gFt.x );
+  gFc = mix( gFc, vec3( 0.075, 0.085, 0.036 ), ( 1.0 - smoothstep( 0.3, 0.9 + gFpx, gFe ) ) * min( 1.0, 0.9 / ( gFpx + 0.6 ) ) ); // 田埂上的草
+  vec2 gFm = min( gFi, vec2( 124.0, 96.0 ) - gFi );
+  gFc = mix( gFc, vec3( 0.155, 0.13, 0.085 ), ( 1.0 - smoothstep( 0.9, 1.7 + gFpx, min( gFm.x, gFm.y ) ) ) * min( 1.0, 1.8 / ( gFpx + 1.2 ) ) * step( gHash( gFb + 21.5 ), 0.7 ) ); // 大块之间的土道
+  gRest = mix( gRest, gFc * 1.4, smoothstep( 9.0, 20.0, vGOut + ( g2.b - 0.5 ) * 9.0 ) * ( 1.0 - 0.45 * gSoil ) * ( 1.0 - gSouth ) );
+  // 贴着墙外一条踩出来的土路（巡更、走车的；推定）
+  float gRd = abs( vGOut - 6.5 + ( g3.r - 0.5 ) * 2.4 );
+  gRest = mix( gRest, vec3( 0.2, 0.165, 0.112 ) * ( 0.8 + 0.4 * g1.a ), ( 1.0 - smoothstep( 1.7, 2.9 + 0.5 * gFpx, gRd ) ) * min( 1.0, 4.6 / ( gFpx + 3.4 ) ) );
+}
 
 // 复原像潮水一样从中轴向四周漫开
 ${dist}
@@ -453,11 +533,13 @@ roughnessFactor = mix( 1.0, 0.74, gPave );
 
 const FRAG_NORMAL = /* glsl */ `
 {
-  vec3 gGrad = vec3( g1.r * 2.0 - 1.0, 0.0, g1.g * 2.0 - 1.0 ) * mix( 0.32, 0.16, gPave ) + vec3( g2.r * 2.0 - 1.0, 0.0, g2.g * 2.0 - 1.0 ) * 0.3 * ( 1.0 - gPave );
+  vec3 gGrad = vec3( g1.r * 2.0 - 1.0, 0.0, g1.g * 2.0 - 1.0 ) * mix( mix( 0.32, 0.17, gL ), 0.16, gPave ) + vec3( g2.r * 2.0 - 1.0, 0.0, g2.g * 2.0 - 1.0 ) * mix( 0.3, 0.2, gL ) * ( 1.0 - gPave );
+  gGrad *= mix( 1.0, 1.0 - 0.65 * smoothstep( 8.0, 40.0, length( vViewPosition ) ), gL * ( 1.0 - gPave ) ); // 远处的草地收平，不然像一块起了褶的布
   gGrad *= mix( 1.0, 0.3, gYard ); // 院子是踩平夯实的，起伏大了低处看是一道道横纹
   gGrad *= mix( 0.26, 1.0, gL ); // 遗址上是踩实的地：起伏大了，低角度的太阳一照像沙漠的波纹
-  gGrad += vec3( g0.r * 2.0 - 1.0, 0.0, g0.g * 2.0 - 1.0 ) * 0.5 * gGrassK; // 草叶的细碎起伏
+  gGrad += vec3( g0.r * 2.0 - 1.0, 0.0, g0.g * 2.0 - 1.0 ) * 0.5 * gGrassK * mix( 1.0, 1.0 - 0.8 * smoothstep( 4.0, 26.0, length( vViewPosition ) ), gL ); // 草叶的细碎起伏：远了收掉，不然低太阳下整片草地是一道道沙纹
   vec2 gDH = vec2( dot( gGrad, dFdx( vGW ) ), dot( gGrad, dFdy( vGW ) ) );
+  gDH += vec2( dFdx( gCrumb ), dFdy( gCrumb ) ) * gL * ( 1.0 - gPr );
   normal = gPerturb( - vViewPosition, normal, gDH, faceDirection );
 }
 `;
@@ -478,8 +560,8 @@ export function groundMaterial(uniforms, { wood, dist, key }) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute float aOut;\nvarying vec3 vGW;\nvarying float vGOut;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = ( modelMatrix * vec4( position, 1.0 ) ).xyz;\nvGOut = aOut;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${frag}`)
@@ -533,7 +615,7 @@ export function skirtGeometry(cx, cz, heightAt) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  return g;
+  return markOutside(g);
 }
 
 export function createGround(scene, textures) {
@@ -572,6 +654,7 @@ export function createGround(scene, textures) {
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, terrainHeight(pos.getX(i), pos.getZ(i)));
   geo.computeVertexNormals();
+  markOutside(geo);
   const ground = new THREE.Mesh(geo, material);
   ground.receiveShadow = true;
   ground.matrixAutoUpdate = false;

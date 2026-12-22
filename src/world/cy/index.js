@@ -12,7 +12,10 @@ import { haiyue } from './haiyue.js';
 import { gate } from './gate.js';
 import { scenesCy } from './scenes.js';
 import { lotusCy } from './lotus.js';
+import { parkWallPart } from '../northwall.js';
+import { hillRocksPart } from '../hillrocks.js';
 import { edges } from './edges.js';
+import hillData from '../../assets/hills/cy.bin?inline';
 
 /**
  * 长春园景区（西洋楼以南的中式部分：含经堂、海岳开襟、宫门澹怀堂和湖边各处）。和福海一样，第一次切过来时才搭，所有东西挂在一个组底下。
@@ -27,7 +30,7 @@ export async function buildCy({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'cy';
-  const builders = [shoreCy, hanjing, haiyue, gate, scenesCy, lotusCy, edges];
+  const builders = [shoreCy, hanjing, haiyue, gate, scenesCy, lotusCy, edges, parkWallPart('cy', ['e', 'cs', 'ce']), hillRocksPart('cy', C.patch)];
   // 离长春园这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: 62.5, z: 460, hx: 477.5, hz: 350 }; // 西边到西墙外（x -415）
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
@@ -39,7 +42,9 @@ export async function buildCy({ textures, materials, mainGround, vegetation, fou
     waters: C.waters,
     lands: C.lands,
     hills: C.hills,
+    hillData,
     bedY: C.bedY,
+    waterY: C.waterY,
     farDist: outside,
     farR: [60, 300],
     wood: `float gAx = length( max( abs( gp - ${glslBox} ) - vec2( ${BX.hx.toFixed(1)}, ${BX.hz.toFixed(1)} ), 0.0 ) ) + 40.0;`,

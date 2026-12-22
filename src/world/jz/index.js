@@ -12,6 +12,8 @@ import { dongtian } from './dongtian.js';
 import { dagong } from './dagong.js';
 import { makeSuhua } from './suhua.js';
 import { shared } from '../../core/shared.js';
+import { parkWallPart } from '../northwall.js';
+import { hillRocksPart } from '../hillrocks.js';
 
 /**
  * 中轴景区（正大光明、九州清晏）。第一次切过来时才搭：平时不占启动时间。
@@ -27,7 +29,7 @@ export async function buildJz({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'jz';
-  const builders = [zhengda, jiuzhou, changchun, qinzheng, houhu, dongtian, dagong];
+  const builders = [zhengda, jiuzhou, changchun, qinzheng, houhu, dongtian, dagong, parkWallPart('jz', ['gate', 'ft']), hillRocksPart('jz', J.patch)];
   const ground = createJzGround(group, textures, mainGround.uniforms, (g) => {
     for (const b of builders) b.pave?.(g);
   });

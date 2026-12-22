@@ -44,8 +44,8 @@ export function createMaterials() {
   });
 
   // 太湖石、笋石：青灰色，孔窍多、表面糙。不套"青白石"的成色（那会把它们复原成一色的白）
-  M.taihu = patchSurface(new THREE.MeshStandardMaterial({ color: 0x858987, roughness: 0.93 }), {
-    detailScale: 1.3, bump: 0.75, mottle: 0.32, weather: 0,
+  M.taihu = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7d7f79, roughness: 0.95 }), {
+    detailScale: 1.3, bump: 0.75, mottle: 0.5, weather: 0, rock: true,
   });
 
   // 铺地条石
@@ -152,6 +152,10 @@ export function createMaterials() {
   // 青砖：槛墙、墙的下碱
   M.brick = patchSurface(new THREE.MeshStandardMaterial({ color: 0x6f7376, roughness: 0.9 }), {
     detailScale: 1.0, bump: 0.3, mottle: 0.2, weather: 0.4, topDirt: 0.3, ashlar: [0.075, 0.3],
+  });
+  // 大城砖：比院墙的青砖大、灰浆厚，露天的城墙上泛着白碱，整体浅一档
+  M.cityBrick = patchSurface(new THREE.MeshStandardMaterial({ color: 0x8d8f8c, roughness: 0.92 }), {
+    detailScale: 0.8, bump: 0.35, mottle: 0.26, weather: 0.45, topDirt: 0.35, ashlar: [0.13, 0.46], lived: { tone: 0.95, tint: [1, 0.985, 0.95], cloud: 0.16, grime: 0.7, block: 0.14, floors: [0, 0] },
   });
   // 台基面上墁的方砖（一尺七寸上下，错缝；尺寸推定）
   M.floorBrick = patchSurface(new THREE.MeshStandardMaterial({ color: 0x8b8a82, roughness: 0.88 }), {

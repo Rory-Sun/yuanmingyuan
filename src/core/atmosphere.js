@@ -139,6 +139,9 @@ ${CLOUD_SHADE}
     float s = 1.0;
     if ( far < 1.0 ) s = ymyTaps( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ], c );
     if ( far > 0.0 ) s = mix( s, ymyTaps( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ], vDirectionalShadowCoord[ 1 ].xyz ), far );
+#ifdef YMY_CLOUD_SOFT
+    s = mix( 1.0, s, 0.6 ); // 水是半浑的，光在水里散开，影子里也有从旁边漏过来的光：照地面那样黑，树影落在水上是一块墨蓝的洞
+#endif
     return s * ymyCloudShade();
   }
 #endif

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { taihuStone } from '../jz/jiuzhou.js';
 import { polyPavilion } from '../jz/compound.js';
@@ -17,10 +18,42 @@ import { yard, ringWall, quad } from '../xb/kit.js';
  *   2024 年 8–11 月发掘：宫门、碑亭、月台、趣亭、北院门的基址，玲峰的石座（在池子正中），一大一小两个池子都找到了；
  *   布局和乾隆四十四年、光绪二十四年的样式雷图"基本相符"。玲峰的残块今天堆在原地（民国年间被炸成几段 —— 各家都这么说，但都没有给出处；
  *   "1924 年"只见于一篇报纸文章）。《文源阁记》碑今在国家图书馆古籍馆（文津街）。
+ *   院里的地：2024 年发掘见到"不规则石块嵌进土里"的石板路（部分夹卵石、小筒瓦），宫门前的御路是方砖（新京报 2024-12-06、北京日报 2024-12-06）；
+ *   路从宫门进来分成"人"字，南边通假山、月台、趣亭，北边通碑亭、书楼、后门（凤凰网转报道）—— 所以院子是土地，不是砖墁的。
+ * 【推定】石板路的确切走向和宽窄、石块大小。
  * 【推定】屋顶：硬山还是歇山，各家说法不一（《圆明园研究》那篇倾向硬山；也有人说歇山），这里做硬山。阁的柱高、层高；
  *   大池的大小和形状（"近似方形"，没有发表尺寸 —— 这里是 22 × 20 米）；池南叠石、趣亭、月台的位置大小；碑亭做成黄瓦攒尖的方亭
  *   （一说盔顶）；阁后的小叠石；东北角的小池没有做。南面那条溪是我照文字加的（见 layout.js）。
  */
+/** 一块不规则的石板：五到七边，边长不一，上沿磨圆了一点；直径约 1，厚 1，顶面在 y = 0 */
+function flagstone(seed) {
+  const n = 5 + (seed % 3);
+  const h = (k) => { const s = Math.sin(seed * 12.99 + k * 78.23) * 43758.5; return s - Math.floor(s); };
+  const pts = Array.from({ length: n }, (_, i) => {
+    const a = ((i + 0.6 * (h(i) - 0.5)) / n) * Math.PI * 2;
+    const r = 0.42 + 0.14 * h(i + 20);
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  });
+  const pos = [];
+  const tri = (...p) => p.forEach((q) => pos.push(...q));
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    const q = pts[(i + 1) % n];
+    const pi = [p[0] * 0.93, 0, p[1] * 0.93];
+    const qi = [q[0] * 0.93, 0, q[1] * 0.93];
+    const po = [p[0], -0.25, p[1]];
+    const qo = [q[0], -0.25, q[1]];
+    tri([0, 0.03, 0], qi, pi);
+    tri(pi, qi, qo);
+    tri(pi, qo, po);
+    tri(po, qo, [q[0], -1, q[1]]);
+    tri(po, [q[0], -1, q[1]], [p[0], -1, p[1]]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
 const W = N.wy;
 const at = (u, v) => grid(W.x, W.z, u, v);
 N.boxes.xnwy = { x0: -1446, x1: -1350, z0: 214, z1: 334 };
@@ -42,9 +75,11 @@ const FOUND = [[-19, -8, 19, -7], [-19, 5, 19, 6], [-13, 12.5, 13, 13.5], [17, 2
 
 export const wenyuan = {
   name: 'wenyuan',
-  pave({ R }) {
-    R.blur(1.2);
-    R.poly(quad(at, COURT[0], COURT[1], COURT[2], COURT[3]));
+  pave({ R, S }) {
+    S.blur(3);
+    S.poly(quad(at, COURT[0] + 0.5, COURT[1] + 0.5, COURT[2] - 0.5, COURT[3] - 0.5)); // 院子是素土，石板路是一块块真的石头（见 build）
+    R.blur(0.8);
+    R.poly(quad(at, -2.2, 60.5, 2.2, 71)); // 宫门前的御路：方砖
     R.blur(0);
   },
   build(pieces) {
@@ -92,6 +127,28 @@ export const wenyuan = {
         for (let i = 0; i < 10; i++) st(-21 + i * 4.6 + rr.range(-1, 1), 1.2, 44 + rr.range(-1, 1), rr.range(1.2, 2.0));
         polyPavilion(c, pieces, -15, 44, { sides: 4, r: 1.9, colH: 2.8, group: 'xnwy', plinth: 2.2, roofMat: 'tileBlackGJ' });
         c.box(5.6, 2.3, 5.6, { x: 15, z: 44, mat: 'stone', ...g });
+        // 石板路：不规则的石块嵌在土里，进宫门分成"人"字，绕着池子往北到碑亭、书楼、北院门
+        const flags = [0, 1, 2, 3, 4, 5].map((k) => pieces.geo(`xn-flag-${k}`, () => flagstone(k + 3)));
+        for (const line of [
+          [[0, 55.6], [0, 51.5], [-7, 49], [-14, 47.6], [-17.2, 42], [-14.6, 34], [-14.4, 15], [-12.2, 12.6]],
+          [[0, 51.5], [7, 49], [11.4, 47.6], [19.2, 47], [19.4, 40], [14.6, 34], [14.4, 15], [15, 9.5], [16.2, 3]],
+          [[16.2, 3], [16, -9], [12.5, -19], [3, -21.5], [0, -23.4]],
+        ]) {
+          for (let i = 0; i < line.length - 1; i++) {
+            const [ax, az] = line[i];
+            const dx = line[i + 1][0] - ax;
+            const dz = line[i + 1][1] - az;
+            const len = Math.hypot(dx, dz);
+            for (let d = 0.3; d < len; d += 0.6) {
+              for (const s of [-0.56, 0, 0.56]) {
+                if (rr.next() < 0.1) continue; // 缺了的几块
+                const q = s + rr.range(-0.09, 0.09);
+                const e = d + (s === 0 ? 0.3 : 0) + rr.range(-0.08, 0.08);
+                c.add(flags[rr.int(0, 5)], { x: ax + (dx * e - dz * q) / len, y: 0.012 + rr.range(0, 0.014), z: az + (dz * e + dx * q) / len, sx: rr.range(0.5, 0.82), sy: 0.09, sz: rr.range(0.5, 0.82), ry: rr.range(0, 6.28), mat: 'taihu', ...g, noShadow: true });
+              }
+            }
+          }
+        }
         // 阁后的小叠石（挡着北院门）
         for (let i = 0; i < 12; i++) st(-9 + i * 1.6 + rr.range(-0.5, 0.5), -0.3, -15 + rr.range(-2, 2), rr.range(1.2, 2.4));
       },

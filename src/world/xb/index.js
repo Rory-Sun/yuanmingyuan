@@ -16,6 +16,9 @@ import { wuling } from './wuling.js';
 import { huifang } from './huifang.js';
 import { zibi } from './zibi.js';
 import { zaoyuan } from './zaoyuan.js';
+import hillData from '../../assets/hills/xb.bin?inline';
+import { parkWallPart } from '../northwall.js';
+import { hillRocksPart } from '../hillrocks.js';
 
 /**
  * 圆明园西部景区（后湖以西：万方安和、武陵春色、山高水长、月地云居、鸿慈永祜、汇芳书院、日天琳宇）。
@@ -31,7 +34,7 @@ export async function buildXb({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'xb';
-  const builders = [shoreXb, wanfang, anyou, ritian, yuedi, shangao, wuling, huifang, zibi, zaoyuan];
+  const builders = [shoreXb, wanfang, anyou, ritian, yuedi, shangao, wuling, huifang, zibi, zaoyuan, parkWallPart('xb', ['zb', 'zy'], [-2140.4, -1617]), hillRocksPart('xb', X.patch, { track: X.track })];
   // 离西部这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: -1888, z: 594, hx: 268, hz: 638 }; // 北边到北墙外（z -44）
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
@@ -43,8 +46,10 @@ export async function buildXb({ textures, materials, mainGround, vegetation, fou
     waters: X.waters,
     lands: X.lands,
     hills: X.hills,
+    hillData,
     track: X.track,
     bedY: X.bedY,
+    waterY: X.waterY,
     farDist: outside,
     farR: [60, 300],
     wood: `float gAx = length( max( abs( gp - ${glslBox} ) - vec2( ${BX.hx.toFixed(1)}, ${BX.hz.toFixed(1)} ), 0.0 ) ) + 40.0;`,

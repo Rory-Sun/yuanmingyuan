@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rockGeometry } from '../../geo/rock.js';
 import { Builder } from '../pieces.js';
 import { J } from './layout.js';
 import { hall, platform, yardWall, corridor, balustrade } from './hall.js';
@@ -69,37 +69,8 @@ JZ.yardTrees = [[-80, 1029, 'pine'], [-94, 1029, 'pine'], [-70, 993, 'broadleaf'
 // 假山石：[x, z, 堆的半径, 块数]
 const ROCKS = [[-104, 962, 4.5, 9], [-66, 984, 3, 6], [-108, 990, 2.5, 4], [96, 958, 3.5, 7], [36, 944, 3, 5], [-30, 1030, 2.2, 4]];
 
-/** 一块太湖石：多面体揉皱、拉高，孔洞用凹陷代替 */
-/** 一块山石。st：高是宽的几倍（1.6 是立着的，1 上下是横卧的） */
-export function taihuStone(seed, st = 1.6) {
-  // 共用顶点再算法线：石面是圆浑的（不共用顶点的话每个三角面各有一条法线，石头像切出来的水晶）
-  let g = new THREE.IcosahedronGeometry(0.5, 2);
-  g.deleteAttribute('uv');
-  g.deleteAttribute('normal');
-  g = mergeVertices(g, 1e-4);
-  const p = g.attributes.position;
-  const v = new THREE.Vector3();
-  // 每块石头自己的一套方向：起伏不沿着坐标轴排
-  const ax = [0, 1, 2].map((k) => new THREE.Vector3(Math.sin(seed * (1.3 + k)), Math.cos(seed * (0.7 + k * 1.9)), Math.sin(seed * (2.1 + k * 0.6) + 1)).normalize());
-  const lean = Math.sin(seed * 0.9) * 0.2;
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const a = v.dot(ax[0]);
-    const b = v.dot(ax[1]);
-    const c = v.dot(ax[2]);
-    // 大形：两三个鼓包和凹进去的窝；中形：一道道棱
-    const big = Math.sin(a * 6.5 + seed) * Math.sin(b * 5.5 + seed * 1.7) * 0.36 + Math.sin(c * 4.2 + seed * 0.4) * 0.17;
-    const ridge = (0.5 - Math.abs(Math.sin(a * 11 + b * 7 + seed * 2.1))) * 0.14;
-    v.multiplyScalar(1 + big + ridge);
-    const t = Math.min(1, Math.max(0, v.y + 0.5)); // 0 底 … 1 顶
-    const y = (v.y + 0.5) * st;
-    // 底下大、上面收，顶上往一边歪一点：石头是"坐"在地上的
-    const taper = 1.08 - 0.3 * t * t;
-    p.setXYZ(i, v.x * taper + lean * t * t, y, v.z * taper);
-  }
-  g.computeVertexNormals();
-  return g;
-}
+/** 一块山石（见 geo/rock.js）。st：高是宽的几倍（1.6 是立着的，1 上下是横卧的） */
+export const taihuStone = rockGeometry;
 
 /** 一套八种石形：前三种是立石（别的景区也用），后面四种横卧、最后一种是瘦高的峰石 */
 export function rockSet(pieces) {

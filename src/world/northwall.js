@@ -1,6 +1,7 @@
 import { Builder } from './pieces.js';
 import * as THREE from 'three';
 import { yardWall, hall } from './jz/hall.js';
+import { WALLS, WATER_GATE } from './extent.js';
 
 /**
  * 圆明园的北墙（"北大墙"）：西起紫碧山房的西北角，东到福海北面。西部、北部、舍卫城一带、福海四个景区各搭自己地面上的那一段。
@@ -204,6 +205,48 @@ export const NORTH_X1 = -331;
 const JOIN = [-328, -115.5];
 /** 这段折墙两边几米（种树让开） */
 export const nearNorthEnd = (x, z, r = 4) => x > NORTH_X1 - r && x < JOIN[0] + r && z > northZ(NORTH_X1) - r && z < JOIN[1] + r;
+
+// ---------------------------------------------------------------- 一整圈
+/**
+ * 三园的园墙是连着的一整圈。各景区自己细搭了的几段（own：extent.js 里 WALLS 的名字；n = [x0, x1] 是自己那段北墙）不重复，其余的都由这里补上：
+ * 走线见 extent.js，盛时青砖，和北墙一样。今天只有复建的北墙还在。
+ */
+export const parkWallPart = (zone, own = [], n = null) => ({
+  name: 'parkwall',
+  build(pieces) {
+    const group = `${zone}pw`;
+    const region = `${zone}Pw`;
+    pieces.phase(group, 0.2, 0.55);
+    const b = new Builder(pieces, { mat: 'brick', group, fate: 'rise', region, seed: 9990 });
+    for (const [k, pts] of Object.entries(WALLS)) {
+      if (k === 'n' || own.includes(k)) continue;
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1];
+        const [bx, bz] = pts[i];
+        const m = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 22));
+        for (let j = 0; j < m; j++) {
+          const at = (t) => [ax + (bx - ax) * t, az + (bz - az) * t];
+          const [p, c, q] = [at(j / m), at((j + 0.5) / m), at((j + 1) / m)];
+          b.at({ y: Math.min(...[p, c, q].map((v) => pieces.groundY(...v))) - 0.15 }, (s) => yardWall(s, pieces, ...p, ...q, { ...PARK_WALL, group }));
+        }
+      }
+    }
+    // 绮春园南头的河从墙底下流出去：两头石垛，水里一排木栅（样子推定）
+    const [gx0, gx1, gz] = WATER_GATE;
+    const o = { group, plain: true };
+    for (const x of [gx0, gx1]) b.box(2, 6.4, 2, { x, y: -2.2, z: gz, mat: 'stone', ...o });
+    for (let x = gx0 + 1.6; x < gx1 - 1; x += 1.3) b.box(0.22, 4.2, 0.22, { x, y: -2.4, z: gz, mat: 'wood', ...o });
+    for (const y of [0.35, 1.4]) b.box(gx1 - gx0 - 2, 0.16, 0.12, { x: (gx0 + gx1) / 2, y, z: gz, mat: 'wood', ...o });
+    // 别的景区里的那几段北墙
+    const w = { group: `${zone}pn`, region };
+    const N0 = WALLS.n[0][0] - 0.4;
+    if (!n) northWall(pieces, N0, NORTH_X1, w);
+    else {
+      if (n[0] > N0 + 1) northWall(pieces, N0, n[0], w);
+      if (n[1] < NORTH_X1 - 1) northWall(pieces, n[1], NORTH_X1, w);
+    }
+  },
+});
 export function northEnd(pieces, { group, region, seed = 9970, phase = [0.2, 0.55] }) {
   pieces.phase(group, ...phase);
   const b = new Builder(pieces, { mat: 'brick', group, fate: 'rise', region, seed });

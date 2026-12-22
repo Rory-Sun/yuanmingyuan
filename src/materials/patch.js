@@ -169,6 +169,27 @@ float yStreakN = texture2D( uDetail, vec2( dot( vYWorldPos.xz, vec2( 0.71, 0.71 
 float yStreak = smoothstep( 0.5, 0.8, yStreakN ) * ( 1.0 - yUp ) * uYWeatherP.z;
 float yTop = yUp * smoothstep( 0.3 - yDirt * 0.2, 0.65, yDet.b * 0.6 + yMac * 0.4 ) * uYWeatherP.y * ( 1.0 + yDirt );
 float yAge = min( 1.0, max( uWeather, yKeep ) * uYWeatherP.x * ( 1.0 + yDirt * 0.5 ) );
+#ifdef Y_ROCK
+{
+  // 山石的皴：雨水顺着石面往下淌，几百年冲出一道道竖沟；沟里积灰发黑，棱上发白；裂缝是细黑线；有的地方返铁锈，朝天的面落土长苔
+  vec3 rP = vYLocalPos * vec3( 1.0, 0.3, 1.0 );
+  vec2 rUv = yW.x > max( yW.y, yW.z ) ? rP.zy : ( yW.z > yW.y ? rP.xy : vYLocalPos.xz );
+  float rFar = smoothstep( 40.0, 140.0, length( vViewPosition ) );
+  vec4 r1 = texture2D( uDetail, rUv * 0.95 );
+  vec4 r2 = texture2D( uDetail, rUv * 2.7 + 0.37 );
+  vec4 r3 = texture2D( uDetail, rUv.yx * vec2( 2.1, 6.3 ) + 0.71 );
+  float rH = r1.b * 0.46 + r2.b * 0.32 + r3.b * 0.22;
+  float rW = fwidth( rH );
+  float rCr = ( 1.0 - smoothstep( 0.0, 0.045 + rW, abs( r1.b * 0.6 + r2.b * 0.22 + r3.b * 0.18 - 0.47 ) ) ) * ( 1.0 - rFar ) / ( 1.0 + rW * 14.0 );
+  diffuseColor.rgb *= mix( 0.6, 1.16, smoothstep( 0.28, 0.72, rH ) );
+  diffuseColor.rgb *= 1.0 - 0.45 * rCr;
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.22, 1.0, 0.74 ), smoothstep( 0.5, 0.72, yMac ) * 0.55 );
+  float rTop = clamp( vYWorldNrm.y, 0.0, 1.0 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.115, 0.118, 0.064 ) * ( 0.7 + 0.7 * yDet.b ), smoothstep( 0.5, 1.0, rTop + ( yMac - 0.5 ) * 0.9 ) * 0.55 );
+  vec3 rG = vec3( ( r1.r - 0.5 ) * 2.2 + ( r2.r - 0.5 ) * 1.6, ( r1.g - 0.5 ) * 0.7 + ( r2.g - 0.5 ) * 0.5, 0.0 );
+  yGrad += yW.x > max( yW.y, yW.z ) ? vec3( 0.0, rG.y, rG.x ) : ( yW.z > yW.y ? rG : vec3( rG.x, 0.0, rG.y ) );
+}
+#endif
 vec3 yBase = diffuseColor.rgb;
 vec3 yAged = yBase * uYAgeTint;
 float yPatN = texture2D( uDetail, yPm.yx * 1.7 + 0.31 ).b * yW.z + texture2D( uDetail, yPm.zx * 1.7 + 0.31 ).b * yW.y + texture2D( uDetail, yPm.yz * 1.7 + 0.31 ).b * yW.x;
@@ -478,6 +499,7 @@ export function patchSurface(mat, opts = {}) {
     reliefShade: 0.42,
     leafy: 0, // > 0：表面贴一层小叶（绿篱、整形树），数值为每米平铺次数
     lived: null, // 落成之后的样子：{ tone 整体深浅, tint 本色, cloud 云纹, grime 使用痕迹, block 块间色差, floors 两层地面标高 }
+    rock: false, // 山石：竖向的雨水沟、裂纹、锈斑、顶面的苔
     ashlar: null, // [一皮石高, 一块石长]：给整件的大构件划出错缝的石块
     bronze: null, // { verdigris 铜绿的多少, patina 包浆的深浅, red 红铜, fur 錾刻的毛发细纹 }：几何体需带 aBake（Blender 雕像才有）
     tileEdge: null, // [r, g, b, 宽]：瓦面的剪边（边色 / 本色，线性空间），只配 uvMode 'tile'
@@ -517,6 +539,7 @@ export function patchSurface(mat, opts = {}) {
     mat.defines = { ...(mat.defines || {}), Y_TILE_EDGE: 1 };
     uniforms.uYTileEdge = { value: new THREE.Vector4(...o.tileEdge) };
   }
+  if (o.rock) mat.defines = { ...(mat.defines || {}), Y_ROCK: 1 };
   if (o.ashlar) {
     mat.defines = { ...(mat.defines || {}), Y_ASHLAR: 1 };
     uniforms.uYAshlar = { value: new THREE.Vector2(...o.ashlar) };
@@ -542,7 +565,7 @@ export function patchSurface(mat, opts = {}) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
   };
-  mat.customProgramCacheKey = () => 'ymy-surface-3' + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '') + (o.tileEdge ? '-edge' : '');
+  mat.customProgramCacheKey = () => 'ymy-surface-3' + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.rock ? '-rock' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '') + (o.tileEdge ? '-edge' : '');
   return mat;
 }
 

@@ -29,8 +29,8 @@ export const ENV_KEYS = {
     envIntensity: 1.22, exposure: 0.68,
     bloomThreshold: 3.6, bloomStrength: 0.2,
     fogDensity: 0.003, fogMul: 0.9,
-    ground: [0.03, 0.026, 0.016], envDesat: 0,
-    sat: 1.1, con: 1.21, tint: [1.035, 1.0, 0.95], lift: [0.006, 0.008, 0.016], vig: 0.4, grain: 0.03,
+    ground: [0.03, 0.026, 0.016], envDesat: 0.42,
+    sat: 1.1, con: 1.21, tint: [1.035, 1.0, 0.95], lift: [0.007, 0.007, 0.009], vig: 0.4, grain: 0.03,
   },
   restored: {
     az: 216, el: 40,

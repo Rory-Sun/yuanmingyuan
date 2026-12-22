@@ -291,7 +291,7 @@ const KEYS_ZB = rise4([-2075, 34, 190], [-2075, 6, 80]); // 宫门外起
 const KEYS_ZY = rise4([-1960, 30, 1240], [-1958, 4, 1100]); // 藻园门外起，顺着甬路往北
 const KEYS_DG = rise4([-1377, 30, 1405], [-1377, 5, 1300], 0.45); // 扇面湖南岸起
 const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzdt: KEYS_DT, jzdg: KEYS_DG, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xbzb: KEYS_ZB, xbzy: KEYS_ZY, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ, sw: KEYS_SWC, swsc: KEYS_SWC, swtl: KEYS_TLY, swmm: KEYS_MMJ, swzs: KEYS_ZSL, swxf: KEYS_XFX, swkr: KEYS_KRD, swqy: KEYS_QY, swyy: KEYS_YY, swby: KEYS_BY, qc: KEYS_QC_QCGM, qcgm: KEYS_QC_QCGM, qcfc: KEYS_QC_FCT, qczj: KEYS_QC_ZJS, qcjb: KEYS_QC_JBT, qctx: KEYS_QC_CQ, qchq: KEYS_QC_HQG, qcfl: KEYS_QC_FLZ, qczs: KEYS_QC_ZSYL, qccz: KEYS_QC_CZZ, qcsy: KEYS_QC_SYSS, qcqx: KEYS_QC_QXZ, qchh: KEYS_QC_HHL, qccx: KEYS_QC_CXT };
-const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, dtsc: KEYS_DT, dgm: KEYS_DG, zbsf: KEYS_ZB, zyuan: KEYS_ZY, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ, swc: KEYS_SWC, tly: KEYS_TLY, mmj: KEYS_MMJ, zslt: KEYS_ZSL, xfxs: KEYS_XFX, krdg: KEYS_KRD, qyfh: KEYS_QY, yyyf: KEYS_YY, bysc: KEYS_BY, qcgm: KEYS_QC_QCGM, fct: KEYS_QC_FCT, zjs: KEYS_QC_ZJS, jbt: KEYS_QC_JBT, cq: KEYS_QC_CQ, hqg: KEYS_QC_HQG, flz: KEYS_QC_FLZ, zsyl: KEYS_QC_ZSYL, czz: KEYS_QC_CZZ, syss: KEYS_QC_SYSS, qxz: KEYS_QC_QXZ, hhl: KEYS_QC_HHL, cxt: KEYS_QC_CXT };
+export const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, dtsc: KEYS_DT, dgm: KEYS_DG, zbsf: KEYS_ZB, zyuan: KEYS_ZY, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ, swc: KEYS_SWC, tly: KEYS_TLY, mmj: KEYS_MMJ, zslt: KEYS_ZSL, xfxs: KEYS_XFX, krdg: KEYS_KRD, qyfh: KEYS_QY, yyyf: KEYS_YY, bysc: KEYS_BY, qcgm: KEYS_QC_QCGM, fct: KEYS_QC_FCT, zjs: KEYS_QC_ZJS, jbt: KEYS_QC_JBT, cq: KEYS_QC_CQ, hqg: KEYS_QC_HQG, flz: KEYS_QC_FLZ, zsyl: KEYS_QC_ZSYL, czz: KEYS_QC_CZZ, syss: KEYS_QC_SYSS, qxz: KEYS_QC_QXZ, hhl: KEYS_QC_HHL, cxt: KEYS_QC_CXT };
 
 // 飞行时要从上面越过去的东西：[x0, x1, z0, z1, 要保证的高度, 院子]（已含几米余量）。
 // 机位之间是直线飞的，只在中途抬高一些；从大水法飞去海晏堂，直线正好穿过海晏堂的二层和两院之间那排十几米高的树。
@@ -304,13 +304,14 @@ const OBSTACLES = [
   [-1443, -1311, 1110, 1130, 21, true], // 寿山和山上的松（北边让开两米：九州清晏的机位站在山脚的湖岸上）
   [-1466, -1428, 1128, 1262, 18, true], // 正大光明院子西半的树（今天是自生的林子）
   [-1326, -1288, 1128, 1262, 18, true], // 正大光明院子东半的树
-  [-1494, -1440, 1095, 1200, 18, true], // 长春仙馆东岸到正大光明西墙之间的树
-  [-1482, -1432, 1055, 1112, 17, true], // 前湖西岸的树（两个时代都有，十四米上下）
+  [-1494, -1440, 1095, 1200, 25, true], // 长春仙馆东岸到正大光明西墙之间的土山和树
+  [-1482, -1432, 1055, 1112, 25, true], // 前湖西岸的土山和树（两个时代都有，树十四米上下）
+  [-1130, -1050, 940, 1016, 26, true], // 洞天深处北面的土山和树
   [-1495, -1259, 936, 1040, 17, true], // 九州清晏岛上的院落（今天岛上自生的树有十五六米）
   [-1592, -1498, 1104, 1162, 17, true], // 长春仙馆岛上的院落（亭桥、院里的树约 10 米）
   [-1292, -1130, 1038, 1188, 18, true], // 勤政亲贤（富春楼、静鉴阁两层约 13 米，院里的树 10 米上下）
   [-1240, -1120, 1008, 1036, 22, true], // 勤政亲贤北面的土山和山上的树
-  [-1537, -1217, 1290, 1412, 18, true], // 大宫门一区（今天是林子，十几米高）
+  [-1537, -1217, 1282, 1412, 22, true], // 大宫门一区（今天是林子，十几米高，站在土山上）
   [-1570, -1480, 1185, 1290, 18, true], // 长春仙馆南岸到大宫门西段之间的树：从大宫门往长春仙馆飞时抬高
   [-1108, -935, 1016, 1160, 18, true], // 洞天深处（四所、书院；今天散着十几米高的树）
   [-1340, -1290, 1060, 1128, 19, true], // 正大光明东墙外到勤政亲贤西路土山之间的树：从洞天深处往西飞时抬高
@@ -333,9 +334,8 @@ const OBSTACLES = [
   [-332, -230, 106, 152, 27, true], // 法慧寺、琉璃塔（塔高约二十三米半）
   [-216, -176, 96, 172, 15, true], // 宝相寺两座阁
   [150, 256, 660, 830, 16, true], // 宫门、澹怀堂、朝房
-  // 长春园几片成片的林子（今天十几米高）：机位之间低空横穿时抬高
-  [-128, -44, 336, 472, 18], // 西湖、含经堂之间的长堤和小岛
-  [-242, -104, 498, 646, 18], // 思永斋那座岛
+  // 长春园的湖岸、岛上都是土山和林子：中途从树顶上过
+  [-330, 520, 150, 826, 26, true],
   [-302, -186, 148, 196, 18, true], // 西湖北岸（琉璃塔机位在林子边上，进出时直上直下）
   [-22, 152, 560, 660, 20, true], // 含经堂南面到南湖（毡帐的机位在这里面：进出直上直下）
   // 圆明园西部景区
@@ -349,12 +349,10 @@ const OBSTACLES = [
   [-1820, -1716, 206, 300, 16, true], // 汇芳书院
   [-2140, -2000, 26, 126, 26, true], // 紫碧山房（山高十三米，山顶亭子再六米；霁华楼两层）
   [-2020, -1890, 1030, 1210, 17, true], // 藻园（船坞、粹藻楼两层）
-  [-1310, -966, 66, 608, 19, true], // 舍卫城一带：同下
-  [-960, 140, 786, 1566, 19, true], // 绮春园：公园这一半是成片的林子，学校里也有大树：同下
-  [-1700, -1255, 110, 635, 19, true], // 北部整片也是林子：同下
-  [-2155, -1618, -8, 1232, 19, true], // 西部整片都是林子（今天十五六米高），贴地的机位都在林子里：进出直上直下，中途从树顶上过
-  [258, 348, 322, 388, 18], // 东北湖和玉玲珑馆之间
-  [292, 472, 530, 606, 18], // 映清斋一带
+  [-1310, -966, 66, 720, 26, true], // 舍卫城一带：同下
+  [-960, 140, 786, 1566, 26, true], // 绮春园：公园这一半是成片的林子，学校里也有大树：同下
+  [-1700, -1255, 110, 635, 26, true], // 北部整片也是林子：同下
+  [-2155, -1618, -8, 1232, 26, true], // 西部整片都是林子（树十五六米高，站在四到六米的土山上），贴地的机位都在林子里：进出直上直下，中途从树顶上过
   [-332, -312, 600, 680, 16, true], // 得全阁一组（三座两层楼）
   [338, 412, 160, 276, 16, true], // 狮子林（延景楼、清閟阁两层，假山上的占峰亭）
   [HY.x - 10, HY.x + 7.5, HY.z - 27, HY.z + 27, 22], // 海晏堂正楼（屋脊约 18 米）

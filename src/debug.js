@@ -157,6 +157,62 @@ export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, zones, inBox }) {
     const q = new THREE.Quaternion();
     const s = new THREE.Vector3();
     const prevP = app.progress;
+    // 构件上万个，路径一小步一小步地走：先按 16 米一格登记每个构件的包围球，每一步只和路边那几个逐三角形求交
+    const CELL = 16;
+    const cellKey = (i, j) => (i + 4096) * 8192 + j + 4096;
+    const one = new THREE.Mesh();
+    const sph = new THREE.Sphere();
+    const broad = (solids) => {
+      const cells = new Map();
+      const items = [];
+      for (const o of solids) {
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, m4);
+          m4.premultiply(o.matrixWorld);
+          sph.copy(o.geometry.boundingSphere).applyMatrix4(m4);
+          const it = { o, i, x: sph.center.x, y: sph.center.y, z: sph.center.z, r: sph.radius, seen: 0 };
+          items.push(it);
+          const i1 = Math.floor((it.x + it.r) / CELL);
+          const j1 = Math.floor((it.z + it.r) / CELL);
+          for (let a = Math.floor((it.x - it.r) / CELL); a <= i1; a++) {
+            for (let b = Math.floor((it.z - it.r) / CELL); b <= j1; b++) {
+              const k = cellKey(a, b);
+              if (!cells.has(k)) cells.set(k, []);
+              cells.get(k).push(it);
+            }
+          }
+        }
+      }
+      let stamp = 0;
+      return (from, dir, len) => {
+        stamp++;
+        const ex = from.x + dir.x * len;
+        const ez = from.z + dir.z * len;
+        const hits = [];
+        const i1 = Math.floor(Math.max(from.x, ex) / CELL);
+        const j1 = Math.floor(Math.max(from.z, ez) / CELL);
+        for (let a = Math.floor(Math.min(from.x, ex) / CELL); a <= i1; a++) {
+          for (let b = Math.floor(Math.min(from.z, ez) / CELL); b <= j1; b++) {
+            for (const it of cells.get(cellKey(a, b)) || []) {
+              if (it.seen === stamp) continue;
+              it.seen = stamp;
+              const dx = it.x - from.x;
+              const dy = it.y - from.y;
+              const dz = it.z - from.z;
+              const t = Math.min(len, Math.max(0, dx * dir.x + dy * dir.y + dz * dir.z));
+              if ((dx - dir.x * t) ** 2 + (dy - dir.y * t) ** 2 + (dz - dir.z * t) ** 2 > it.r * it.r) continue;
+              it.o.getMatrixAt(it.i, m4);
+              one.geometry = it.o.geometry;
+              one.material = it.o.material;
+              one.matrixWorld.multiplyMatrices(it.o.matrixWorld, m4);
+              one.raycast(ray, hits);
+            }
+          }
+        }
+        return hits.sort((a, b) => a.distance - b.distance);
+      };
+    };
     for (const P of [0, 1]) {
       app.setProgress(P);
       app.scene.updateMatrixWorld(true);
@@ -178,6 +234,7 @@ export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, zones, inBox }) {
           grid.get(k).push([p.x, p.y, p.z, s.x]);
         }
       });
+      const near = broad(solids);
       const treeHit = (x, y, z) => {
         const gx = Math.floor(x / 20);
         const gz = Math.floor(z / 20);
@@ -227,7 +284,7 @@ export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, zones, inBox }) {
             if (hit) break;
             ray.set(prev, dir);
             ray.far = len;
-            const h = ray.intersectObjects(solids, false);
+            const h = near(prev, dir, len);
             if (h.length) hit = ['solid', h[0].point.x, h[0].point.y, h[0].point.z];
           }
           if (hit) out.hits.push([P, a.id, b.id, hit[0], ...hit.slice(1).map((v) => Math.round(v))]);

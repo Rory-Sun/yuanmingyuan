@@ -1,5 +1,5 @@
 import { RNG } from '../../lib/rng.js';
-import { createNoise2D } from '../../lib/noise.js';
+import { createGrove } from '../grove.js';
 import { capsuleTest } from '../../lib/capsules.js';
 import { C, inBox } from './layout.js';
 import { viewPoints } from '../../core/director.js';
@@ -47,7 +47,7 @@ const inPoly = (poly, x, z) => {
  * 盛时：湖边柳，土山上松和杂树，院里零星几株松。具体哪里有哪一棵树，没有任何记录 —— 全是按一般的意思布的。
  */
 export function plantCy(add, ground) {
-  const density = createNoise2D(7717);
+  const grove = createGrove(7717, ground);
   const clear = flightCorridors();
   let fixed = false;
   const inR = (x, z) => (r) => (typeof r[0] === 'number' ? x > r[0] && x < r[2] && z > r[1] && z < r[3] : inPoly(r, x, z));
@@ -64,10 +64,12 @@ export function plantCy(add, ground) {
     return true;
   };
   const mixed = (x, z, rng, life, lo = 8, hi = 15, far = false) => {
-    const q = rng.next();
-    if (q < 0.62) return put('broadleaf', x, z, rng.range(lo, hi), life, rng, rng.range(0.35, 1), far);
-    if (q < 0.86) return put('pine', x, z, rng.range(lo, hi - 1), life, rng, 0, far);
-    return put('cypress', x, z, rng.range(lo - 1, hi - 3), life, rng, 0, far);
+    if (!grove.room(x, z, 3.4)) return false;
+    const kind = grove.kind(x, z, rng);
+    const h = kind === 'broadleaf' ? rng.range(lo, hi) : kind === 'pine' ? rng.range(lo, hi - 1) : rng.range(lo - 1, hi - 3);
+    if (!put(kind, x, z, h, life, rng, kind === 'broadleaf' ? rng.range(0.35, 1) : 0, far)) return false;
+    grove.take(x, z);
+    return true;
   };
   const P = C.patch;
   const nearWater = (x, z, r) => Math.min(ground.landAt(x + r, z), ground.landAt(x - r, z), ground.landAt(x, z + r), ground.landAt(x, z - r));
@@ -76,11 +78,11 @@ export function plantCy(add, ground) {
   const rng = new RNG(9001);
   let n = 0;
   for (let i = 0; i < 30000 && n < 2600; i++) {
-    const x = rng.range(P.x0 - 260, P.x1 + 260);
-    const z = rng.range(P.z0 - 260, P.z1 + 260);
+    const x = rng.range(P.x0 - 380, P.x1 + 380);
+    const z = rng.range(P.z0 - 380, P.z1 + 380);
     if (inBox(P, x, z)) continue;
-    const d = density.fbm(x * 0.012 + 5, z * 0.012 + 9, 256, 3, 0.5) * 0.5 + 0.5;
-    if (rng.next() > d * 1.3) continue;
+    const d = Math.max(P.x0 - x, x - P.x1, P.z0 - z, z - P.z1); // 离这一片的边多远
+    if (rng.next() > grove.outside(x, z, d)) continue;
     if (mixed(x, z, rng, [1, 1], 9, 16, true)) n++;
   }
   // ---- 湖边二十米以内：今天连成一线的柳和杂树；盛时稀一些（垂柳） ----
@@ -89,22 +91,22 @@ export function plantCy(add, ground) {
     const x = r2.range(P.x0, P.x1);
     const z = r2.range(P.z0, P.z1);
     if (nearWater(x, z, 16) > 0.5) continue;
-    const today = r2.chance(0.8);
-    const then = r2.chance(0.4);
-    if (!today && !then) continue;
-    put(nearWater(x, z, 9) > 0.5 ? 'broadleaf' : 'willow', x, z, r2.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r2, r2.range(0.3, 0.9));
+    const [now, was] = grove.shore(x, z);
+    const today = r2.next() < now;
+    const then = r2.next() < was;
+    if ((!today && !then) || !grove.room(x, z, 3)) continue;
+    if (put(nearWater(x, z, 9) > 0.5 ? 'broadleaf' : 'willow', x, z, r2.range(8, 14), [today ? 1 : 0, then ? 1 : 0], r2, r2.range(0.3, 0.9))) grove.take(x, z);
   }
   // ---- 岸上：今天是成片的林子；盛时是土山上的松和杂树，稀得多 ----
   const r3 = new RNG(9003);
-  let n3 = 0;
-  for (let i = 0; i < 40000 && n3 < 4200; i++) {
+  for (let i = ((P.x1 - P.x0) * (P.z1 - P.z0)) / 12; i > 0; i--) {
     const x = r3.range(P.x0, P.x1);
     const z = r3.range(P.z0, P.z1);
     if (nearWater(x, z, 16) < 0.5) continue;
-    const d = density.fbm(x * 0.02 + 2, z * 0.02 + 7, 256, 3, 0.5) * 0.5 + 0.5;
-    if (r3.next() > 0.45 + d * 0.7) continue;
-    const then = r3.chance(0.3);
-    if (mixed(x, z, r3, [1, then ? 1 : 0], 9, 16)) n3++;
+    const [now, was] = grove.land(x, z);
+    const today = r3.next() < now;
+    const then = r3.next() < was;
+    if (today || then) mixed(x, z, r3, [today ? 1 : 0, then ? 1 : 0], 9, 16);
   }
   fixed = true;
   // ---- 盛时院里的几株松 ----

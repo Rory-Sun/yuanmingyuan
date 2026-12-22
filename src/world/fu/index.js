@@ -13,7 +13,9 @@ import { fanghu } from './fanghu.js';
 import { lotus } from './lotus.js';
 import { scenes } from './scenes.js';
 import { boats } from './boats.js';
-import { northWallPart, eastWallPart, northEnd, xylOuterWall, NE_CORNER, NORTH_X1 } from '../northwall.js';
+import { northWallPart, eastWallPart, parkWallPart, northEnd, xylOuterWall, NE_CORNER, NORTH_X1 } from '../northwall.js';
+import { hillRocksPart } from '../hillrocks.js';
+import hillData from '../../assets/hills/fu.bin?inline';
 
 // 东墙外面：西洋楼最西一院（谐奇趣、黄花阵）的红墙，从福海这边越过园墙望得见；院里的房子不在这一景区里，没有搭
 const xylOutside = {
@@ -42,8 +44,9 @@ export async function buildFu({ textures, materials, mainGround, vegetation, fou
     shore, penglai, fanghu, scenes, boats, lotus,
     // 园墙：北墙一直到东北角，东墙从东北角到福海南头（northwall.js）
     northWallPart('northwall', -1038, NORTH_X1 + 0.35, { group: 'funw', region: 'fuNw', seed: 4811 }),
-    eastWallPart('eastwall', NE_CORNER[1] - 0.35, F.patch.z1, { group: 'fuew', region: 'fuEw', seed: 4812 }),
+    eastWallPart('eastwall', NE_CORNER[1] - 0.35, 822.3, { group: 'fuew', region: 'fuEw', seed: 4812 }),
     xylOutside,
+    parkWallPart('fu', ['e'], [-1038, NORTH_X1]), hillRocksPart('fu', F.patch),
   ];
   // 离湖心这一片（连湖岸各景）多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: F.cx, z: 330, hx: 300, hz: 440 };
@@ -56,7 +59,9 @@ export async function buildFu({ textures, materials, mainGround, vegetation, fou
     waters: F.waters,
     lands: F.lands,
     hills: F.hills,
+    hillData,
     bedY: F.bedY,
+    waterY: F.waterY,
     farDist: outside,
     farR: [120, 380],
     wood: `float gAx = length( max( abs( gp - ${glslBox} ) - vec2( ${BX.hx.toFixed(1)}, ${BX.hz.toFixed(1)} ), 0.0 ) ) + 40.0;`,

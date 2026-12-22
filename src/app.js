@@ -28,6 +28,7 @@ import { buildXieqiqu } from './world/xieqiqu.js';
 import { buildXianfa } from './world/xianfa.js';
 import { Fountain, setupFountain } from './world/fountain.js';
 import { createVegetation } from './world/vegetation.js';
+import { createWestHills } from './world/westhills.js';
 import { buildJz } from './world/jz/index.js';
 import { warmMaskWorker, prefetchLand } from './world/jz/ground.js';
 import { J, inBox } from './world/jz/layout.js';
@@ -142,6 +143,7 @@ const ambience = new Ambience();
 // ---------- 搭建世界 ----------
 stage('材质');
 await say('垒石筑台');
+scene.add(createWestHills());
 const baseChildren = new Set(scene.children); // 天空、太阳这些两个景区共用的东西
 const ground = createGround(scene, textures);
 const pieces = new Pieces({ groundY: ground.groundY, seed: 20241 });
@@ -504,7 +506,7 @@ function ensureZone(key, label, build, hide) {
     z.stats.ms.等地面 = Math.round(performance.now() - tw);
     renderer.initTexture(z.ground.uniforms.uGMask.value); // 地面遮罩先交给显卡（等编译的这一会儿它在后台上传、做 mipmap）
     scene.add(z.group);
-    reflection.hide(z.water, ...z.small, ...(z.inland || []));
+    reflection.hide(z.water, z.ground.meadow, ...z.small, ...(z.inland || []));
     z.setProgress(progress);
     zoneA.visible = false;
     for (const other of hide()) if (other) other.group.visible = false;

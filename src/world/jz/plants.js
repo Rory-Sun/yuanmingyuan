@@ -1,5 +1,6 @@
 import { RNG } from '../../lib/rng.js';
 import { createNoise2D } from '../../lib/noise.js';
+import { createGrove } from '../grove.js';
 import { capsuleTest } from '../../lib/capsules.js';
 import { J, inBox } from './layout.js';
 import { JZ } from './jiuzhou.js';
@@ -49,6 +50,7 @@ function flightCorridors() {
  */
 export function plantJz(add, ground) {
   const density = createNoise2D(5519);
+  const grove = createGrove(5519, ground);
   const X = J.x;
   const I = J.island;
   const S = J.shou;
@@ -61,10 +63,12 @@ export function plantJz(add, ground) {
     return true;
   };
   const mixed = (x, z, rng, life, lo = 8, hi = 15, far = false) => {
-    const q = rng.next();
-    if (q < 0.62) return put('broadleaf', x, z, rng.range(lo, hi), life, rng, rng.range(0.35, 1), far);
-    if (q < 0.86) return put('pine', x, z, rng.range(lo, hi - 1), life, rng, 0, far);
-    return put('cypress', x, z, rng.range(lo - 1, hi - 3), life, rng, 0, far);
+    if (!grove.room(x, z, 3.4)) return false;
+    const kind = grove.kind(x, z, rng);
+    const h = kind === 'broadleaf' ? rng.range(lo, hi) : kind === 'pine' ? rng.range(lo, hi - 1) : rng.range(lo - 1, hi - 3);
+    if (!put(kind, x, z, h, life, rng, kind === 'broadleaf' ? rng.range(0.35, 1) : 0, far)) return false;
+    grove.take(x, z);
+    return true;
   };
   // 后湖各岛上院子的范围
   const inIsle = (x, z) => ISLANDS.some(({ box: [x0, z0, x1, z1] }) => x > x0 && x < x1 && z > z0 && z < z1);
@@ -74,21 +78,23 @@ export function plantJz(add, ground) {
   // ---- 四周的林带：两个时代都在 ----
   const rng = new RNG(7001);
   let n = 0;
-  for (let i = 0; i < 12000 && n < 1500; i++) {
-    const x = X + rng.range(-520, 520);
-    const z = rng.range(560, 1500);
+  const P = J.patch;
+  for (let i = 0; i < 90000 && n < 3000; i++) {
+    const x = X + rng.range(-640, 640);
+    const z = rng.range(430, 1620);
     const dx = Math.abs(x - X);
     if (onIsland(x, z) || inCourt(x, z)) continue;
     if (inIsle(x, z)) continue; // 后湖各岛的院子：下面单独布
     if (inBox(J.cc, x, z) || inBox(J.qz, x, z) || inBox(J.dtBox, x, z)) continue; // 两侧两组、洞天深处：下面单独布
     if (dx < 150 && z > 925 && z < 1128) continue; // 前湖两岸和寿山：下面单独布
-    const d = density.fbm(x * 0.012 + 5, z * 0.012 + 9, 256, 3, 0.5) * 0.5 + 0.5;
-    // 靠近湖和院子的地方密一些：从水面望出去，岸上应当是连成一线的树
-    const near = dx < 230 && z > 640 && z < 1330 ? 1.5 : 1;
-    if (rng.next() > d * 1.25 * near) continue;
+    const out = Math.max(P.x0 - x, x - P.x1, P.z0 - z, z - P.z1);
+    const [now, was] = out > 0 ? Array(2).fill(grove.outside(x, z, out) * 0.12) : grove.land(x, z);
+    const today = rng.next() < now;
+    const then = out > 0 ? today : rng.next() < was;
+    if (!today && !then) continue;
     const far = dx > 260 || z < 760 || z > 1330;
     const gate = inBox(J.dg, x, z); // 大宫门一区：盛时是门、朝房、广场和扇面湖，不长树；今天是林子
-    if (mixed(x, z, rng, [1, gate ? 0 : 1], 9, 16, far)) n++;
+    if (mixed(x, z, rng, [today ? 1 : 0, then && !gate ? 1 : 0], 9, 16, far)) n++;
   }
 
   // ---- 后湖四岸：沿岸一圈树，隔水望过去是连成一线的 ----
@@ -105,16 +111,20 @@ export function plantJz(add, ground) {
 
   // ---- 寿山：松。两个时代都有（今天山还在，上面是杂树）----
   const r2 = new RNG(7002);
-  for (let i = 0; i < 70; i++) {
+  const stops = capsuleTest([...viewPoints('jz').flat(), ...SPOT_CAMS].map((p) => [p, p, 9]));
+  fixed = true;
+  for (let i = 0; i < 85; i++) {
     const u = r2.range(-1, 1);
     const v = r2.range(-1, 1);
     if (u * u + v * v > 0.92) continue;
     const x = S.x + u * S.rx;
     const z = S.z + v * S.rz;
+    if (stops(x, z) || v > 0.72) continue; // 殿后一面是石壁
     const tall = r2.range(7, 12);
     if (r2.chance(0.7)) put('pine', x, z, tall, [1, 1], r2);
     else put('broadleaf', x, z, tall, [1, 0], r2, r2.range(0.4, 1));
   }
+  fixed = false;
 
   // ---- 前湖两岸（湖与岛之间、湖的东西两边）：柳 ----
   const r3 = new RNG(7003);

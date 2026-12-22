@@ -4,6 +4,10 @@ import { groundMaterial, skirtGeometry } from '../ground.js';
 import { J } from './layout.js';
 import { maskKernel, composeMask, landBlur } from './maskwork.js';
 import { vertexNormals } from '../../geo/normals.js';
+import { hillMap } from '../hillmap.js';
+import { createMeadow } from '../meadow.js';
+import { markOutside } from '../extent.js';
+import hillData from '../../assets/hills/jz.bin?inline';
 
 const K = 4; // 遮罩每米几个像素
 const KL = K / 2; // 岸线图每米几个像素：岸线本来就要模糊开一米多，用一半的分辨率算就够了，模糊的开销少四分之三
@@ -29,7 +33,9 @@ export function createJzGround(parent, textures, mainUniforms, pave) {
     patch: J.patch,
     waters: J.waters,
     hills: J.hills,
+    hillData,
     bedY: J.bedY,
+    waterY: J.waterY,
     // 远处的地形：离中轴三五百米以外起伏起来
     farDist: axisDist,
     farR: [300, 560],
@@ -112,10 +118,11 @@ export function prefetchLand(Z) {
  *   patch  细网格和遮罩覆盖的范围 { x0, x1, z0, z1 }
  *   waters 水面：[x0, z0, x1, z1, 圆角] 圆角矩形 | { w, line } 一条河 | { poly } 多边形
  *   lands  画回陆地的形状（湖里的岛），格式同 waters
- *   hills  土山 [{ x, z, rx, rz, h }]；extra(x, z, noise) 另加的地形高度
+ *   hills  土山 [{ x, z, rx, rz, h }]；extra(x, z, noise) 另加的地形高度；hillData 隔开各景的土山（高度图，见 world/hillmap.js）
  *   farDist(x, z) 离景区中心多远，farR = [起, 满]：远处的地形从这个距离开始起伏
  *   wood / dist / key  地面着色器的两段 GLSL（见 ground.js 的 groundMaterial）和程序缓存键
  *   coarse 远处粗网格的中心 [x, z]
+ *   cobble 路边有碎石带（铺地和草坪两个通道都涂满的地方）
  *   track  一条踩出来的土道 [x0, z0, x1, z1]（画在地面上，只在盛时）
  */
 export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
@@ -256,8 +263,10 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
     return f * (hillNoise.fbm(x * 0.004 + 1.7, z * 0.004 + 4.2, 256, 4, 0.5) * 0.5 + 0.5) * 15;
   };
   const shou = Z.extra ? (x, z) => Z.extra(x, z, hillNoise) : () => 0;
+  const map = Z.hillData ? hillMap(Z.hillData, P) : null;
   const hills = (x, z) => {
-    let y = 0;
+    let y = map ? map(x, z) : 0;
+    if (y > 0.3) y *= 0.92 + 0.16 * (hillNoise.fbm(x * 0.11 + 5, z * 0.11 + 2, 256, 3, 0.5) * 0.5 + 0.5); // 坡面上的小起伏
     for (const H of Z.hills) {
       const d = Math.hypot((x - H.x) / H.rx, (z - H.z) / H.rz);
       if (d >= 1) continue;
@@ -277,10 +286,10 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
     uGMask: { value: mask },
     uGroundP: mainUniforms.uGroundP,
     uGRect: { value: new THREE.Vector4(P.x0, P.z0, 1 / w, 1 / h) },
-    uGFore: { value: -1e6 },
+    uGFore: { value: Z.cobble ? 1e6 : -1e6 }, // 有碎石边的路（买卖街）：打开那一段着色，前庭的斜墁石板仍然用不上
     uGAxis: { value: 0 },
     uGTrack: { value: new THREE.Vector4(...(Z.track || [0, 0, 0, 0])) },
-    uGPave: { value: new THREE.Vector3(0.25, 0.25, 0.24) }, // 城砖墁地：青砖是中灰，再亮从高处看就成了水泥地
+    uGPave: { value: new THREE.Vector3(0.254, 0.25, 0.231) }, // 城砖墁地：青砖是中灰，再亮从高处看就成了水泥地
     uGWater: { value: 1 },
   };
   const shaderOpts = { wood: Z.wood, dist: Z.dist, key: Z.key };
@@ -307,17 +316,44 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   const nx = Math.round(w / STEP);
   const nz = Math.round(h / STEP);
   // 最外一圈顶点往下压 0.6 米，扎到粗网格底下：粗网格在边界上比细网格低一点（见上），两层之间那道缝里会露出一线被细网格遮了阴影的地面
-  const fine = gridGeometry(P.x0, P.z0, w, h, nx, nz, (x, z) => groundY(x, z) - (x < P.x0 + 0.5 || x > P.x1 - 0.5 || z < P.z0 + 0.5 || z > P.z1 - 0.5 ? 0.6 : 0));
+  // 两米一格的网格切不出弯弯的水边（岸线成了锯齿）：离水线不到一米的顶点挪到水线上，岸线就是一段段顺着弯的折线
+  const aW = 0.12 + 0.5 * (0.5 - Math.sin(Math.asin((2 * Z.waterY) / Z.bedY - 1) / 3)); // 地面正好落到水面那么低的地方，遮罩是多少（把 groundY 反过来解）
+  const nudge = (x, z) => {
+    if (x < P.x0 + 3 || x > P.x1 - 3 || z < P.z0 + 3 || z > P.z1 - 3) return null;
+    let a = landAt(x, z);
+    if (a < 0.03 || a > 0.97) return null;
+    let px = x;
+    let pz = z;
+    for (let k = 0; k < 2; k++) {
+      const gx = (landAt(px + 0.6, pz) - landAt(px - 0.6, pz)) / 1.2;
+      const gz = (landAt(px, pz + 0.6) - landAt(px, pz - 0.6)) / 1.2;
+      const g2 = gx * gx + gz * gz;
+      if (g2 < 0.0025) return null;
+      // 窄溪：水里的顶点不挪 —— 两岸各挪一个，中间就没有顶点沉到河底，溪上会横出一道道坎
+      if (k === 0 && a < aW) {
+        const s = 2.4 / Math.sqrt(g2);
+        if (landAt(x - gx * s, z - gz * s) > a) return null;
+      }
+      px += ((aW - a) * gx) / g2;
+      pz += ((aW - a) * gz) / g2;
+      if (Math.abs(px - x) > STEP * 0.49 || Math.abs(pz - z) > STEP * 0.49) return null;
+      a = landAt(px, pz);
+    }
+    return [px, pz];
+  };
+  const fine = gridGeometry(P.x0, P.z0, w, h, nx, nz, (x, z) => groundY(x, z) - (x < P.x0 + 0.5 || x > P.x1 - 0.5 || z < P.z0 + 0.5 || z > P.z1 - 0.5 ? 0.6 : 0), [], [], nudge);
   lap('地形');
   const patch = new THREE.Mesh(fine, material);
   patch.receiveShadow = true;
   patch.castShadow = true;
   patch.matrixAutoUpdate = false;
   parent.add(patch);
+  const meadow = createMeadow(parent, { fine, nx, nz, uniforms, dist: Z.dist, key: Z.key }); // 脚下的真草
+  lap('草');
 
   // 同一种地面、但不画湖床：盖在今天已经填平的河道上（月牙河），颜色和四周的地连成一片
   const fillMaterial = () => groundMaterial({ ...uniforms, uGWater: { value: 0 } }, shaderOpts);
-  return { ground, patch, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial, ms, ready };
+  return { ground, patch, meadow, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial, ms, ready };
 }
 
 // 常驻的后台线程：代码就是 maskKernel 的源码（见 maskwork.js），外加收发消息的几行。
@@ -409,8 +445,8 @@ function inWorker(job, transfer, local) {
  * 顶点、三角形的排法和 uv 都和 three 的 PlaneGeometry 转平（rotateX(-π/2)）以后一样，法线同 computeVertexNormals。
  * 直接写进类型化数组：PlaneGeometry 先建平面、再转平、再平移、再算法线，十几万个顶点光这几步就要三百毫秒
  */
-/** snapX / snapZ：离得最近的那条格线挪到这些坐标上 */
-function gridGeometry(x0, z0, w, h, nx, nz, heightAt, snapX = [], snapZ = []) {
+/** snapX / snapZ：离得最近的那条格线挪到这些坐标上；nudge(x, z)：把个别顶点挪到别处，返回新的 [x, z] 或 null */
+function gridGeometry(x0, z0, w, h, nx, nz, heightAt, snapX = [], snapZ = [], nudge = null) {
   const gx = nx + 1;
   const gz = nz + 1;
   const n = gx * gz;
@@ -426,9 +462,10 @@ function gridGeometry(x0, z0, w, h, nx, nz, heightAt, snapX = [], snapZ = []) {
     const z = zs[iz];
     for (let ix = 0; ix < gx; ix++, o += 3, u += 2) {
       const x = xs[ix];
-      pos[o] = x;
-      pos[o + 1] = heightAt(x, z);
-      pos[o + 2] = z;
+      const q = nudge && nudge(x, z);
+      pos[o] = q ? q[0] : x;
+      pos[o + 1] = q ? heightAt(q[0], q[1]) : heightAt(x, z);
+      pos[o + 2] = q ? q[1] : z;
       uv[u] = ix / nx;
       uv[u + 1] = 1 - iz / nz;
     }
@@ -453,7 +490,7 @@ function gridGeometry(x0, z0, w, h, nx, nz, heightAt, snapX = [], snapZ = []) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(vertexNormals(pos, idx), 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return g;
+  return markOutside(g);
 }
 
 /** 水面：一整片平面，湖床以外的部分压在地面底下看不见 */

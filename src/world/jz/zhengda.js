@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { J } from './layout.js';
 import { hall, platform, yardWall } from './hall.js';
+import { RNG } from '../../lib/rng.js';
+import { cliffGeometry, rockGeometry, spireGeometry } from '../../geo/rock.js';
 
 /**
  * 正大光明一组：出入贤良门 → 月牙河 → 院子 → 正大光明殿（带月台）→ 殿后的寿山。
@@ -21,26 +23,6 @@ export const ZD = {
   wallX: 84,
 };
 J.waters.push({ line: ZD.moat, w: ZD.moatW });
-
-/** 一块竖着的笋石 */
-function sunStone(seed) {
-  const g = new THREE.IcosahedronGeometry(0.5, 2);
-  const p = g.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const n = Math.sin(v.x * 9 + seed) * Math.sin(v.y * 7 + seed * 1.3) * Math.sin(v.z * 8 + seed * 0.7);
-    const t = v.y + 0.5; // 0..1 自下而上
-    const taper = 0.55 + 0.6 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.1));
-    v.x *= taper * (1 + n * 0.5);
-    v.z *= taper * 0.7 * (1 - n * 0.4);
-    v.y = t;
-    p.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.deleteAttribute('uv');
-  g.computeVertexNormals();
-  return g;
-}
 
 /** 木栏杆：望柱 + 上下两道横木，沿一条线 */
 function railing(b, pieces, x0, z0, x1, z1, opt) {
@@ -335,14 +317,61 @@ export const zhengda = {
       rail(35, -9.5, 35, 9.5);
     });
 
-    // ---- 寿山上的笋石（《四十景图》上殿后山头立着几根）----
+    // ---- 寿山：殿后一道壁立的叠石，崖前、山头立着笋石 ----
+    // 【文】乾隆《正大光明》诗序："屋後峭石壁立，玉筍嶙峋"；【图】《四十景图》上殿后是一座石头山，山头立着几根尖石、长着松
+    // 【推定】石壁多长多高、每块石头的位置和样子；今天山还在，上面还剩几块石头没查到，坡上、崖脚的留了三成，另有几块倒伏半埋的
     const S = J.shou;
-    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-sunshi-${k}`, () => sunStone(3 + k * 11)));
-    const spots = [[-0.52, 0.1, 5.2], [-0.3, -0.25, 3.4], [-0.12, 0.2, 6.4], [0.05, -0.1, 4.2], [0.22, 0.25, 5.6], [0.4, -0.2, 3.8], [0.58, 0.1, 4.6], [-0.7, -0.1, 2.8], [0.72, -0.15, 3.0]];
-    spots.forEach(([u, v, h], i) => {
-      const x = S.x + u * S.rx;
-      const z = S.z + v * S.rz;
-      b.add(stones[i % 3], { x, y: pieces.groundY(x, z) - 0.3, z, sx: 0.9 + (i % 3) * 0.25, sy: h, sz: 1, ry: i * 1.7, mat: 'taihu', group: 'zdwall', fate: 'rise' });
-    });
+    const cliffs = [0, 1, 2, 3, 4, 5].map((k) => pieces.geo(`jz-cliff-${k}`, () => cliffGeometry(3 + k * 7)));
+    const spires = [0, 1, 2].map((k) => pieces.geo(`jz-spire-${k}`, () => spireGeometry(4 + k * 9)));
+    const lows = [1, 0.8, 1.15, 0.95].map((st, k) => pieces.geo(`jz-low-${k}`, () => rockGeometry(44 + k * 13, st, 0.14)));
+    const r = new RNG(7177);
+    const o = { mat: 'taihu', group: 'zdrock', fate: 'rise' };
+    pieces.phase('zdrock', 0.28, 0.66);
+    const put = (geo, x, zz, { sink = 0.3, ...q }) => b.add(geo, { x, y: pieces.groundY(x, zz) - sink, z: zz, ...o, ...q });
+    const left = () => (r.chance(0.3) ? 'survive' : 'rise');
+    // 石壁的高低：当中偏西一处主峰，东头一处次峰，两头收下去
+    const peak = (u) => 0.42 + 0.62 * Math.exp(-(((u + 0.24) / 0.24) ** 2)) + 0.46 * Math.exp(-(((u - 0.46) / 0.2) ** 2)) - 0.7 * Math.max(0, Math.abs(u) - 0.75);
+    for (let row = 0; row < 3; row++) {
+      for (let x = -46 + row * 1.3; x < 46; x += r.range(2.3, 3.5)) {
+        const p = peak(x / 46);
+        if (row > 0 && p < 0.4 && r.chance(0.6)) continue;
+        // 三排不平行：高处往前拱、低处往后让，不然从天上看是一条等宽的带子
+        const zz = S.z + 8.6 - row * (1.9 + 0.8 * p) + r.range(-0.7, 0.7) + 1.4 * Math.sin(x * 0.21) + 1.6 * (p - 0.6);
+        const h = (row === 0 ? 3.2 : row === 1 ? 4.4 : 3.6) * p * r.range(0.62, 1.32) + 0.9;
+        const drop = pieces.groundY(S.x + x, zz) - pieces.groundY(S.x + x, zz + 1.3); // 坡上的石头往下埋到坡脚那一边，前沿不悬空
+        put(cliffs[r.int(0, 5)], S.x + x, zz, { sx: r.range(2.5, 3.9), sy: h + drop, sz: r.range(2.4, 3.6), ry: r.range(-0.45, 0.45), sink: 0.5 + Math.max(0, drop) });
+      }
+    }
+    // 崖脚滚落的石头
+    for (let i = 0; i < 28; i++) {
+      const s = r.range(0.6, 1.6);
+      put(lows[r.int(0, 3)], S.x + r.range(-50, 50), S.z + 11.2 + r.range(-0.6, 1.5), { sx: s * r.range(0.9, 1.4), sy: s * r.range(0.5, 0.8), sz: s, ry: r.range(0, 6.28), sink: 0.25 * s, fate: left() });
+    }
+    // 倒下来、一半陷在土里的大石：盛时混在崖脚的乱石里，今天剩下的主要就是它们
+    for (const [dx, dz, s, ry] of [[-34, 8.6, 2.6, 0.4], [-21, 10.2, 3.2, 2.7], [-17.5, 9.4, 2, 1.2], [4, 9.8, 2.4, 0.2], [23, 10, 3, 2.9], [27.5, 8.4, 2.2, 0.9], [39, 7.6, 2.5, 2.2]]) {
+      put(lows[Math.abs(Math.round(dx)) % 4], S.x + dx, S.z + dz, { sx: s * 1.35, sy: s * 0.55, sz: s * 0.8, ry, sink: 0.2 * s, fate: 'survive' });
+    }
+    // 朝湖的一面：石头成组地从土里露出来，从山头一路跌到水边
+    for (const [cx, n] of [[-44, 5], [-31, 9], [-19, 6], [-5, 11], [8, 5], [21, 10], [34, 6], [47, 5]]) {
+      const top = r.range(-1.5, 1.5);
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        const s = r.range(1.3, 2.6) * (1.1 - 0.45 * t);
+        const x = S.x + cx + r.range(-3, 3) * (0.6 + t);
+        const zz = S.z + top - t * 10.5 + r.range(-0.8, 0.8);
+        const cliff = r.chance(0.55);
+        put(cliff ? cliffs[r.int(0, 5)] : lows[r.int(0, 3)], x, zz, { sx: s * r.range(1, 1.5), sy: s * (cliff ? r.range(0.8, 1.35) : r.range(0.6, 0.9)), sz: s * r.range(0.9, 1.3), ry: Math.PI + r.range(-0.7, 0.7), sink: 0.3 * s, fate: left() });
+      }
+    }
+    // 笋石：三五根一组，高的在当中；崖前两组、山头四组
+    for (const [cx, dz, n, hh] of [[-22, 11.6, 4, 4.6], [27, 11.4, 3, 3.8], [-33, 1.5, 4, 4.2], [-10, -0.5, 5, 5.4], [12, 0.8, 3, 3.6], [36, 0.5, 4, 4.4]]) {
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + cx;
+        const d = i === 0 ? 0 : r.range(0.7, 1.5);
+        const h = hh * (i === 0 ? 1 : r.range(0.45, 0.8));
+        const w = r.range(1.5, 2.2) * (0.6 + h * 0.12);
+        put(spires[(i + n) % 3], S.x + cx + Math.cos(a) * d, S.z + dz + Math.sin(a) * d * 0.7, { sx: w, sy: h, sz: w, ry: r.range(0, 6.28), sink: 0.4 });
+      }
+    }
   },
 };

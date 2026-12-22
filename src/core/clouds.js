@@ -86,12 +86,17 @@ float shape( vec3 p, bool fine ) {
   // 哪一片有云：十来公里一片的大起伏
   float w = TN( vec3( q.x * 0.019, 0.37, q.z * 0.019 ) ).a * 0.6 + TN( vec3( q.x * 0.047, 0.71, q.z * 0.047 ) ).a * 0.4;
   float cov = clamp( uCover + ( w - 0.5 ) * 1.7, 0.0, 0.85 );
+  cov *= smoothstep( 0.14, 0.4, cov ); // 云少的地方干脆没有云，不留一粒一粒的小白点
   if ( cov < 0.02 ) return 0.0;
   // 底平、顶鼓；云越多的地方长得越高
   float top = 0.3 + 0.7 * cov;
   float g = smoothstep( 0.0, 0.07, hn ) * ( 1.0 - smoothstep( top * 0.45, top, hn ) );
   vec4 n = TN( vec3( q.x, p.y * 1.15 + uOff.z, q.z ) * 0.27 );
   float d = remap( n.r * g, 1.0 - cov, 1.0 );
+  // 骨架里太薄的地方先去掉：不然啃边以后大云四周剩一圈零零碎碎的小白点
+  d = remap( d, 0.24, 1.0 ) * 1.2;
+  // 再看左近半公里里有没有成片的云（噪声的粗一级）：四周都是空的，这一粒就是啃剩下的渣，不要
+  if ( d > 0.0 ) d *= smoothstep( -0.07, 0.05, textureLod( uNoise, vec3( q.x, p.y * 1.15 + uOff.z, q.z ) * 0.27, 3.0 ).r - ( 1.0 - cov ) );
   if ( d <= 0.0 ) return 0.0;
   if ( fine ) {
     // 三级啃边：两三百米一个的大疙瘩（底边反过来成絮），上面再长近百米的，再长三四十米的。
@@ -253,12 +258,14 @@ export class Clouds {
     const rt = new THREE.WebGL3DRenderTarget(NOISE, NOISE, NOISE, { depthBuffer: false });
     const t = rt.texture;
     t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
-    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
     const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: NOISE_FRAG, uniforms: { uZ: { value: 0 } }, depthTest: false, depthWrite: false });
     const q = new FullScreenQuad(m);
     const prev = r.getRenderTarget();
     for (let z = 0; z < NOISE; z++) {
       m.uniforms.uZ.value = (z + 0.5) / NOISE;
+      t.generateMipmaps = z === NOISE - 1; // 六十四层都画完了再生成粗级
       r.setRenderTarget(rt, z);
       q.render(r);
     }

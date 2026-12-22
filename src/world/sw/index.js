@@ -15,6 +15,9 @@ import { beiyuan } from './beiyuan.js';
 import { kuoran } from './kuoran.js';
 import { penglai } from '../fu/penglai.js';
 import { quyuan } from './quyuan.js';
+import hillData from '../../assets/hills/sw.bin?inline';
+import { parkWallPart } from '../northwall.js';
+import { hillRocksPart } from '../hillrocks.js';
 
 /**
  * 圆明园舍卫城一带（西峰秀色、廓然大公、舍卫城、同乐园和买卖街、坐石临流）。
@@ -30,7 +33,7 @@ export async function buildSw({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'sw';
-  const builders = [shoreSw, shewei, tongle, zuoshi, xifeng, beiyuan, kuoran, quyuan, penglai];
+  const builders = [shoreSw, shewei, tongle, zuoshi, xifeng, beiyuan, kuoran, quyuan, penglai, parkWallPart('sw', [], [-1313, -450]), hillRocksPart('sw', X.patch)];
   // 离这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: -881.5, z: 415, hx: 433.5, hz: 585 }; // 北边到北墙外（z -170）
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
@@ -42,7 +45,10 @@ export async function buildSw({ textures, materials, mainGround, vegetation, fou
     waters: X.waters,
     lands: X.lands,
     hills: X.hills,
+    hillData,
+    cobble: true, // 买卖街
     bedY: X.bedY,
+    waterY: X.waterY,
     farDist: outside,
     farR: [60, 300],
     wood: `float gAx = length( max( abs( gp - ${glslBox} ) - vec2( ${BX.hx.toFixed(1)}, ${BX.hz.toFixed(1)} ), 0.0 ) ) + 40.0;`,
