@@ -38,7 +38,8 @@
       #caption { margin-top: 12px; max-width: min(430px, 78vw); font-size: 14px; line-height: 1.9; letter-spacing: 0.06em; color: rgba(243, 234, 216, 0.88); min-height: 3.8em; }
 
       /* ---------- 底部：复原按钮与时间轴 ---------- */
-      #dock { position: fixed; left: 50%; bottom: clamp(14px, 3.2vh, 34px); z-index: 10; transform: translateX(-50%); width: min(660px, 92vw); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+      #dock { position: fixed; left: 50%; bottom: clamp(14px, 3.2vh, 34px); z-index: 10; transform: translateX(-50%); width: min(660px, 92vw); display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: none; }
+      body:not(.ui-off) #dock > * { pointer-events: auto; } /* 底栏两边的空白不挡点击：手机上屋里的地板就露在那儿 */
       #cta { position: relative; padding: 13px 38px 13px 42px; border: 1px solid var(--gold); border-radius: 2px; background: linear-gradient(180deg, rgba(40, 30, 14, 0.78), rgba(14, 11, 7, 0.82)); color: var(--paper); font-family: var(--kai); font-size: clamp(18px, 2.4vw, 23px); letter-spacing: 0.34em; backdrop-filter: blur(6px); transition: background 0.3s, box-shadow 0.3s, transform 0.2s; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 10px 34px rgba(0, 0, 0, 0.5); }
       #cta::before, #cta::after { content: ''; position: absolute; top: 50%; width: 5px; height: 5px; background: var(--gold); transform: translateY(-50%) rotate(45deg); }
       #cta::before { left: 16px; }
@@ -63,6 +64,9 @@
       #side .bar { display: flex; gap: 6px; }
       #side button { padding: 7px 12px 7px 14px; border: 1px solid var(--line); border-radius: 2px; background: var(--ink); font-size: 13px; letter-spacing: 0.2em; text-align: right; white-space: nowrap; backdrop-filter: blur(6px); transition: border-color 0.25s, color 0.25s, background 0.25s; }
       #side button:hover, #side button.on, #side .pick[aria-expanded='true'] { border-color: var(--gold); color: var(--gold); background: rgba(30, 24, 12, 0.78); }
+      /* 进屋 / 出来：挂在三个小按钮底下（手机上在它们上面），看着能进的楼时才出现 */
+      #side #btn-enter { position: absolute; right: 0; top: calc(100% + 8px); padding: 8px 16px 8px 18px; border-color: var(--gold); color: var(--gold); opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s, background 0.25s; }
+      #side #btn-enter.show { opacity: 1; visibility: visible; transition: opacity 0.25s, background 0.25s; }
       #side .pick i { display: inline-block; margin-left: 1px; font-style: normal; font-size: 9px; color: var(--gold); transition: transform 0.25s; }
       #side .pick[aria-expanded='true'] i { transform: rotate(180deg); }
       #side .pop { position: absolute; right: 0; top: calc(100% + 6px); padding: 8px; background: rgba(13, 11, 9, 0.86); border: 1px solid var(--line); border-top: 2px solid var(--gold); backdrop-filter: blur(10px); opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity 0.22s, transform 0.22s, visibility 0s 0.22s; }
@@ -141,6 +145,7 @@
         #side { top: auto; bottom: 198px; }
         #side button { padding: 6px 10px; font-size: 12px; }
         #side .pop { top: auto; bottom: calc(100% + 6px); transform: translateY(6px); }
+        #side #btn-enter { top: auto; bottom: calc(100% + 8px); }
         #side .pop .list { max-height: 46vh; }
         #caption { font-size: 13px; }
         #hint, #note { display: none; }
@@ -201,6 +206,7 @@
         <button id="btn-walk" title="落到地上走着看，可以进屋（F 键）">步行</button>
         <button class="pick" data-pop="pop-set" aria-expanded="false" title="画质 · 声音 · 全屏">设置 <i>▼</i></button>
       </div>
+      <button id="btn-enter"></button>
       <div class="pop" id="pop-zone"><div class="grid" id="zones"></div></div>
       <div class="pop" id="pop-views"><div class="list" id="views"></div></div>
       <div class="pop" id="pop-set">

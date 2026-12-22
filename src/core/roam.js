@@ -169,6 +169,29 @@ export class Roam {
     }
   }
 
+  /** 直接站到一个地方（"进屋"用）：pos 是眼睛的位置，朝着 look */
+  stand(pos, look) {
+    this.push = 0;
+    this._free();
+    this._setWalk(true);
+    this.camera.position.set(...pos);
+    const dir = _v.set(...look).sub(this.camera.position).normalize();
+    this.controls.target.copy(this.camera.position).addScaledVector(dir, NEAR);
+  }
+
+  /** 记下 / 放回镜头（"出来"用：回到进屋之前的地方） */
+  pose() {
+    return { pos: this.camera.position.clone(), tgt: this.controls.target.clone(), walk: this.walk };
+  }
+
+  restore(o) {
+    this.push = 0;
+    this._free();
+    this._setWalk(o.walk);
+    this.camera.position.copy(o.pos);
+    this.controls.target.copy(o.tgt);
+  }
+
   _glide(pos, tgt, seconds) {
     this.push = 0;
     this.director.flyTo(pos.toArray(), tgt.toArray(), seconds, true);

@@ -1312,6 +1312,22 @@ export function createUI(api) {
     hintTimer = setTimeout(hideHint, 7000);
   };
 
+  // 进屋 / 出来：看着做了室内的楼时才出现
+  const elEnter = $('btn-enter');
+  elEnter.addEventListener('click', () => {
+    closePops();
+    closeCard();
+    guide.close();
+    api.toggleRoom();
+  });
+  let lastDoor = null;
+  const showDoor = (d) => {
+    if (d === lastDoor) return;
+    lastDoor = d;
+    elEnter.classList.toggle('show', !!d);
+    if (d) elEnter.textContent = d === 'out' ? '出来' : d === 'wait' ? '先复原，再进屋…' : `进屋 · ${d}`;
+  };
+
   const tmp = new THREE.Vector3();
   return {
     setWalk,
@@ -1327,6 +1343,8 @@ export function createUI(api) {
       const p = api.progress();
       const playing = api.playing();
       showZone(api.zone());
+      const door = api.door();
+      showDoor(door);
 
       // 年代
       const reg = api.region();
@@ -1416,7 +1434,7 @@ export function createUI(api) {
         const yy = (-tmp.y * 0.5 + 0.5) * height;
         // 长春园景区和西洋楼挨着：标了 zone 的只在本景区显示，长春园里也不显示别处的
         const zoneOk = s.zone ? s.zone === api.zone() : api.zone() !== 'cy' && api.zone() !== 'xb' && api.zone() !== 'xn' && api.zone() !== 'sw' && api.zone() !== 'qc';
-        let visible = zoneOk && tmp.z < 1 && tmp.z > -1 && x > 20 && x < width - 90 && yy > 70 && yy < height - 150 && playing === 0 && dist < 190;
+        let visible = zoneOk && tmp.z < 1 && tmp.z > -1 && x > 20 && x < width - 90 && yy > 70 && yy < height - 150 && playing === 0 && dist < 190 && door !== 'out'; // 在屋里不标外面的景点
         if (visible) {
           const w = 34 + s.name.length * 17;
           if (placed.some((r) => x < r[0] + r[2] && x + w > r[0] && Math.abs(yy - r[1]) < 26)) visible = false;

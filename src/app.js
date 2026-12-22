@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import './core/atmosphere.js'; // 改的是 three.js 的着色器片段，要在任何材质编译之前
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Roam } from './core/roam.js';
+import { hallFov, hallNear, inHall } from './core/halls.js';
 // 整个应用。由 main.js 在首屏画出来之后载入
 import { Pipeline, QUALITY } from './core/pipeline.js';
 import { PlanarReflection } from './core/reflection.js';
@@ -73,7 +74,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.debug.checkShaderErrors = import.meta.env.DEV;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, 1, 0.4, 2600);
+const FOV = 42;
+const camera = new THREE.PerspectiveCamera(FOV, 1, 0.4, 2600);
 camera.position.set(-17, 2.4, 25);
 
 // 画质：上次手动选过的就照旧；否则从"均衡"起步 —— 带不动时运行中的帧率看护会自动降档，带得动的稍后会升到"精细"。
@@ -554,6 +556,7 @@ const nextFrame = () => new Promise((r) => {
 async function goView(id) {
   const v = VIEWS.find((x) => x.id === id);
   if (!v || cutting) return;
+  entering = null;
   const vz = v.zone || 'xyl';
   if (vz === zone) return director.goView(id, progress);
   cutting = true;
@@ -592,10 +595,66 @@ async function goView(id) {
   cutting = false;
 }
 
+// ---------- 进屋 / 出来 ----------
+// 做了室内的四座楼（见 core/halls.js）：黑一下就站到正厅里，再点一下回到进屋之前的地方。楼还没复原就先复原，播完自己进去
+let room = null; // 点按钮进来的：{ hall, back: 进屋之前的镜头 }
+let entering = null; // 等复原播完要进的那座楼
+async function behindCut(text, move) {
+  cutting = true;
+  if (elCut) {
+    elCut.textContent = text;
+    elCut.classList.add('on');
+    await wait(380);
+  }
+  move();
+  // 幕后先画一帧等显卡画完：头一回进一座楼，要拍窗外的景、编译室内的着色器。
+  // 不能先单独调 controls.update()：步行的距离限制要等这一帧里 roam.update 才换上，早一步就按俯瞰的把镜头推到两米外、穿出墙去
+  step();
+  const gl = renderer.getContext();
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncPixel);
+  if (elCut) elCut.classList.remove('on');
+  cutting = false;
+}
+function goIn(hall) {
+  entering = null;
+  if (cutting) return;
+  behindCut(hall.name, () => {
+    room = { hall, back: roam.pose() };
+    roam.stand(hall.pos, hall.tgt);
+  });
+}
+function toggleRoom() {
+  if (cutting || entering) return;
+  if (room) {
+    behindCut('', () => {
+      roam.restore(room.back);
+      room = null;
+    });
+    return;
+  }
+  const hall = zone === 'xyl' && hallNear(camera, controls.target, pieces.rooms);
+  if (!hall) return;
+  if (progress >= 1) goIn(hall);
+  else {
+    entering = hall;
+    play(1, 9);
+  }
+}
+/** 按钮该是什么样：null = 这里没有能进的楼 */
+function door() {
+  if (room) return 'out';
+  if (entering) return 'wait';
+  if (zone !== 'xyl' || anim || director.tween) return null;
+  return hallNear(camera, controls.target, pieces.rooms)?.name ?? null;
+}
+
 const ui = createUI({
+  door,
+  toggleRoom,
   progress: () => progress,
   playing: () => (anim ? Math.sign(anim.to - anim.from) : 0),
   toggle() {
+    entering = null;
     // 人在哪个院子，镜头就走哪个院子的复原运镜
     // 步行中不接管：人站在哪儿，就在哪儿看着它复原
     if (!roam.walk) director.takeOver(regionOf());
@@ -603,6 +662,7 @@ const ui = createUI({
     else play(1, 22);
   },
   scrub(p) {
+    entering = null;
     anim = null;
     env.timeWarp = 0;
     setProgress(p);
@@ -611,7 +671,10 @@ const ui = createUI({
   zone: () => zone,
   region: regionOf,
   high: () => camera.position.y > 120,
-  flyTo: (pos, tgt) => director.flyTo(pos, tgt),
+  flyTo: (pos, tgt) => {
+    entering = null;
+    director.flyTo(pos, tgt);
+  },
   flying: () => !!director.tween || cutting,
   target: () => controls.target,
   setQuality,
@@ -815,10 +878,17 @@ function step() {
       anim = null;
       env.timeWarp = 0;
       shadowDirty = true;
+      if (entering) goIn(entering);
     }
   }
   director.update(dt, progress);
   roam.update(dt);
+  if (room && (!roam.walk || !inHall(room.hall, camera, pieces.rooms))) room = null; // 自己走出去、升空、飞走了
+  const fov = room ? hallFov(room.hall, camera.aspect, FOV) : FOV;
+  if (camera.fov !== fov) {
+    camera.fov = cutting || Math.abs(camera.fov - fov) < 0.05 ? fov : camera.fov + (fov - camera.fov) * Math.min(1, dt * 4); // 黑幕后面直接换，自己走出门的慢慢收回来
+    camera.updateProjectionMatrix();
+  }
   controls.update();
   env.update(dt);
   fountain.update(pipeline.height * pipeline.dpr);
