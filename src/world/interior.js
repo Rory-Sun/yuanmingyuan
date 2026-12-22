@@ -227,6 +227,7 @@ export function interiorKit(pieces, group, region) {
     const d = z1 - z0;
     const cx = (x0 + x1) / 2;
     const cz = (z0 + z1) / 2;
+    if (d > 1) pieces.hall(b.M, { x0, x1, y, h, z0, z1 }); // 八角亭是一面墙一面墙拼的，自己登记
     // 地面：楼板 + 一块块的拼花地板 / 黑白石地面
     b.box(w, slab, d, { ...base, x: cx, y: y + 0.03 - slab, z: cz, mat: 'inWood' });
     const ft = floor === 'wood' ? 1.15 : 1.3;

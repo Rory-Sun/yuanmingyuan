@@ -402,6 +402,7 @@ export function buildXieqiqu(pieces) {
               // 内墙面：八面各一段裱糊的墙、一扇券窗（朝游廊那面是门）；石地面、白顶。装修是我配的
               const ai = ap - 0.47;
               const il = 2 * ai * Math.tan(Math.PI / 8);
+              pieces.hall(p.M, { x0: -ai, x1: ai, y: ST, h: H1 - 0.1, z0: -ai, z1: ai });
               for (let j = 0; j < 8; j++) {
                 const a = Math.PI / 4 + (j / 8) * Math.PI * 2;
                 p.at({ x: Math.cos(a) * ai, z: Math.sin(a) * ai, ry: (3 * Math.PI) / 2 - a }, (f) =>

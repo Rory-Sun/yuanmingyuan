@@ -178,6 +178,7 @@ export class Pieces {
     this.items = [];
     this.batches = [];
     this.zones = {};
+    this.halls = []; // 每间屋子里头的范围（世界坐标的盒子），见 hall()
     // 各组构件在复原进度上的出场时段
     this.phases = { default: [0.1, 0.8] };
     // 各组构件到乾隆四十八年时已经历的风化（0..0.9）：大水法落成于 1759 年，比远瀛观早二十多年
@@ -185,6 +186,27 @@ export class Pieces {
     this.progress = -1;
     this.unitBox = this.geo('unit-box', () => chamferBox(1, 1, 1, 0.022));
     this.plainBox = this.geo('plain-box', () => new THREE.BoxGeometry(1, 1, 1).deleteAttribute('uv'));
+  }
+
+  /**
+   * 登记一间屋子里头的范围，判断镜头在不在屋里用（见 cullInside）。
+   * 挨着的两间（同层连通的、上下楼）在交界处补一个跨过去的盒子，走过去、上下楼时不会闪成室外
+   */
+  hall(matrix, { x0, x1, y, h, z0, z1 }) {
+    const box = new THREE.Box3(new THREE.Vector3(x0, y, z0), new THREE.Vector3(x1, y + h, z1)).applyMatrix4(matrix);
+    for (const o of this.halls.filter((q) => !q.joint)) {
+      for (const a of ['x', 'y', 'z']) {
+        const both = new THREE.Box3(box.min.clone().max(o.min), box.max.clone().min(o.max)); // 不用 intersect：两间不相交时它会清空
+        if (['x', 'y', 'z'].some((c) => c !== a && both.max[c] - both.min[c] < 1)) continue; // 另外两个方向上要有重叠
+        const [lo, hi] = box.min[a] < o.min[a] ? [box, o] : [o, box];
+        if (Math.abs(hi.min[a] - lo.max[a]) > 0.9) continue;
+        both.min[a] = lo.max[a] - 1;
+        both.max[a] = hi.min[a] + 1;
+        both.joint = true;
+        this.halls.push(both);
+      }
+    }
+    this.halls.push(box);
   }
 
   /** 登记一种几何体（按 key 共享）。几何体会被移到自身包围盒中心，便于翻滚和散落。 */
@@ -312,11 +334,10 @@ export class Pieces {
   cullInside(camera) {
     let indoor = 0;
     if (!this.inside) return indoor;
-    for (const k of Object.keys(this.rooms)) {
-      const { min, max } = this.rooms[k];
-      const p = camera.position;
+    const p = camera.position;
+    for (const { min, max } of this.halls) {
       const d = Math.min(p.x - min.x, max.x - p.x, p.y - min.y, max.y - p.y, p.z - min.z, max.z - p.z);
-      indoor = Math.max(indoor, Math.min(1, d / 1.2)); // 跨过墙的一米多里渐变，不跳
+      indoor = Math.max(indoor, Math.min(1, d + 0.5)); // 墙厚半米：从外墙面到进屋半米，这一米里渐变，不跳
     }
     for (const m of this.inside) {
       const v = m.boundingSphere.center.distanceTo(camera.position) < m.boundingSphere.radius + 15;
