@@ -5,6 +5,7 @@ import { shared } from '../core/shared.js';
 import { L, distToAxis, inPool, hillOnPath } from './layout.js';
 import { nearNorthWall, nearEastWall, nearNorthEnd, NORTH_X1 } from './northwall.js';
 import { XY_WALLS } from './enclosure.js';
+import { TUFT } from './ground.js';
 
 /**
  * 植被：树、枯草。
@@ -971,6 +972,9 @@ const TREE_FRAG_EMISSIVE = /* glsl */ `
   vec3 tV = normalize( vViewPosition );
   float tNL = dot( normal, uSunDirV );
   vec3 tSun = uSunColorF * RECIPROCAL_PI;
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+    tSun *= ymyCloudShade(); // 云影底下的树一起暗下来
+  #endif
   // 透光：背着太阳的叶片被照透，偏黄绿；迎着太阳看时最明显
   float tThru = clamp( - tNL, 0.0, 1.0 ) * ( 0.4 + 0.6 * pow( max( dot( tV, - uSunDirV ), 0.0 ), 2.0 ) );
   totalEmissiveRadiance += tLeaf * vec3( 1.25, 1.1, 0.5 ) * tSun * tThru * 0.5 * tLeafK * vShade;
@@ -1195,7 +1199,12 @@ function createBlades(scene, groundUniforms) {
         uniform vec3 uCamB;
         uniform vec4 uTer;
         uniform float uTerM;
-        varying vec3 vBCol;`,
+        varying vec3 vBCol;
+        float bHash( vec2 p ) { // 和地面的 gHash 是同一个
+          vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
+          q += dot( q, q.yzx + 33.33 );
+          return fract( ( q.x + q.y ) * q.z );
+        }`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -1211,7 +1220,19 @@ function createBlades(scene, groundUniforms) {
         bL = bL * bL * ( 3.0 - 2.0 * bL );
         float bTall = mix( 0.14, 0.4, aSeed.z ) * step( aSeed.w, 0.42 ); // 荒草：稀，高矮不齐
         float bRuin = bTall * ( 1.0 - 0.92 * bM.b );
-        float bRest = mix( bTall * 0.7, mix( 0.055, 0.105, aSeed.z ), bM.g ) * ( 1.0 - bM.r );
+        float bLawn = smoothstep( 0.6, 0.85, bM.g );
+        float bYard = smoothstep( 0.2, 0.42, bM.g ) * ( 1.0 - bLawn );
+        // 素土的院子里只有零星几丛：格子里抽中了的，整格的草叶都聚到那一丛上（位置、大小和地面上画的草影一致，见 ground.js 的 YMY_TUFT）
+        float bTuft = 0.0;
+        if ( bYard * bL > 0.5 ) {
+          const float bF = ${TUFT.toFixed(2)};
+          vec2 bI = floor( bC * bF );
+          bTuft = step( bHash( bI + 31.0 ), 0.42 * bHash( floor( bI / 5.0 ) + 3.0 ) );
+          float bR = mix( 0.09, 0.27, bHash( bI + 23.0 ) );
+          bC = ( bI + 0.5 + ( vec2( bHash( bI + 5.0 ), bHash( bI + 13.0 ) ) - 0.5 ) * 0.6 ) / bF + ( fract( aSeed.zw * 7.3 ) - 0.5 ) * 1.5 * bR;
+        }
+        float bRest = mix( bTall * 0.7, mix( 0.055, 0.105, aSeed.z ), bLawn ) * ( 1.0 - bM.r );
+        bRest = mix( bRest, bTuft * mix( 0.05, 0.17, aSeed.z ) * ( 1.0 - bM.r ), bYard );
         float bH = mix( bRuin, bRest, bL );
         bH *= 1.0 - smoothstep( bT * 0.34, bT * 0.48, bD ); // 方砖的边上渐渐矮下去，看不出边界
         bH *= 1.0 - smoothstep( 96.0, 104.0, length( bC - vec2( clamp( bC.x, ${(L.apronX + 10).toFixed(1)}, 0.0 ), ${L.hyt.z.toFixed(1)} ) ) ); // 场地之外是起伏的土山
@@ -1235,7 +1256,7 @@ function createBlades(scene, groundUniforms) {
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = vBCol;\ntotalEmissiveRadiance += vBCol * uAmbient * 0.9;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 );\nnormal = normalize( vNormal );');
   };
-  mat.customProgramCacheKey = () => 'ymy-blades2';
+  mat.customProgramCacheKey = () => 'ymy-blades4';
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;

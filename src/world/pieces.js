@@ -308,14 +308,22 @@ export class Pieces {
     pos.set(x, this.groundY(x, z) + halfUp - sink + pile, z);
   }
 
-  /** 室内的批次：镜头离那座楼十几米以外就整批不画（外面的窗玻璃不透明，从外头本来也看不见屋里）。每帧调一次 */
+  /** 室内的批次：镜头离那座楼十几米以外就整批不画（外面的窗玻璃不透明，从外头本来也看不见屋里）。每帧调一次。返回镜头进屋的程度 0…1 */
   cullInside(camera) {
-    if (!this.inside) return;
+    let indoor = 0;
+    if (!this.inside) return indoor;
+    for (const k of Object.keys(this.rooms)) {
+      const { min, max } = this.rooms[k];
+      const p = camera.position;
+      const d = Math.min(p.x - min.x, max.x - p.x, p.y - min.y, max.y - p.y, p.z - min.z, max.z - p.z);
+      indoor = Math.max(indoor, Math.min(1, d / 1.2)); // 跨过墙的一米多里渐变，不跳
+    }
     for (const m of this.inside) {
       const v = m.boundingSphere.center.distanceTo(camera.position) < m.boundingSphere.radius + 15;
       if (v && this.onInsideShow) this.onInsideShow(m.userData.region, m.boundingSphere.center);
       m.visible = v;
     }
+    return indoor;
   }
 
   /** 生成所有批次（同几何体同材质的构件合成一次绘制），并排定每个构件的出场时间 */
@@ -348,6 +356,9 @@ export class Pieces {
       sp.radius += 5; // 碎石散落、石块升起途中会略微出界
       REGIONS[k] = sp;
     }
+    // 每处室内占的范围：判断镜头是不是在屋里
+    this.rooms = {};
+    for (const it of this.items) if (it.inside) (this.rooms[it.region] ||= new THREE.Box3()).expandByPoint(it.pos);
     const groups = new Map();
     for (const it of this.items) {
       const key = `${it.ref.key}|${it.mat}|${it.region}`;

@@ -28,10 +28,11 @@ for (const [dx, dz] of [[-9, 4], [8, 5], [-3, -6], [12, -3]]) SW_PINES.push([HIL
 
 export const zuoshi = {
   name: 'zuoshi',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(0.5);
-    R.poly(quad(at, -15.5, -7, -5.5, 7));
-    R.poly(quad(at, 3.5, -5.5, 12.5, 3.5));
+    S.poly(quad(at, -15.5, -7, -5.5, 7));
+    S.poly(quad(at, 3.5, -5.5, 12.5, 3.5));
     R.blur(0);
   },
   build(pieces) {

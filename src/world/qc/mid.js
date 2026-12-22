@@ -38,12 +38,13 @@ export const BAO5 = { bays: B5, deep: [3.4], colH: 3.4, roof: 'xuanshan', ...OPE
 
 export const mid = {
   name: 'mid',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(1.0);
-    R.rect(ZS.x - 22, ZS.z - 24, ZS.x + 36, ZS.z + 22);
-    R.rect(ZY.x - 12, ZY.z - 18, ZY.x + 26, ZY.z + 22);
-    R.rect(CZ.x - 54, CZ.z - 20, CZ.x + 46, CZ.z + 18);
-    R.rect(SD.x - 24, SD.z - 4, SD.x + 24, SD.z + 12);
+    S.rect(ZS.x - 22, ZS.z - 24, ZS.x + 36, ZS.z + 22);
+    S.rect(ZY.x - 12, ZY.z - 18, ZY.x + 26, ZY.z + 22);
+    S.rect(CZ.x - 54, CZ.z - 20, CZ.x + 46, CZ.z + 18);
+    S.rect(SD.x - 24, SD.z - 4, SD.x + 24, SD.z + 12);
     R.blur(0);
   },
   build(pieces) {

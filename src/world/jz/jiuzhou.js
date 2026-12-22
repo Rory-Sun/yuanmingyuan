@@ -126,15 +126,14 @@ export function rockPile(b, set, x, z, sc, y, o = {}) {
 }
 
 export const jiuzhou = {
-  pave({ R, G, B }) {
+  pave({ R, S, B }) {
     const I = J.island;
-    // 盛时：岛上几乎全是院子，砖墁地；靠岸一圈和院子之间留着草地
-    G.blur(5);
-    G.rect(I.x0 + 2, I.z0 + 2, I.x1 - 2, I.z1 - 2);
-    G.blur(0);
+    // 盛时：岛上几乎全是院子。《四十景图》"九州清晏"上院子都是素土，不是草坪、也看不出满铺砖；院墙外靠岸一圈是长着杂草的土地
+    S.blur(3);
+    S.rect(I.x0 + 7, I.z0 + 7, I.x1 - 7, I.z1 - 7);
     R.blur(1.5);
-    R.rect(X - 18, 936, X + 18, 1040); // 中路
-    // 东西两路：每座房子前面一片铺地，院子里走一条条甬路，其余是草地
+    R.rect(X - 17, 938, X + 17, 1038); // 中路三殿之间和殿的四周：砖墁地（推定）
+    // 每座房子前面一片铺地，院子之间走一条条甬路
     for (const h of SIDE) {
       const [x0, z0, x1, z1] = footprint(h);
       const f = h[3];
@@ -151,7 +150,8 @@ export const jiuzhou = {
     R.rect(X - 62, 950, X - 58, 998); // 花园里的廊下
     R.rect(X - 60, 973, X - 79, 977);
     R.rect(X - 112, 987, X - 84, 989.5); // 池北水榭前
-    R.rect(X - 112, 958, X - 30, 961); // 清晖阁前    R.rect(X - 8, 930, X + 8, 940); // 码头
+    R.rect(X - 112, 958, X - 30, 961); // 清晖阁前
+    R.rect(X - 8, 930, X + 8, 940); // 码头
     for (const bx of JZ.stoneBridges) R.rect(X + bx - 3, 1036, X + bx + 3, 1062);
     R.blur(0);
     // 今天：岛上一圈环路，穿过三座殿址的一条南北小路

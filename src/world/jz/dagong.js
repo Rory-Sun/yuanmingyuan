@@ -23,11 +23,13 @@ J.dg = { x0: X - 160, x1: X + 160, z0: 1290, z1: 1412 };
 
 export const dagong = {
   name: 'dagong',
-  pave({ R }) {
+  pave({ R, S }) {
     R.blur(1.2);
-    R.rect(X - 58, 1311, X + 58, 1360); // 门外的广场
-    R.rect(X - 5, 1262, X + 5, 1302); // 进门往北到金水桥的御路
+    R.rect(X - 6, 1311, X + 6, 1356); // 门外的御路
+    R.rect(X - 14, 1299, X + 14, 1313); // 大宫门的散水
     R.blur(0);
+    S.blur(3);
+    S.rect(X - 62, 1290, X + 62, 1360); // 门内外的场子：素土（同正大光明，推定）
   },
   build(pieces) {
     const b = yard(pieces, {

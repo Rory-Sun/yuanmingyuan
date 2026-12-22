@@ -136,7 +136,7 @@ export const qinzheng = {
     this.bamboo.visible = k > 0;
     this.bamboo.position.y = -6.5 * (1 - k * k * (3 - 2 * k));
   },
-  pave({ R, B }) {
+  pave({ R, S: Y, B }) {
     R.blur(1.5);
     for (const h of HOUSES) {
       const [x0, z0, x1, z1] = houseRect(h, 1.2);
@@ -144,7 +144,10 @@ export const qinzheng = {
     }
     const q = houseRect([QIN, QZ.qin.x, QZ.qin.z, 's'], 1.2, 7);
     R.rect(q[0], q[1], q[2], q[3]);
-    R.rect(W0 + 4.5, 1147, W0 + 27.5, 1172); // 勤政殿前的院子：满铺
+    R.rect(W0 + 14, 1147, W0 + 18, 1172); // 勤政殿前的甬路
+    // 《四十景图》"勤政親賢"上几路院子都是素土；靠北生秋庭后面、富春楼四周留着草木
+    Y.blur(3);
+    Y.rect(W0 + 1, 1084, W1 - 1, S - 1);
     // 各路当中一条甬路
     R.rect(XC - 2, 1155, XC + 2, 1171);
     R.rect(XC - 2, 1121, XC + 2, 1145);

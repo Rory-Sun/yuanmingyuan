@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './core/atmosphere.js'; // 改的是 three.js 的着色器片段，要在任何材质编译之前
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Roam } from './core/roam.js';
 // 整个应用。由 main.js 在首屏画出来之后载入
@@ -64,7 +65,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // 场景基本静止：阴影只在太阳或构件移动时重画，平时零开销
 renderer.shadowMap.autoUpdate = false;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+// AgX：亮部像胶片那样慢慢收，不会死白，暗部的草木也不会被压成墨绿。它本身偏灰，对比和饱和在调色那一道补回来（见 environment.js 的 con / sat）
+renderer.toneMapping = THREE.AgXToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 // 逐个检查着色器的编译日志会让每个程序都同步等一次，正式版里不查（开发时照查）
 renderer.debug.checkShaderErrors = import.meta.env.DEV;
@@ -215,14 +217,22 @@ function zoneLod() {
 
 // 画一帧：池里有水之后先画水面的倒影，再画主画面
 function renderFrame(t, force = false) {
-  pieces.cullInside(camera);
+  const indoor = zone === 'xyl' ? pieces.cullInside(camera) * Math.max(0, progress * 5 - 4) : 0; // 1 = 镜头在屋里（遗址状态没有屋）
   zoneLod(); // 按距离显隐的小构件也在这里算：逐帧刷新被节流（后台标签页、截图）时，镜头瞬移后柱子和槅扇不能还停在上一个位置的显隐状态
-  // 雾是给平视时衔接地平线用的：贴着地面的那层霾最浓，视线又是横着穿过它。
-  // 升到高空往下看，穿过的霾少得多 —— 还按地面的浓度算，整个园子就像蒙了一层灰，看着发糊
-  const hy = Math.min(1, Math.max(0, (camera.position.y - 22) / 70));
-  // 鸟瞰全景要退到六七百米外才收得下八百多米长的整段：再淡一档，否则全蒙在雾里
-  const hy2 = Math.min(1, Math.max(0, (camera.position.y - 200) / 220));
-  scene.fog.density = env.state.fogDensity * (1 - 0.6 * hy * hy * (3 - 2 * hy)) * (1 - 0.6 * hy2) * (zone === 'xyl' ? 1 : 0.45); // 中轴、福海隔着两三百米的湖面对望：雾再淡一档
+  scene.fog.density = env.state.fogDensity * (zone === 'xyl' ? 1 : 0.55); // 中轴、福海隔着两三百米的湖面对望：雾再淡一档。随高度变薄在着色器里算（见 atmosphere.js）
+  // 升到高空，画面里全是深色的林子和水，天出了画：像相机重新测光那样把曝光抬一点（抬多了，晒着的红墙发橘、青砖发白）
+  const up = Math.min(1, Math.max(0, (camera.position.y - 60) / 240));
+  renderer.toneMappingExposure = env.state.exposure * (1 + 0.15 * up * up * (3 - 2 * up)) * (1 - 0.3 * indoor);
+  env.setIndoor(indoor);
+  // 高空俯瞰时画面最重：离地三百米以上，环境光遮蔽到处都已收成零，整道工序省掉；湖面倒影只剩一点色块，隔帧数加倍
+  if (pipeline.gtao) pipeline.gtao.enabled = camera.position.y < 300;
+  reflection.every = pipeline.q.reflectEvery * (camera.position.y > 120 ? 2 : 1);
+  // 罩住整个景区的那张阴影：画一遍就是把整片景区再画一遍，复原途中隔十几帧才画一次
+  if (farDirty && (!anim || frameNo % 14 === 0)) {
+    env.sunFar.shadow.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = true;
+    farDirty = false;
+  }
   if (zone === 'jz') reflection.render(camera, J.waterY, force); // 湖水今天也在
   else if (zone === 'fu') reflection.render(camera, F.waterY, force);
   else if (zone === 'cy') reflection.render(camera, CY.waterY, force);
@@ -238,6 +248,7 @@ function renderFrame(t, force = false) {
 // ---------- 复原进度：整个世界唯一的"时间"变量 ----------
 let progress = -1;
 let shadowDirty = true;
+let farDirty = true;
 function setProgress(p) {
   p = Math.max(0, Math.min(1, p));
   if (p === progress) return;
@@ -257,6 +268,7 @@ function setProgress(p) {
   if (sw) sw.setProgress(p);
   if (qc) qc.setProgress(p);
   shadowDirty = true;
+  farDirty = true;
 }
 const refresh = (rebake = false) => {
   if (rebake) env.prebake();
@@ -375,6 +387,8 @@ function qcRegion(x, z) {
 }
 
 // ---------- 景区之间：不飞，转场 ----------
+// 各景区地面的范围（罩住整个景区的阴影图照它对准）
+const PATCHES = { xyl: { x0: -430, x1: 470, z0: -140, z1: 160 }, jz: J.patch, fu: F.patch, cy: CY.patch, xb: XB.patch, xn: XN.patch, sw: SWL.patch, qc: QCL.patch };
 const elCut = document.getElementById('cut');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function setZone(z) {
@@ -387,7 +401,9 @@ function setZone(z) {
   if (xn) xn.group.visible = z === 'xn';
   if (sw) sw.group.visible = z === 'sw';
   if (qc) qc.group.visible = z === 'qc';
+  env.focusFar(PATCHES[z] || PATCHES.xyl);
   shadowDirty = true;
+  farDirty = true;
 }
 // ---------- 中式景区：着色器提前准备 ----------
 // 第一次切到一个中式景区，除了搭建，还要编译这一片用到的着色器（第一次打开、没有缓存时要一秒上下）。尽量挪到用户看不见、
@@ -706,6 +722,34 @@ function frame() {
   else step();
   requestAnimationFrame(frame);
 }
+/** 阴影对准镜头正在看的院子；升到高处俯瞰时放宽到两院 */
+function aimShadow() {
+  const tx = controls.target.x;
+  const high = camera.position.y > 34;
+  const mode = zone === 'jz'
+    ? camera.position.y > 60 ? 'jzAll' : jzRegion(controls.target.x, controls.target.z)
+    : zone === 'fu'
+    ? camera.position.y > 60 ? 'fuAll' : fuRegion(controls.target.x, controls.target.z)
+    : zone === 'cy'
+    ? camera.position.y > 60 ? 'cyAll' : cyRegion(controls.target.x, controls.target.z)
+    : zone === 'xb'
+    ? camera.position.y > 60 ? 'xbAll' : xbRegion(controls.target.x, controls.target.z)
+    : zone === 'xn'
+    ? camera.position.y > 60 ? 'xnAll' : xnRegion(controls.target.x, controls.target.z)
+    : zone === 'sw'
+    ? camera.position.y > 60 ? 'swAll' : swRegion(controls.target.x, controls.target.z)
+    : zone === 'qc'
+    ? camera.position.y > 60 ? 'qcAll' : qcRegion(controls.target.x, controls.target.z)
+    : camera.position.y > 120
+    ? 'all'
+    : high
+    ? tx > 90 ? 'wideE' : tx < -176 ? 'wideW' : tx > -146 ? 'wide' : shadowMode.startsWith('wide') ? shadowMode : tx < -161 ? 'wideW' : 'wide'
+    : tx > 205 ? 'fh' : tx > 80 ? 'xfs' : tx < -337 ? (controls.target.z < 2.5 ? 'mz' : 'xq') : tx < -238 && tx > -329 ? 'mid' : tx > -226 && tx < -72 ? 'west' : tx > -56 && tx < 70 ? 'east' : shadowMode === 'fh' || shadowMode === 'xfs' ? (tx > 75 ? shadowMode : 'east') : shadowMode.startsWith('wide') || shadowMode === 'all' ? (tx < -232 ? 'mid' : tx < -64 ? 'west' : 'east') : shadowMode === 'xq' || shadowMode === 'mz' ? (tx < -329 ? shadowMode : 'mid') : shadowMode;
+  if (mode !== shadowMode) {
+    shadowMode = mode;
+    if (env.focusShadow(mode)) shadowDirty = true;
+  }
+}
 /** 一帧：推进时间、运镜、阴影，画一帧 */
 function step() {
   const now = performance.now();
@@ -780,34 +824,7 @@ function step() {
   // 1860 年前后：画面泛起火光
   const fire = Math.exp(-Math.pow((progress - 0.53) / 0.075, 2));
   pipeline.gradeUniforms.uFlash.value.set(1.0, 0.4, 0.1, fire * 0.34);
-  // 阴影对准镜头正在看的院子；升到高处俯瞰时放宽到两院
-  {
-    const tx = controls.target.x;
-    const high = camera.position.y > 34;
-    const mode = zone === 'jz'
-      ? camera.position.y > 60 ? 'jzAll' : jzRegion(controls.target.x, controls.target.z)
-      : zone === 'fu'
-      ? camera.position.y > 60 ? 'fuAll' : fuRegion(controls.target.x, controls.target.z)
-      : zone === 'cy'
-      ? camera.position.y > 60 ? 'cyAll' : cyRegion(controls.target.x, controls.target.z)
-      : zone === 'xb'
-      ? camera.position.y > 60 ? 'xbAll' : xbRegion(controls.target.x, controls.target.z)
-      : zone === 'xn'
-      ? camera.position.y > 60 ? 'xnAll' : xnRegion(controls.target.x, controls.target.z)
-      : zone === 'sw'
-      ? camera.position.y > 60 ? 'swAll' : swRegion(controls.target.x, controls.target.z)
-      : zone === 'qc'
-      ? camera.position.y > 60 ? 'qcAll' : qcRegion(controls.target.x, controls.target.z)
-      : camera.position.y > 120
-      ? 'all'
-      : high
-      ? tx > 90 ? 'wideE' : tx < -176 ? 'wideW' : tx > -146 ? 'wide' : shadowMode.startsWith('wide') ? shadowMode : tx < -161 ? 'wideW' : 'wide'
-      : tx > 205 ? 'fh' : tx > 80 ? 'xfs' : tx < -337 ? (controls.target.z < 2.5 ? 'mz' : 'xq') : tx < -238 && tx > -329 ? 'mid' : tx > -226 && tx < -72 ? 'west' : tx > -56 && tx < 70 ? 'east' : shadowMode === 'fh' || shadowMode === 'xfs' ? (tx > 75 ? shadowMode : 'east') : shadowMode.startsWith('wide') || shadowMode === 'all' ? (tx < -232 ? 'mid' : tx < -64 ? 'west' : 'east') : shadowMode === 'xq' || shadowMode === 'mz' ? (tx < -329 ? shadowMode : 'mid') : shadowMode;
-    if (mode !== shadowMode) {
-      shadowMode = mode;
-      if (env.focusShadow(mode)) shadowDirty = true;
-    }
-  }
+  aimShadow();
   // 阴影贴图重画很贵：播放途中每三帧画一次，停下后补一次精确的
   if (shadowDirty && (!anim || frameNo % 3 === 0)) {
     renderer.shadowMap.needsUpdate = true;
@@ -846,7 +863,7 @@ window.__app = {
   get zone() {
     return zone;
   },
-  boot, THREE, renderer, scene, camera, controls, pipeline, env, reflection, renderFrame, relief, shared, pieces, ground, materials, fountain, vegetation, director, roam, ui, setProgress, play, setQuality, refresh, ENV_KEYS,
+  boot, THREE, renderer, scene, camera, controls, pipeline, env, reflection, renderFrame, relief, shared, pieces, ground, materials, fountain, vegetation, director, roam, ui, setProgress, play, setQuality, refresh, aimShadow, step, ENV_KEYS,
   get progress() {
     return progress;
   },
@@ -871,6 +888,6 @@ if (import.meta.env.DEV) {
     VIEWS,
     SPOT_FLIGHTS,
     inBox,
-    zones: { xyl: { patch: { x0: -430, x1: 470, z0: -140, z1: 160 }, ensure: async () => {}, get: () => ({ group: zoneA, ground }) }, jz: { patch: J.patch, ensure: ensureJz, get: () => jz }, fu: { patch: F.patch, ensure: ensureFu, get: () => fu }, cy: { patch: CY.patch, ensure: ensureCy, get: () => cy }, xb: { patch: XB.patch, ensure: ensureXb, get: () => xb }, xn: { patch: XN.patch, ensure: ensureXn, get: () => xn }, sw: { patch: SWL.patch, ensure: ensureSw, get: () => sw }, qc: { patch: QCL.patch, ensure: ensureQc, get: () => qc } },
+    zones: { xyl: { patch: PATCHES.xyl, ensure: async () => {}, get: () => ({ group: zoneA, ground }) }, jz: { patch: J.patch, ensure: ensureJz, get: () => jz }, fu: { patch: F.patch, ensure: ensureFu, get: () => fu }, cy: { patch: CY.patch, ensure: ensureCy, get: () => cy }, xb: { patch: XB.patch, ensure: ensureXb, get: () => xb }, xn: { patch: XN.patch, ensure: ensureXn, get: () => xn }, sw: { patch: SWL.patch, ensure: ensureSw, get: () => sw }, qc: { patch: QCL.patch, ensure: ensureQc, get: () => qc } },
   });
 }

@@ -127,6 +127,14 @@ export class Pipeline {
     this.gtao = null;
     if (q.ao > 0) {
       const gtao = new GTAOPass(this.scene, this.camera, 4, 4, { depthTexture: this.sceneRT.depthTexture });
+      // 遮蔽的半径只有一米多，三百米外只剩两三个像素，算出来的多是深度误差（雾里一片片脏斑）：远处渐渐收掉，再远就不算
+      const src = gtao.gtaoMaterial.fragmentShader;
+      const near = 'vec3 viewPos = getViewPosition(vUv, depth);';
+      const last = 'ao = pow(ao, scale);';
+      if (!src.includes(near) || !src.includes(last)) throw new Error('three.js 的 GTAO 着色器变了，补丁没打上');
+      gtao.gtaoMaterial.fragmentShader = src
+        .replace(near, `${near}\n\t\t\tif ( viewPos.z < - 300.0 ) { gl_FragColor = vec4( 1.0 ); return; }`)
+        .replace(last, `${last}\n\t\t\tao = mix( ao, 1.0, smoothstep( 110.0, 300.0, - viewPos.z ) );`);
       gtao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.4, scale: 1.15, samples: q.aoSamples, distanceFallOff: 1, screenSpaceRadius: false });
       gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, radiusExponent: 1.6, rings: 2, samples: q.aoSamples });
       gtao.blendIntensity = 0.92;

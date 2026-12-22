@@ -17,7 +17,7 @@ const smooth = (a, b, t) => {
  * 中轴这一片的地面：湖、岛、土岗都在这里。
  * 水岸是"画"出来的：把水面的轮廓画在画布上、模糊几个像素，这张图既是着色器里的湖床遮罩，也是地形的高度来源 ——
  * 岸线只有一份，地形和颜色不会对不上。
- * pave(draw)：各组建筑把自己的铺地画进来（draw 提供 rect / disc / line，R = 砖石墁地，G = 打理过的草地，B = 今天踩出来的土路）
+ * pave(draw)：各组建筑把自己的铺地画进来（draw 提供 rect / disc / line，R = 砖石墁地，G = 打理过的草地，S = 素土的院子，B = 今天踩出来的土路）
  */
 export function createJzGround(parent, textures, mainUniforms, pave) {
   const S = J.shou;
@@ -116,6 +116,7 @@ export function prefetchLand(Z) {
  *   farDist(x, z) 离景区中心多远，farR = [起, 满]：远处的地形从这个距离开始起伏
  *   wood / dist / key  地面着色器的两段 GLSL（见 ground.js 的 groundMaterial）和程序缓存键
  *   coarse 远处粗网格的中心 [x, z]
+ *   track  一条踩出来的土道 [x0, z0, x1, z1]（画在地面上，只在盛时）
  */
 export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   const P = Z.patch;
@@ -220,10 +221,10 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
     return ((land[o] * (1 - tx) + land[o + 1] * tx) * (1 - tz) + (land[o + lw] * (1 - tx) + land[o + lw + 1] * tx) * tz) / 255;
   };
 
-  // 三张铺地图画在同一张画布的红、绿、蓝三个通道里（"lighter"：各画各的通道，互不覆盖），只读一次像素
+  // 三张铺地图画在同一张画布的红、绿、蓝三个通道里（"lighten"：每个通道各取大的，互不覆盖），只读一次像素
   const [, gP] = mk();
-  gP.globalCompositeOperation = 'lighter';
-  if (pave) pave({ R: tools(gP, 'R', '#f00'), G: tools(gP, 'G', '#0f0'), B: tools(gP, 'B', '#00f') });
+  gP.globalCompositeOperation = 'lighten';
+  if (pave) pave({ R: tools(gP, 'R', '#f00'), G: tools(gP, 'G', '#0f0'), S: tools(gP, 'G', '#008000'), B: tools(gP, 'B', '#00f') });
   lap('铺地');
   // 铺地三张图的模糊、和水陆透明通道的拼合交给后台线程（见 maskwork.js）：主线程接着搭房子、种树，景区搭完时等它一下
   const chans = [];
@@ -278,7 +279,8 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
     uGRect: { value: new THREE.Vector4(P.x0, P.z0, 1 / w, 1 / h) },
     uGFore: { value: -1e6 },
     uGAxis: { value: 0 },
-    uGPave: { value: new THREE.Vector3(0.36, 0.365, 0.36) }, // 城砖墁地：青灰
+    uGTrack: { value: new THREE.Vector4(...(Z.track || [0, 0, 0, 0])) },
+    uGPave: { value: new THREE.Vector3(0.25, 0.25, 0.24) }, // 城砖墁地：青砖是中灰，再亮从高处看就成了水泥地
     uGWater: { value: 1 },
   };
   const shaderOpts = { wood: Z.wood, dist: Z.dist, key: Z.key };
@@ -291,9 +293,9 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
     const deep = x > P.x0 + 20 && x < P.x1 - 20 && z > P.z0 + 20 && z < P.z1 - 20;
     // 边上那一圈落在水里的顶点也压到湖床底下：只压 0.4 米的话它比湖床高，水面下会垫着一块浅色的面，贴着边界的地方还会冒出水面
     return deep ? -6 : inside ? (landAt(x, z) < 0.5 ? -6 : -0.4) : far(x, z);
-  });
-  // 粗网格不画湖床：它在细网格边上那一圈只压低 0.4 米，比水面高，水面伸到细网格边界的地方（池塘被景区边界切开）会露出一条湖床色的黑板
-  const ground = new THREE.Mesh(coarse, groundMaterial({ ...uniforms, uGWater: { value: 0 } }, shaderOpts));
+  }, [P.x0, P.x1], [P.z0, P.z1]); // 格线对齐区块边界：跨在边界上的一格会从地面斜插到 -6，水面只铺到边界，外面就露出一个干坑
+  // 粗网格不按遮罩画湖床：它在细网格边上那一圈只压低 0.4 米，比水面高，水面伸到细网格边界的地方（池塘被景区边界切开）会露出一条湖床色的黑板
+  const ground = new THREE.Mesh(coarse, groundMaterial({ ...uniforms, uGWater: { value: -1 } }, shaderOpts));
   ground.receiveShadow = true;
   ground.matrixAutoUpdate = false;
   parent.add(ground);
@@ -407,7 +409,8 @@ function inWorker(job, transfer, local) {
  * 顶点、三角形的排法和 uv 都和 three 的 PlaneGeometry 转平（rotateX(-π/2)）以后一样，法线同 computeVertexNormals。
  * 直接写进类型化数组：PlaneGeometry 先建平面、再转平、再平移、再算法线，十几万个顶点光这几步就要三百毫秒
  */
-function gridGeometry(x0, z0, w, h, nx, nz, heightAt) {
+/** snapX / snapZ：离得最近的那条格线挪到这些坐标上 */
+function gridGeometry(x0, z0, w, h, nx, nz, heightAt, snapX = [], snapZ = []) {
   const gx = nx + 1;
   const gz = nz + 1;
   const n = gx * gz;
@@ -415,10 +418,14 @@ function gridGeometry(x0, z0, w, h, nx, nz, heightAt) {
   const uv = new Float32Array(n * 2);
   const sw = w / nx;
   const sh = h / nz;
+  const xs = Array.from({ length: gx }, (_, i) => x0 + i * sw);
+  const zs = Array.from({ length: gz }, (_, i) => z0 + i * sh);
+  for (const v of snapX) xs[Math.round((v - x0) / sw)] = v;
+  for (const v of snapZ) zs[Math.round((v - z0) / sh)] = v;
   for (let iz = 0, o = 0, u = 0; iz < gz; iz++) {
-    const z = z0 + iz * sh;
+    const z = zs[iz];
     for (let ix = 0; ix < gx; ix++, o += 3, u += 2) {
-      const x = x0 + ix * sw;
+      const x = xs[ix];
       pos[o] = x;
       pos[o + 1] = heightAt(x, z);
       pos[o + 2] = z;

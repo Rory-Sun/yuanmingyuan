@@ -36,9 +36,11 @@ const ARC = Array.from({ length: 10 }, (_, i) => {
 
 export const huifang = {
   name: 'huifang',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(1.2);
-    R.poly(quad(at, -24, -24, 24, 44));
+    S.poly(quad(at, -24, -24, 24, 44));
+    R.poly(quad(at, -1.4, 0, 1.4, 42));
     R.blur(0);
   },
   build(pieces) {

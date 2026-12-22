@@ -3,6 +3,7 @@ import { createNoise2D } from '../../lib/noise.js';
 import { capsuleTest } from '../../lib/capsules.js';
 import { J, inBox } from './layout.js';
 import { JZ } from './jiuzhou.js';
+import { ZD } from './zhengda.js';
 import { changchun, CC } from './changchun.js';
 import { qinzheng } from './qinzheng.js';
 import { dongtian } from './dongtian.js';
@@ -43,7 +44,7 @@ function flightCorridors() {
 /**
  * 中轴景区的树。life = [今天在不在, 盛时在不在]。
  * 今天：岛上、寿山上、殿址四周都是自生的杂树林，正大光明殿址当中是一片草地；
- * 盛时：寿山上是松（《四十景图》上画着），院子里靠御路两边几株松柏，岛上的院落里零星几棵，水边是柳（用阔叶树代）。
+ * 盛时：寿山上是松（《四十景图》上画着），正大光明的院子空着、树在墙外（乾隆诗序），岛上的院落里零星几棵，水边是柳（用阔叶树代）。
  * 具体哪里有哪一棵树，没有任何记录 —— 全是按画面的意思布的。
  */
 export function plantJz(add, ground) {
@@ -175,15 +176,9 @@ export function plantJz(add, ground) {
     if (r5.next() > 0.2 + d * 0.5) continue;
     mixed(x, z, r5, [1, 0], 8, 15);
   }
-  // 盛时：御路两边各一行松柏；院墙里边靠墙一带的树
+  // 盛时：乾隆九年诗序说"前庭虛敞，四望牆外，林木陰湛"（《日下旧闻考》卷八十）—— 院子里空着，树都在墙外
   for (const s of [-1, 1]) {
-    for (let k = 0; k < 4; k++) {
-      fixed = true;
-      put('pine', X + s * 11, 1194 + k * 9.5, r5.range(8, 10.5), [0, 1], r5);
-      put('cypress', X + s * 24, 1194 + k * 9.5, r5.range(7, 9), [0, 1], r5);
-      fixed = false;
-    }
-    for (let k = 0; k < 16; k++) put(r5.chance(0.5) ? 'pine' : 'broadleaf', X + s * r5.range(64, 80), r5.range(1134, 1226), r5.range(8, 13), [0, 1], r5, r5.range(0.2, 0.6));
+    for (let k = 0; k < 26; k++) put(r5.chance(0.5) ? 'pine' : 'broadleaf', X + s * r5.range(ZD.wallX + 2.5, ZD.wallX + (s > 0 ? 7 : 20)), r5.range(1134, 1230), r5.range(8, 13), [0, 1], r5, r5.range(0.2, 0.6));
   }
   // 门外河边：柳
   for (let k = 0; k < 26; k++) {

@@ -45,11 +45,12 @@ const XF = { bays: [3.4, 3.8, 4.2, 3.8, 3.4], deep: [1.5, 5.2, 1.5], colH: 3.7, 
 
 export const xifeng = {
   name: 'xifeng',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(0.5);
-    R.poly(quad(at, -22, -11, 14, 11));
-    R.poly(quad(at, 14, 0, 38, 21));
-    R.poly(quad(at, 34, 18, 50, 31));
+    S.poly(quad(at, -22, -11, 14, 11));
+    S.poly(quad(at, 14, 0, 38, 21));
+    S.poly(quad(at, 34, 18, 50, 31));
     R.blur(0);
   },
   build(pieces) {

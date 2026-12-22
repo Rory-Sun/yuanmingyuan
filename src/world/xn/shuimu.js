@@ -23,10 +23,11 @@ XN_NOW.push([-1394, 394, -1366, 412]);
 
 export const shuimu = {
   name: 'shuimu',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(0.5);
     R.poly(quad(at, -8, -7, 8, 7));
-    R.poly(quad(at, -26, -34, 12, -18));
+    S.poly(quad(at, -26, -34, 12, -18));
     R.blur(0);
   },
   build(pieces) {

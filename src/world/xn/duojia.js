@@ -18,9 +18,10 @@ XN_THEN.push(quad(at, -22, -20, 30, 34));
 
 export const duojia = {
   name: 'duojia',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(1.2);
-    R.poly(quad(at, -15, -15, 23, 19));
+    S.poly(quad(at, -15, -15, 23, 19));
     R.blur(0);
   },
   build(pieces, ground) {

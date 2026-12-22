@@ -119,6 +119,37 @@ export function maskKernel() {
     }
     ms.铺地模糊 = Math.round(performance.now() - t0);
     t0 = performance.now();
+    // 房子、甬路四周几米天天有人走，长不住草，是素土：铺地图缩到每米一个像素、模糊开四米多，写进 G（0.5 = 素土，见 ../ground.js）。
+    // 几座房子围起来的院子当中也就连成了一片土；离房子远的地方还是野草地
+    const Q = 4;
+    const qw = Math.ceil(rw / Q);
+    const qh = Math.ceil(rh / Q);
+    const sm = new Float32Array(qw * qh);
+    for (let y = 1; y < rh; y += 2) {
+      const o = y * rw * 4;
+      const p = (y >> 2) * qw;
+      for (let x = 1; x < rw; x += 2) sm[p + (x >> 2)] += out[o + x * 4] * 0.25;
+    }
+    const near = blurChannel(sm, qw, qh, 4.5);
+    for (let y = 0; y < rh; y++) {
+      const fy = Math.min(qh - 1.001, Math.max(0, (y + 0.5) / Q - 0.5));
+      const iy = Math.floor(fy);
+      const ty = fy - iy;
+      const o = y * rw * 4 + 1;
+      for (let qx = 0; qx < qw - 1; qx++) {
+        const a = near[iy * qw + qx] * (1 - ty) + near[(iy + 1) * qw + qx] * ty;
+        const b = near[iy * qw + qx + 1] * (1 - ty) + near[(iy + 1) * qw + qx + 1] * ty;
+        if (a < 18 && b < 18) continue;
+        for (let k = 0; k < Q; k++) {
+          const x = qx * Q + 2 + k;
+          if (x >= rw) break;
+          const v = Math.min(128, (a + ((b - a) * (k + 0.5)) / Q - 18) * 3.4);
+          if (v > out[o + x * 4]) out[o + x * 4] = v;
+        }
+      }
+    }
+    ms.素土 = Math.round(performance.now() - t0);
+    t0 = performance.now();
     // 透明通道 = 水陆：从半分辨率的岸线图双线性插上来（先按行混合上下两行，再按列插值；水陆到透明度查表）
     const alphaLut = new Uint8Array(256);
     for (let v = 0; v < 256; v++) alphaLut[v] = v > 150 ? 255 : v < 90 ? 0 : Math.round(((v - 90) / 60) * 255);

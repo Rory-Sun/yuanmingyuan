@@ -59,7 +59,9 @@ export class Fountain {
     };
     // 水面材质可以再要一份（湖面用：颜色、透明度另给，着色器是同一个）
     this.makeWater = (color = 0x173f47, opacity = 0.84, lake = false) => {
-    const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.06, metalness: 0, ior: 1.33, transparent: true, opacity, envMapIntensity: 1.25 });
+    const mat = new THREE.MeshPhysicalMaterial({ color, roughness: lake ? 0.15 : 0.06, metalness: 0, ior: 1.33, transparent: true, opacity, envMapIntensity: 1.25 });
+    mat.defines.YMY_CLOUD_PIXEL = ''; // 三角形很大：云影逐像素算（见 atmosphere.js）
+    mat.defines.YMY_CLOUD_SOFT = '';
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.waterUniforms);
       shader.vertexShader = shader.vertexShader

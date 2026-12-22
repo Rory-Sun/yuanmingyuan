@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { modernShed } from '../jz/today.js';
 import { X, grid } from './layout.js';
@@ -34,10 +33,11 @@ for (const m of MODERN) XB_NOW.push([m[0] - 2.5, m[1] - 2.5, m[2] + 2.5, m[3] + 
 
 export const shangao = {
   name: 'shangao',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(1.5);
     R.poly(quad(at, -9, -24, 7, 24)); // 楼前月台一带
-    R.poly(quad(at, 8, -24, 44, 24)); // 楼后值房
+    S.poly(quad(at, 8, -24, 44, 24)); // 楼后值房
     R.blur(0);
   },
   build(pieces) {
@@ -63,25 +63,7 @@ export const shangao = {
     // 楼西北的土墙：五尺高（位置、长短是示意）
     const be = new Builder(pieces, { mat: 'earth', group: 'xbsg', fate: 'rise', region: 'xbSg', seed: 7503 });
     be.at({ x: SG.x - 58, z: SG.z - 62, ry: X.tilt + 0.5 }, (c) => c.box(26, 1.6, 1.4, { mat: 'earth', plain: true }));
-    // 楼前的马道：一条斜着的土道，骑射用（样式雷《山高水长楼前马道图》只见于转引，没有看到图：走向、长短、宽窄是示意）
-    const MADAO_EDGE = new THREE.Color(0.52, 0.72, 0.42);
-    const MADAO_MID = new THREE.Color(0.8, 0.86, 0.7);
-    const M0 = [-1754, 951];
-    const M1 = [-1862, 1049];
-    const ML = Math.hypot(M1[0] - M0[0], M1[1] - M0[1]);
-    const mn = Math.round(ML / 2);
-    for (let i = 0; i < mn; i++) {
-      const t = (i + 0.5) / mn;
-      const x = M0[0] + (M1[0] - M0[0]) * t;
-      const z = M0[1] + (M1[1] - M0[1]) * t;
-      // 两头收窄，两边再垫一道颜色介于土和草之间的宽边：一条等宽、硬边、齐头的棕色长条像掉在草地上的一块板
-      const tk = Math.min(1, Math.min(i + 0.5, mn - i - 0.5) / 9);
-      const taper = 0.15 + 0.85 * tk * tk * (3 - 2 * tk);
-      be.at({ x, y: pieces.groundY(x, z), z, ry: -Math.atan2(M1[1] - M0[1], M1[0] - M0[0]) }, (c) => {
-        c.box(ML / mn + 0.4, 0.09, 7.6 * taper, { y: -0.05, mat: 'earth', tint: MADAO_EDGE, plain: true, noShadow: true });
-        c.box(ML / mn + 0.4, 0.09, 4.6 * taper, { y: -0.03, mat: 'earth', tint: MADAO_MID, plain: true, noShadow: true });
-      });
-    }
+    // 楼前的马道画在地面上（见 layout.js 的 X.track）：原先拿一段段土色的板拼，贴近了看是一级级的台阶边
     pieces.phase('xbsg-now', 0.02, 0.18);
     const bn = new Builder(pieces, { mat: 'stone', group: 'xbsg-now', fate: 'rubble', region: 'xbSg', seed: 7502 });
     for (const m of MODERN) modernShed(bn, m, 'xbsg-now');

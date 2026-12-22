@@ -31,9 +31,11 @@ const DIAN = { bays: [3.0, 3.4, 3.0], deep: [1.2, 4.4, 1.2], colH: 3.2, roof: 'x
 
 export const ritian = {
   name: 'ritian',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(1.2);
-    R.poly(quad(at, -42, -25, 58, 32));
+    S.poly(quad(at, -42, -25, 58, 32));
+    R.poly(quad(at, 50, -10, 53, 27)); // 瑞应宫的甬路
     R.blur(0);
   },
   build(pieces) {

@@ -39,10 +39,11 @@ const LOU3 = { bays: [3.0, 3.4, 3.0], deep: [1.2, 4.2, 1.2], colH: 3.2 };
 
 export const kuoran = {
   name: 'kuoran',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(0.5);
-    R.poly(quad(at, -25, 2, 20, 27));
-    R.poly(quad(at, -14, -18, 14, 2));
+    S.poly(quad(at, -25, 2, 20, 27));
+    S.poly(quad(at, -14, -18, 14, 2));
     R.blur(0);
   },
   build(pieces) {

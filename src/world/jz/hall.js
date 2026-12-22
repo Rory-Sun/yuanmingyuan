@@ -246,7 +246,7 @@ export function platform(b, pieces, { w, d, h, stairs = [], group = 'jz', y = 0,
   const opt = { group, fate };
   b.box(w, h - 0.16, d, { y, mat: 'brick', plain: true, ...opt, order: 0 });
   b.box(w + 0.06, 0.16, d + 0.06, { y: y + h - 0.16, mat: 'stone', ...opt, order: 0.02 });
-  if (w > 3 && d > 3) b.box(w - 0.9, 0.02, d - 0.9, { y: y + h - 0.005, mat: 'paving', plain: true, ...opt, order: 0.04, noShadow: true }); // 台面墁砖，四周一圈阶条石
+  if (w > 3 && d > 3) b.box(w - 0.9, 0.02, d - 0.9, { y: y + h - 0.005, mat: 'floorBrick', plain: true, ...opt, order: 0.04, noShadow: true }); // 台面墁砖，四周一圈阶条石
   for (const st of stairs) {
     const n = Math.max(1, Math.round(h / 0.15));
     const run = 0.32;

@@ -83,9 +83,10 @@ function nineArch() {
 
 export const quyuan = {
   name: 'quyuan',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(1);
-    R.rect(O[0] - 24, O[1] - 8, O[0] + 20, O[1] + 12);
+    S.rect(O[0] - 24, O[1] - 8, O[0] + 20, O[1] + 12);
     R.rect(O[0] - 8, O[1] + 12, O[0] - 3, O[1] + 24); // 往棕亭桥去的甬路
     R.blur(0);
   },

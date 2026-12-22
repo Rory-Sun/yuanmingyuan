@@ -36,10 +36,12 @@ const HENGCHUN = [[-17, -34, 17, -10], [-12, -10, 17, 12], [-17, 12, 10, 33]];
 
 export const wuling = {
   name: 'wuling',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(1.2);
-    R.poly(quad(atQ, -19, -32, 19, 12));
-    R.poly(quad(atT, -9, -6, 9, 12));
+    S.poly(quad(atQ, -19, -32, 19, 12));
+    R.poly(quad(atQ, -1.3, -20, 1.3, 14));
+    S.poly(quad(atT, -9, -6, 9, 12));
     R.blur(0);
   },
   build(pieces) {

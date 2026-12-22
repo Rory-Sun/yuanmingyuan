@@ -106,7 +106,7 @@ export function createMaterials() {
   M.glazeGreen = glaze(0x2f7a4c);
 
   // 园墙：红墙身、青灰瓦顶
-  M.redwall = patchSurface(new THREE.MeshStandardMaterial({ color: 0x8e3626, roughness: 0.92 }), {
+  M.redwall = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7e352a, roughness: 0.92 }), {
     detailScale: 0.5, bump: 0.25, mottle: 0.22, weather: 0.3, topDirt: 0,
   });
   M.tileGrey = patchSurface(new THREE.MeshStandardMaterial({ color: 0x4b4f52, roughness: 0.8 }), {
@@ -135,7 +135,7 @@ export function createMaterials() {
     detailScale: 1.4, bump: 0.08, mottle: 0.1, weather: 0.3, topDirt: 0, streak: 0, uvMode: 'paint', paintTex: shared.uPaintSu,
   });
   // 隔扇门窗
-  M.lattice = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7a2318, roughness: 0.6 }), {
+  M.lattice = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5e2019, roughness: 0.6 }), {
     detailScale: 1.4, bump: 0.1, mottle: 0.1, weather: 0.4, topDirt: 0, streak: 0, uvMode: 'lattice',
   });
   // 不上油彩的木构（山高水长楼：昭梿说"不加丹垩"）：柱子、枋子、门窗都是本色的旧木头
@@ -152,6 +152,10 @@ export function createMaterials() {
   // 青砖：槛墙、墙的下碱
   M.brick = patchSurface(new THREE.MeshStandardMaterial({ color: 0x6f7376, roughness: 0.9 }), {
     detailScale: 1.0, bump: 0.3, mottle: 0.2, weather: 0.4, topDirt: 0.3, ashlar: [0.075, 0.3],
+  });
+  // 台基面上墁的方砖（一尺七寸上下，错缝；尺寸推定）
+  M.floorBrick = patchSurface(new THREE.MeshStandardMaterial({ color: 0x8b8a82, roughness: 0.88 }), {
+    detailScale: 0.9, bump: 0.22, mottle: 0.24, streak: 0, weather: 0.3, topDirt: 0.4, ashlar: [0.3, 0.55],
   });
   // 虎皮石墙：大小不一的毛石，灰缝勾得很宽
   M.rubbleWall = patchSurface(new THREE.MeshStandardMaterial({ color: 0x9a8f7c, roughness: 0.95 }), {
@@ -177,7 +181,7 @@ export function createMaterials() {
   });
 
   // 檐下木构：朱红油饰
-  M.wood = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7a2318, roughness: 0.6 }), {
+  M.wood = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5a2019, roughness: 0.6 }), {
     detailScale: 1.4, bump: 0.15, mottle: 0.12, weather: 0.4, topDirt: 0,
   });
 

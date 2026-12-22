@@ -45,13 +45,14 @@ const FOUND = [[-22, -14, 22, 14], [-13, -39, 17, -26], [-10, -26, 14, -14], [-4
 
 export const lianxi = {
   name: 'lianxi',
-  pave({ R, B }) {
+  pave({ R, S, B }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(0.5);
-    R.poly(quad(at, -23, -15, 23, 22));
-    R.poly(quad(at, -13, -40, 17, -15));
-    R.poly(quad(at, -41, -3, -21, 26));
+    S.poly(quad(at, -23, -15, 23, 22));
+    S.poly(quad(at, -13, -40, 17, -15));
+    S.poly(quad(at, -41, -3, -21, 26));
     R.blur(1.2);
-    R.poly(quad(atT, -19, -8, 19, 15));
+    S.poly(quad(atT, -19, -8, 19, 15));
     R.blur(0);
     B.blur(1.5);
     B.line(-1608, 273, -1598, 300, 3);

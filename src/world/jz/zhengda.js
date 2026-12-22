@@ -91,23 +91,24 @@ export const zhengda = {
     this.fill.visible = k < 1;
   },
 
-  pave({ R, G, B }) {
+  pave({ R, S, B }) {
     const { hall: H, gate: Gt } = ZD;
     // ---- 盛时：院子里的砖墁地 ----
     R.blur(1.5);
-    R.rect(X - 26, H.z - 13, X + 26, H.z + 26); // 殿的四周和月台
-    R.rect(X - 4.5, H.z + 20, X + 4.5, Gt.z); // 中间的御路，穿过门、过桥
-    R.rect(X - 44, 1193.5, X + 44, 1198.5); // 通向两座配殿
-    R.rect(X - 36, Gt.z - 8, X + 36, Gt.z + 9); // 门内外
-    R.rect(X - 27, Gt.z + 8, X + 27, Gt.z + 21); // 门前到河边
-    R.rect(X - 27, Gt.z + 29, X + 27, Gt.z + 50); // 河对岸
-    R.rect(X - 52, 1186, X - 38, 1206);
-    R.rect(X + 38, 1186, X + 52, 1206);
+    // 《四十景图》"正大光明"：院子是一片素土，只有当中一条很宽的砖石御路从殿前穿过门、过桥往南；门前到河边、河对岸也是素土
+    R.rect(X - 23, H.z - 10.5, X + 23, H.z + 25); // 殿和月台四周的散水
+    R.rect(X - 6, H.z + 20, X + 6, Gt.z + 21); // 御路，穿过门到桥头
+    R.rect(X - 6, Gt.z + 29, X + 6, 1302); // 过桥往南，接大宫门
+    R.rect(X - 44, 1194.4, X + 44, 1197.6); // 通向两座配殿
+    R.rect(X - 35, Gt.z - 6.5, X + 35, Gt.z + 6.5); // 门和两座朝房的散水
+    for (const s of [-1, 1]) {
+      R.rect(X + s * 45 - 6, 1185, X + s * 45 + 6, 1207);
+      R.rect(X + s * 15 - 2.5, Gt.z + 6, X + s * 15 + 2.5, Gt.z + 21); // 两边的桥
+    }
     R.blur(0);
-    // 院子里其余的地方是修剪过的草地
-    G.blur(6);
-    G.rect(X - ZD.wallX + 2, 1130, X + ZD.wallX - 2, Gt.z - 4);
-    G.blur(0);
+    S.blur(3);
+    S.rect(X - ZD.wallX, H.z - 14, X + ZD.wallX, Gt.z);
+    S.rect(X - 66, Gt.z, X + 66, Gt.z + 58);
     // ---- 今天：公园的路 ----
     B.blur(2);
     B.line(X - 190, 1186, X + 190, 1186, 5); // 遗址南面东西向的园路
@@ -200,6 +201,13 @@ export const zhengda = {
         for (const s of [-1, 1]) c.box(0.09, 3.5, 1.7, { x: dx + s * 1.75, y: 0.8, z: -1.9 - 0.85, mat: 'wood', plain: true, group: 'zdside', fate: 'rise' });
       }
     });
+    // 御路当中一溜长条石板（画上是灰砖路正中一条浅色的石路）
+    for (const [z0, z1] of [[H.z + 25.5, Gt.z - 6.5], [Gt.z + 6.5, Gt.z + 20.5], [Gt.z + 30, 1301]]) {
+      const n = Math.round((z1 - z0) / 1.5);
+      const dz = (z1 - z0) / n;
+      for (let i = 0; i < n; i++) b.box(3.2, 0.12, dz - 0.03, { x: X, y: -0.085, z: z0 + (i + 0.5) * dz, mat: 'stone', plain: true, group: 'zdwall', noShadow: true });
+    }
+
     // 门两侧各一座五间的朝房，比门矮
     for (const s of [-1, 1]) {
       b.at({ x: X + s * 24.2, z: Gt.z }, (c) => {

@@ -46,14 +46,15 @@ const OPEN3 = { open: true, sideWalls: false, doors: [0, 1, 2], backDoors: [0, 1
 
 export const west = {
   name: 'west',
-  pave({ R }) {
+  pave({ R, S }) {
+    S.blur(3); // 《四十景图》上院子画成素土（见 ../ground.js 的 gYard），只有甬路是砖
     R.blur(1.0);
-    R.rect(SY.x - 31, SY.z - 45, SY.x + 31, SY.z + 30);
+    S.rect(SY.x - 31, SY.z - 45, SY.x + 31, SY.z + 30);
     R.rect(SY.x - 2, SY.z + 30, SY.x + 2, SY.z + 64);
-    R.rect(CX.x - 32, CX.z - 20, CX.x + 32, CX.z + 12);
-    R.rect(QX.x - 36, QX.z - 24, QX.x + 36, QX.z + 20);
-    R.rect(QX.x + 48, QX.z - 20, QX.x + 76, QX.z + 32);
-    R.rect(HH.x - 42, HH.z - 52, HH.x + 42, HH.z + 14);
+    S.rect(CX.x - 32, CX.z - 20, CX.x + 32, CX.z + 12);
+    S.rect(QX.x - 36, QX.z - 24, QX.x + 36, QX.z + 20);
+    S.rect(QX.x + 48, QX.z - 20, QX.x + 76, QX.z + 32);
+    S.rect(HH.x - 42, HH.z - 52, HH.x + 42, HH.z + 14);
     R.blur(0);
   },
   build(pieces) {

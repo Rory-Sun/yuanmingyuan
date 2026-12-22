@@ -294,7 +294,7 @@ export const hanjing = {
           // 盛时：毡帐，门朝着中路
           c.at({ x: u, y: 0.3, z: v, ry: Math.atan2(-u, 0) === 0 ? 0 : u > 0 ? -Math.PI / 2 : Math.PI / 2 }, (q) => yurt(q, pieces, { group: 'cyhjl' }));
           // 今天：卫星影像上四个白色圆顶
-          c.add(dome, { x: u, y: 0.3, z: v, mat: 'whitewash', ...now });
+          c.add(dome, { x: u, y: 0.3, z: v, mat: 'whitewash', ...now, tint: new THREE.Color(0.62, 0.62, 0.6) });
         }
         // 琉璃牌坊：广场南口一座（朝南），东西甬路两头各一座
         c.at({ z: 56 }, (q) => glazedArch(q, pieces, { group: 'cyhjl' }));
@@ -302,7 +302,7 @@ export const hanjing = {
         c.at({ x: 51, z: 32, ry: Math.PI / 2 }, (q) => glazedArch(q, pieces, { group: 'cyhjl' }));
         // 今天：含经堂院里、几处院子里的牡丹畦（影像上一块块深绿）
         for (const [u, v, w, d] of [[-11, -24, 11, 22], [11, -24, 11, 22], [-8, -70, 8, 12], [8, -70, 8, 12], [-32, -10, 14, 12], [32, -10, 14, 12], [-32, -100, 14, 10], [32, -118, 14, 8]]) {
-          c.box(w, 0.45, d, { x: u, z: v, mat: 'hedge', ...now, plain: true });
+          c.box(w, 0.3, d, { x: u, z: v, mat: 'hedge', ...now, plain: true, tint: new THREE.Color(3.0, 1.1, 0.8) }); // 深秋：牡丹叶子已经枯黄
         }
       });
     }

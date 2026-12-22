@@ -100,19 +100,16 @@ export const changchun = {
     this.reeds.visible = k < 1;
   },
 
-  pave({ R, G, B }) {
-    // 盛时：院子里砖墁地，房前一片；南岸临水的空场；其余是草地
-    // 南岸临水的空场留成野草地（画上是土地夹着几片草，不是修剪的草坪，也不铺砖）
-    G.blur(5);
-    G.rect(CI.x0 + 2, CI.z0 + 2, CI.x1 - 2, 1159.5);
-    G.rect(CI.x0 + 2, 1159.5, X - 34, CI.z1 - 2);
-    G.rect(X + 34, 1159.5, CI.x1 - 2, CI.z1 - 2);
-    G.blur(0);
+  pave({ R, S, B }) {
+    // 盛时：《四十景图》"长春仙馆"上院子是素土，院里几棵梧桐、几块石头（乾隆诗序"庭徑有梧有石"）；墙外到水边是土地夹着几片草
+    S.blur(3);
+    S.rect(-1590, 1106, -1500, 1156);
     R.blur(1.5);
     for (const h of HOUSES) {
       const [x0, z0, x1, z1] = houseRect(h, 1.2);
       R.rect(x0, z0, x1, z1);
     }
+    R.rect(XE - 1.8, 1110, XE + 1.8, 1153); // 东院的甬路
     R.blur(0);
     // 今天：岛上一片草地，一条小路从东南的桥上来
     B.blur(2);
