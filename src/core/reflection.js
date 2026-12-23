@@ -40,6 +40,7 @@ export class PlanarReflection {
     };
     this._tick = 0;
     this.ms = 0;
+    this.before = null; // (镜像相机, 倒影贴图高)：画之前按这台相机排一份要画的清单（见 drawlist.js）
   }
 
   hide(...objects) {
@@ -106,6 +107,7 @@ export class PlanarReflection {
     r.getClearColor(_color);
     const was = this.hidden.map((o) => o.visible);
     for (const o of this.hidden) o.visible = false;
+    this.before?.(vc, h);
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(this.target);
     r.state.buffers.depth.setMask(true);

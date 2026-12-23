@@ -10,11 +10,12 @@ import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 // 画质档位按"总像素预算"来定，而不是固定倍率：核显上全屏也能跑，独显上自动更清晰。
 // 实测（Intel Iris Xe）：全分辨率的环境光遮蔽在 300 万像素下单独就要 44ms，所以遮蔽一律降采样计算。
 export const QUALITY = {
-// reflect：水面倒影贴图相对画面的边长比例（0 = 不画倒影，水面只映天空）；reflectEvery：每几帧重画一次倒影。
+  // lod：远处的房子换成精简几何体，误差许到画面上的几个像素（见 drawlist.js）。
+  // reflect：水面倒影贴图相对画面的边长比例（0 = 不画倒影，水面只映天空）；reflectEvery：每几帧重画一次倒影。
   // sharp：出图前的锐化强度。画面是按像素预算渲染再放大到屏幕的，放大得越多越该补一点锐度
-  high: { label: '高', maxPixels: 2.4e6, msaa: 4, ao: 0.5, aoSamples: 10, bloom: true, shadow: 4096, reflect: 0.5, reflectEvery: 1, sharp: 0.9 },
-  medium: { label: '中', maxPixels: 1.3e6, msaa: 2, ao: 0.4, aoSamples: 6, bloom: true, shadow: 4096, reflect: 0.4, reflectEvery: 2, sharp: 1.0 },
-  low: { label: '低', maxPixels: 1.1e6, msaa: 0, ao: 0, aoSamples: 0, bloom: false, shadow: 2048, reflect: 0, reflectEvery: 1, sharp: 0.6 },
+  high: { label: '高', maxPixels: 2.4e6, msaa: 4, ao: 0.5, aoSamples: 10, bloom: true, shadow: 4096, reflect: 0.5, reflectEvery: 1, sharp: 0.9, lod: 0.75 },
+  medium: { label: '中', maxPixels: 1.3e6, msaa: 2, ao: 0.4, aoSamples: 6, bloom: true, shadow: 4096, reflect: 0.4, reflectEvery: 2, sharp: 1.0, lod: 1 },
+  low: { label: '低', maxPixels: 1.1e6, msaa: 0, ao: 0, aoSamples: 0, bloom: false, shadow: 2048, reflect: 0, reflectEvery: 1, sharp: 0.6, lod: 1.5 },
 };
 
 // 最后一道调色：遗址偏冷灰、盛世偏暖艳；暗角是"乘暗"而不是往灰色上混，避免蒙雾。

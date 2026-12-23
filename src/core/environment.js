@@ -129,7 +129,7 @@ export class Environment {
     };
     this.clouds = new Clouds(renderer);
     this.sky = makeSky({ ...THREE.UniformsUtils.clone(Sky.SkyShader.uniforms), ...this.clouds.uniforms, envClamp: { value: 12 }, envDesat: { value: 0 } });
-    this.sky.renderOrder = -10;
+    this.sky.renderOrder = 90; // 天空最后画：它在最远处，只补还空着的像素，被房子、树挡住的那些不用算
     scene.add(this.sky);
 
     // 烘环境贴图用的独立场景：同一片天空（共享参数，但不画太阳圆盘、封顶更低）+ 一块代表大地的暗色圆盘
@@ -169,6 +169,7 @@ export class Environment {
     // 罩住整个景区的第二张阴影图。这盏"灯"不发光（见 atmosphere.js）：近处那张罩不到的地方查它
     this.sunFar = new THREE.DirectionalLight(0x000000, 1);
     this.sunFar.castShadow = true;
+    for (const l of [this.sun, this.sunFar]) l.shadow.camera.layers.enable(1); // 只投影子、不画的那些网格在第 1 层（见 drawlist.js）
     const sf2 = this.sunFar.shadow;
     sf2.autoUpdate = false; // 只在换景区、复原进度变了的时候重画
     sf2.needsUpdate = true;

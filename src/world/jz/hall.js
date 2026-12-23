@@ -194,6 +194,7 @@ export function hall(b, pieces, o) {
       g.rotateY(Math.PI / 2); // 轮廓的 x → -z：对称，无妨
       g.translate(-0.2, 0, 0);
       g.deleteAttribute('uv');
+      g.userData.whole = true; // 远处也用原样：檐檩的头埋在墙里，离外皮只有十厘米，墙一收薄红的就露出来了
       return g;
     });
     for (const s of [-1, 1]) {

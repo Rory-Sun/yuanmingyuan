@@ -47,6 +47,7 @@ import { buildQc } from './world/qc/index.js';
 import { Q as QCL } from './world/qc/layout.js';
 import { VIEWS } from './core/director.js';
 import { createUI, SPOT_FLIGHTS } from './ui.js';
+import { lods } from './core/lod.js';
 import { installDebug, installShot, installFlightTest } from './debug.js';
 
 // 启动各阶段的耗时（毫秒）：控制台里看 __app.boot
@@ -72,6 +73,10 @@ renderer.toneMapping = THREE.AgXToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 // 逐个检查着色器的编译日志会让每个程序都同步等一次，正式版里不查（开发时照查）
 renderer.debug.checkShaderErrors = import.meta.env.DEV;
+// 地面（userData.late）排在房子、树后面画：它铺满画面、着色器又重，被挡住的那些像素就不用算了。其余照 three 的老规矩：同材质的挨着画，由近及远。
+// （试过所有东西一律由近及远：来回换着色器，倒影那一道反而慢了一倍）
+const late = (o) => o.material.userData.late || 0;
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || late(a) - late(b) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
 
 const scene = new THREE.Scene();
 const FOV = 42;
@@ -145,7 +150,8 @@ const ambience = new Ambience();
 // ---------- 搭建世界 ----------
 stage('材质');
 await say('垒石筑台');
-scene.add(createWestHills());
+const westhills = createWestHills();
+scene.add(westhills);
 const baseChildren = new Set(scene.children); // 天空、太阳这些两个景区共用的东西
 const ground = createGround(scene, textures);
 const pieces = new Pieces({ groundY: ground.groundY, seed: 20241 });
@@ -179,7 +185,7 @@ stage('喷泉与植被');
 // 倒影里不画：天空（水面那里用环境贴图）、水面自己、贴在水面上的涟漪，
 // 以及栏杆瓶柱之类不到一米的小构件 —— 它们占了全场四分之一的三角形，在晃动的倒影里却根本分辨不出
 reflection.hide(env.sky, fountain.rings, vegetation.blades, ...fountain.surfaces.map((s) => s.mesh));
-reflection.hide(...pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5).map((b) => b.mesh));
+pieces.noMirror(pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5).map((b) => b.mesh));
 // 西洋楼这一片的所有东西收进一个组：镜头去了另一个景区（一公里多以外）时整个组不画
 const zoneA = new THREE.Group();
 zoneA.name = 'xyl';
@@ -205,8 +211,23 @@ pieces.onInsideShow = (region, c) => {
   const cam = new THREE.CubeCamera(26, 6000, mat.userData.cube);
   cam.position.copy(c);
   cam.updateMatrixWorld(true);
+  arrange(cam, mat.userData.cube.height);
+  westhills.userData.face(null);
   cam.update(renderer, scene);
 };
+
+// ---------- 这一帧要画的清单 ----------
+const zoneNow = () => ({ jz, fu, cy, xb, xn, sw, qc })[zone];
+const listsNow = () => [zone === 'xyl' ? pieces.lists : zoneNow()?.pieces.lists, vegetation.lists[zone]].filter(Boolean);
+/** 按这台相机把构件、树逐个挑一遍（见 core/drawlist.js）。倒影在晃，精简得可以早一些、小东西可以不画 */
+function arrange(cam, height, mirror = false) {
+  for (const l of listsNow()) {
+    l.use(mirror);
+    (mirror ? l.mirror : l.main).fit(cam, height, mirror ? 1.2 : l.life ? 0.75 : pipeline.q.lod, mirror ? 3 : 1);
+  }
+  if (cam.projectionMatrix) zoneNow()?.ground.detail((0.5 * height * cam.projectionMatrix.elements[5]) / Math.max(2, Math.abs(cam.position.y)));
+}
+reflection.before = (cam, height) => arrange(cam, height, true);
 
 function zoneLod() {
   vegetation.update(camera);
@@ -221,7 +242,9 @@ function zoneLod() {
 
 // 画一帧：池里有水之后先画水面的倒影，再画主画面
 function renderFrame(t, force = false) {
+  for (const l of listsNow()) l.casters.visible = renderer.shadowMap.needsUpdate; // 只投影子的网格：要重画阴影的那一帧才露出来
   const indoor = zone === 'xyl' ? pieces.cullInside(camera) * Math.max(0, progress * 5 - 4) : 0; // 1 = 镜头在屋里（遗址状态没有屋）
+  westhills.userData.face(camera);
   zoneLod(); // 按距离显隐的小构件也在这里算：逐帧刷新被节流（后台标签页、截图）时，镜头瞬移后柱子和槅扇不能还停在上一个位置的显隐状态
   scene.fog.density = env.state.fogDensity * (zone === 'xyl' ? 1 : 0.55); // 中轴、福海隔着两三百米的湖面对望：雾再淡一档。随高度变薄在着色器里算（见 atmosphere.js）
   // 升到高空，画面里全是深色的林子和水，天出了画：像相机重新测光那样把曝光抬一点（抬多了，晒着的红墙发橘、青砖发白）
@@ -246,6 +269,7 @@ function renderFrame(t, force = false) {
   else if (zone === 'qc') reflection.render(camera, QCL.waterY, force);
   else if (fountain.fill > 0.001) reflection.render(camera, fountain.waterY, force);
   else reflection.off();
+  arrange(camera, pipeline.sceneRT.height);
   pipeline.render(t);
 }
 
@@ -508,7 +532,8 @@ function ensureZone(key, label, build, hide) {
     z.stats.ms.等地面 = Math.round(performance.now() - tw);
     renderer.initTexture(z.ground.uniforms.uGMask.value); // 地面遮罩先交给显卡（等编译的这一会儿它在后台上传、做 mipmap）
     scene.add(z.group);
-    reflection.hide(z.water, z.ground.meadow, ...z.small, ...(z.inland || []));
+    reflection.hide(z.water, z.ground.meadow);
+    z.pieces.noMirror([...z.small, ...(z.inland || [])]);
     z.setProgress(progress);
     zoneA.visible = false;
     for (const other of hide()) if (other) other.group.visible = false;
@@ -935,7 +960,7 @@ window.__app = {
   get zone() {
     return zone;
   },
-  boot, THREE, renderer, scene, camera, controls, pipeline, env, reflection, renderFrame, relief, shared, pieces, ground, materials, fountain, vegetation, director, roam, ui, setProgress, play, setQuality, refresh, aimShadow, step, ENV_KEYS,
+  boot, lods, THREE, renderer, scene, camera, controls, pipeline, env, reflection, renderFrame, relief, shared, pieces, ground, materials, fountain, vegetation, director, roam, ui, setProgress, play, setQuality, refresh, aimShadow, step, ENV_KEYS,
   get progress() {
     return progress;
   },

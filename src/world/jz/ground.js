@@ -7,6 +7,7 @@ import { vertexNormals } from '../../geo/normals.js';
 import { hillMap } from '../hillmap.js';
 import { createMeadow } from '../meadow.js';
 import { markOutside } from '../extent.js';
+import { thinTerrain } from '../../core/lod.js';
 import hillData from '../../assets/hills/jz.bin?inline';
 
 const K = 4; // 遮罩每米几个像素
@@ -348,12 +349,16 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   patch.castShadow = true;
   patch.matrixAutoUpdate = false;
   parent.add(patch);
+  // 平的地方收成大三角形：贴着看也分不出的一份、从高处看分不出的一份，画的时候按一米占几个像素挑
+  let parts = null;
+  thinTerrain(fine, nx, nz, [0.03, 0.16], (p) => (parts = p));
+  const detail = (pxPerM) => parts && fine.setDrawRange(...parts[pxPerM * 0.16 < 0.9 ? 1 : 0]);
   const meadow = createMeadow(parent, { fine, nx, nz, uniforms, dist: Z.dist, key: Z.key }); // 脚下的真草
   lap('草');
 
   // 同一种地面、但不画湖床：盖在今天已经填平的河道上（月牙河），颜色和四周的地连成一片
   const fillMaterial = () => groundMaterial({ ...uniforms, uGWater: { value: 0 } }, shaderOpts);
-  return { ground, patch, meadow, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial, ms, ready };
+  return { ground, patch, detail, meadow, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial, ms, ready };
 }
 
 // 常驻的后台线程：代码就是 maskKernel 的源码（见 maskwork.js），外加收发消息的几行。

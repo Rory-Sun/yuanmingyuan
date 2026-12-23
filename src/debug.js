@@ -219,7 +219,7 @@ export function installFlightTest(app, { VIEWS, SPOT_FLIGHTS, zones, inBox }) {
       const solids = [];
       const grid = new Map();
       jz.group.traverse((o) => {
-        if (!o.isInstancedMesh || !o.visible) return;
+        if (!o.isInstancedMesh || !o.visible || o.userData.view) return; // view：按镜头挑出来的那一份（见 core/drawlist.js），这里要全的
         const life = o.geometry.attributes.aLife;
         if (!life) {
           if (!(o.material && o.material.transparent)) solids.push(o);

@@ -7,6 +7,7 @@ import { nearNorthWall, nearEastWall, nearNorthEnd, NORTH_X1 } from './northwall
 import { XY_WALLS } from './enclosure.js';
 import { TUFT } from './ground.js';
 import { meadowDetail } from './meadow.js';
+import { DrawLists } from '../core/drawlist.js';
 
 /**
  * 植被：树、枯草。
@@ -480,6 +481,8 @@ class TreeMesh {
     this.kind = [];
     this.hang = []; // 1 = 垂挂的面片（柳丝）：不管从哪儿看都竖直
     this.idx = [];
+    this.sticks = []; // 各段枝干的参数、各团叶簇的头一个顶点：做远处用的简化版时照着挑（见 thin）
+    this.puffs = [];
     this.barkRun = 0; // 沿枝干累计走过的长度（米）：让树皮纹理一段接一段连续
   }
 
@@ -488,6 +491,7 @@ class TreeMesh {
     const axis = new THREE.Vector3().subVectors(b, a);
     const len = axis.length();
     if (len < 1e-4) return;
+    this.sticks.push([a.clone(), b.clone(), r0, r1]);
     axis.normalize();
     a = a.clone().addScaledVector(axis, -r0 * 0.4); // 往回伸一点：两段粗细、朝向不同，正好对头接会露一道缝
     const ref = Math.abs(axis.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
@@ -541,6 +545,7 @@ class TreeMesh {
     const T = t0.multiplyScalar(Math.cos(a)).addScaledVector(b0, Math.sin(a)).multiplyScalar(flip < 0 ? 2 : 1);
     const h = size / 2;
     const base = this.pos.length / 3;
+    this.puffs.push(base);
     for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const ox = sx * h;
       const oy = sy * h * aspect;
@@ -556,6 +561,38 @@ class TreeMesh {
       this.hang.push(hang);
     }
     this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+
+  /**
+   * 远处用的简化版：叶簇隔几团留一团（cards 是留多少团），留下的放大，补足少掉的面积；细过 minR 米的枝不画，其余改成三棱的。
+   * 朝向、深浅都是原来那几团的；位置往树冠里收一点 —— 叶簇大了，不收的话树冠会胖出一圈，圆鼓鼓的
+   */
+  thin(cards, minR) {
+    const m = new TreeMesh();
+    for (const [a, b, r0, r1] of this.sticks) if (Math.max(r0, r1) >= minR) m.stick(a, b, r0, r1, 3);
+    // 柳丝是一条条竖着的，并得太狠就成了一团：多留些条数，每条少放宽一点
+    if (this.hang.includes(1)) cards *= 1.75;
+    const f = Math.min(1, cards / this.puffs.length);
+    const grow = 0.96 / Math.sqrt(f);
+    this.puffs.forEach((v0, i) => {
+      if (Math.floor((i + 1) * f + 1e-6) === Math.floor(i * f + 1e-6)) return;
+      const base = m.pos.length / 3;
+      const hang = this.hang[v0];
+      for (let v = v0; v < v0 + 4; v++) {
+        for (const [k, n] of [['pos', 3], ['nor', 3], ['uv', 2], ['card', 3], ['shade', 1], ['kind', 1], ['hang', 1]]) for (let j = 0; j < n; j++) m[k].push(this[k][v * n + j]);
+        if (f < 1 && !hang) {
+          const at = m.pos.length - 3;
+          const [w, h] = [Math.abs(this.off[v * 2]), Math.abs(this.off[v * 2 + 1])];
+          m.pos[at] -= this.nor[v * 3] * w * (grow - 1) * 0.75;
+          m.pos[at + 1] -= this.nor[v * 3 + 1] * h * (grow - 1) * 0.75;
+          m.pos[at + 2] -= this.nor[v * 3 + 2] * w * (grow - 1) * 0.75;
+        }
+        // 柳丝只放宽，不拉长
+        m.off.push(this.off[v * 2] * (f === 1 ? 1 : hang ? Math.min(2.6, 0.9 / f) : grow), this.off[v * 2 + 1] * (f === 1 || hang ? 1 : grow));
+      }
+      m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    });
+    return m.build();
   }
 
   build() {
@@ -643,7 +680,7 @@ function broadleaf(seed, far = false, elm = false) {
       m.puff(c, (elm ? rng.range(1.55, 2.05) : rng.range(1.75, 2.35)) * (far ? 1.3 : 1), leafTile, n, (0.4 + 0.6 * depth) * (0.72 + 0.28 * hf), rng);
     }
   }
-  return m.build();
+  return m;
 }
 
 /**
@@ -695,7 +732,7 @@ function pine(seed, far = false) {
   for (let j = 0; j < (far ? 3 : 5); j++) {
     m.puff(tip.clone().add(V(rng.gauss() * 0.6, rng.range(0, 0.4), rng.gauss() * 0.6)), rng.range(1.6, 2.0), TILE.needle, V(rng.gauss() * 0.3, 1, rng.gauss() * 0.3).normalize(), 1, rng, 0.62, 0.3);
   }
-  return m.build();
+  return m;
 }
 
 /** 侧柏：窄而密的树冠，下部鼓、向上收尖；鳞叶小枝一片片竖着 */
@@ -722,7 +759,7 @@ function cypress(seed, far = false) {
     const a = rng.range(0, Math.PI * 2);
     m.puff(V(0, y, 0), 1.7 * (1 - y / 14), TILE.cypress, V(Math.cos(a), 0.4, Math.sin(a)).normalize(), 0.5, rng, 1.35, 0.25);
   }
-  return m.build();
+  return m;
 }
 
 const elm = (seed, far = false) => broadleaf(seed + 500, far, true);
@@ -786,7 +823,7 @@ function willow(seed, far = false) {
     const r = Math.sqrt(rng.next()) * 2.6;
     strand(V(crown.x + Math.cos(a) * r, rng.range(7.3, 8.4) - r * 0.3, crown.z + Math.sin(a) * r), 0.3, 1.25);
   }
-  return m.build();
+  return m;
 }
 
 /**
@@ -830,7 +867,7 @@ function peach(seed, far = false) {
       }
     }
   }
-  return m.build();
+  return m;
 }
 
 // ---------- 材质 ----------
@@ -1731,7 +1768,22 @@ export function createVegetation(scene, ground, groundUniforms) {
   // 投影子时再算一遍 —— 整片跳过，每帧省好几毫秒
   const eraOf = (it) => (it.life[0] > 0 && it.life[1] > 0 ? 2 : it.life[1] > 0 ? 1 : 0);
   const eraOn = [true, true, true];
-  const showEra = (m) => (eraOn[m.userData.era] ? m.layers.enable(0) : m.layers.disable(0));
+  const showEra = (m) => (m.visible = eraOn[m.userData.era]);
+  // 各片景区的树各有一份要画的清单（见 core/drawlist.js）。远处换用的四级：棵高在画面上不到一百一十、五十五、二十六、十四个像素时换
+  const TREE_ERR = [0, 0.068, 0.136, 0.29, 0.54];
+  const lists = {};
+  let sources = [];
+  const bindTree = (mesh, geo, inst, first) => {
+    mesh.instanceMatrix = new THREE.InterleavedBufferAttribute(inst, 16, first);
+    geo.setAttribute('aTint', new THREE.InterleavedBufferAttribute(inst, 3, first + 16));
+    geo.setAttribute('aLife', new THREE.InterleavedBufferAttribute(inst, 2, first + 19));
+  };
+  const makeLists = (key, parent, casters) => {
+    lists[key] = new DrawLists(parent, sources, casters, { stride: 21, bind: bindTree, life: true });
+    lists[key].gone = uniforms.uGone.value;
+    lists[key].grow = uniforms.uGrow.value;
+    sources = [];
+  };
   const counts = {};
   let tris = 0;
   const m4 = new THREE.Matrix4();
@@ -1740,7 +1792,11 @@ export function createVegetation(scene, ground, groundUniforms) {
   // 把一批树（同一种、同一个样子）做成若干个实例网格：按 keyOf 分片，各自带包围球
   const emit = (kind, v, all, keyOf, parent, tag) => {
     if (!all.length) return;
-    const base = (species[kind].geo ||= {})[v] || (species[kind].geo[v] = species[kind].make(species[kind].variants[v], v === 2));
+    const lod = ((species[kind].geo ||= {})[v] ||= (() => {
+      const t = species[kind].make(species[kind].variants[v], v === 2);
+      return { geo: [t.build(), t.thin(60, 0.04), t.thin(32, 0.07), t.thin(16, 0.15), t.thin(9, 0.25)], errs: TREE_ERR };
+    })());
+    const base = lod.geo[0];
     if (!base.boundingSphere) base.computeBoundingSphere();
     // 镜头（和阴影相机）看不到的那几片整个不画。
     // 场地东西长四百米，站在大水法前时，养雀笼那头的几百棵树不该再过一遍顶点着色
@@ -1756,6 +1812,9 @@ export function createVegetation(scene, ground, groundUniforms) {
     const STRIDE = 21;
     const data = new Float32Array(all.length * STRIDE);
     const inst = new THREE.InstancedInterleavedBuffer(data, STRIDE, 1);
+    const { radius, center } = base.boundingSphere;
+    const src = { data, first: 0, n: all.length, up: center.y, rad: new Float32Array(all.length), size: new Float32Array(all.length).fill(1e9), scl: new Float32Array(all.length), lod, sphere: null };
+    sources.push(src);
     let start = 0;
     for (const items of zones.values()) {
       const geo = new THREE.BufferGeometry();
@@ -1773,6 +1832,8 @@ export function createVegetation(scene, ground, groundUniforms) {
         m4.toArray(data, o);
         data.set(it.tint, o + 16);
         data.set(it.life, o + 19);
+        src.scl[start + i] = it.s;
+        src.rad[start + i] = (radius + 1.5) * it.s * 1.1 + 1; // 叶簇伸出去的、风里摆的都算上
       });
       start += items.length;
       mesh.instanceMatrix = new THREE.InterleavedBufferAttribute(inst, 16, first);
@@ -1794,6 +1855,7 @@ export function createVegetation(scene, ground, groundUniforms) {
       showEra(mesh);
       parent.add(mesh);
       meshes.push(mesh);
+      src.mesh ||= { material: mesh.material, receiveShadow: true, visible: true, userData: {} };
       counts[kind] = (counts[kind] || 0) + items.length;
       tris += (geo.index.count / 3) * items.length;
     }
@@ -1801,6 +1863,7 @@ export function createVegetation(scene, ground, groundUniforms) {
   // 最西头那一大片（林带一直撒到五百多米外）再按九十米见方的格子分
   const mainKey = (it) => (it.x > S.x1 ? 200 + Math.floor(it.x / 90) * 10 + Math.floor((it.z + 330) / 90) : it.x > CT.x0 ? (it.x > CT.x1 ? 0 : it.x > L.hytWest ? 1 : 2) * 4 + (it.z < -50 ? 0 : it.z < 10 ? 1 : it.z < 66 ? 2 : 3) : 100 + Math.floor((it.x + 600) / 90) * 10 + Math.floor((it.z + 330) / 90));
   for (const kind of Object.keys(species)) for (let v = 0; v < 3; v++) emit(kind, v, list[kind][v], mainKey, scene, null);
+  makeLists('xyl', scene, meshes);
 
   // 枯草丛
   const grassTex = makeGrassTexture();
@@ -1875,6 +1938,7 @@ export function createVegetation(scene, ground, groundUniforms) {
 
   const sunV = new THREE.Vector3();
   return {
+    lists,
     counts: { ...counts, treeTris: Math.round(tris), atlasMs, grass: tufts.length },
     meshes,
     /**
@@ -1892,6 +1956,7 @@ export function createVegetation(scene, ground, groundUniforms) {
       const n0 = meshes.length;
       const keyOf = (it) => Math.floor(it.x / cell) * 1000 + Math.floor(it.z / cell);
       for (const kind of Object.keys(lz)) for (let v = 0; v < 3; v++) emit(kind, v, lz[kind][v], keyOf, parent, tag);
+      makeLists(tag, parent, meshes.slice(n0));
       return meshes.slice(n0);
     },
     atlas,
@@ -1909,6 +1974,12 @@ export function createVegetation(scene, ground, groundUniforms) {
       if (on[0] !== eraOn[0] || on[1] !== eraOn[1]) {
         [eraOn[0], eraOn[1]] = on;
         meshes.forEach(showEra);
+      }
+      for (const l of Object.values(lists)) {
+        if (l.gone === uniforms.uGone.value && l.grow === uniforms.uGrow.value) continue;
+        l.gone = uniforms.uGone.value;
+        l.grow = uniforms.uGrow.value;
+        l.version++;
       }
       grass.visible = p < 0.82;
       blades.uniforms.uTerM.value = 10 - 9.2 * THREE.MathUtils.smoothstep(p, 0.2, 0.34);

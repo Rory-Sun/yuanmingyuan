@@ -22,6 +22,7 @@ const R0 = 1900;
 const R1 = 47000;
 const NR = 128;
 const HM = 1400;
+const SEC = 8; // 按方位切成几个扇区，镜头朝着哪几个就画哪几个（每个 71 列）
 
 const VERT = /* glsl */ `
 attribute vec3 aTint;
@@ -34,8 +35,8 @@ void main() {
   vT = aTint;
   vec4 mv = viewMatrix * vec4( position, 1.0 );
   gl_Position = projectionMatrix * mv;
-  // 山在镜头的远裁剪面（2600 米）以外：收进来，免得被裁掉。不写深度（见下面的材质），园子里不管多远的地都盖在它上面
-  gl_Position.z = min( gl_Position.z, gl_Position.w * 0.999999 );
+  // 山在镜头的远裁剪面（2600 米）以外：压到最远处，免得被裁掉。园子里的东西都画完了才轮到它（见下面的 renderOrder），只补还空着的像素
+  gl_Position.z = gl_Position.w;
 }`;
 
 const FRAG = /* glsl */ `
@@ -117,7 +118,7 @@ export function createWestHills() {
   // 平地的高度：地球是弯的，越远越低（系数里扣掉了大气折射）
   const flat = (r) => -3 - (r * r * 0.87) / 12742000;
   const pos = [];
-  const idx = [];
+  const cells = []; // 每一圈、每个扇区各自的三角形
   // 山前的平原：一圈从园子边上铺到天边的平地，垫在山底下（先画）。没有它，山脚和园子的地面之间会露出一条天
   // 从最远的一圈往近排：三角形的先后就是遮挡的先后
   for (let j = NR - 1; j >= 0; j--) {
@@ -128,8 +129,11 @@ export function createWestHills() {
       pos.push(CX + Math.sin(a) * r, h > 0 ? h : flat(r) - 9, CZ - Math.cos(a) * r);
     }
   }
+  const per = (NA - 1) / SEC;
   for (let j = 0; j < NR - 1; j++) {
     for (let i = 0; i < NA - 1; i++) {
+      if (i % per === 0) cells.push([]);
+      const idx = cells[cells.length - 1];
       const a = j * NA + i; // 远
       const b = a + NA; // 近
       // 平地不要；坡脚要一直接到平地底下，差一截就悬空，从高处看山脚会漏出一线天
@@ -148,8 +152,7 @@ export function createWestHills() {
       ring.push(a, a + 97, a + 1, a + 97, a + 98, a + 1);
     }
   }
-  idx.unshift(...ring);
-  const out = { pos, idx, tint: new Array(pos.length).fill(0) };
+  const out = { pos, idx: [], tint: new Array(pos.length).fill(0) };
   const stone = [0.42, 0.38, 0.3];
   const tile = [0.09, 0.095, 0.1];
   tower(out, -5371, 82, 2295, 6.5, 4.2, 7, 47.5, stone, tile); // 玉峰塔
@@ -157,15 +160,32 @@ export function createWestHills() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('aTint', new THREE.Float32BufferAttribute(out.tint, 3));
-  geo.setIndex(idx);
+  const all = [ring, ...cells, out.idx].map((a) => new Uint32Array(a));
+  const index = new THREE.BufferAttribute(new Uint32Array(all.reduce((s, a) => s + a.length, 0)), 1);
+  index.setUsage(THREE.DynamicDrawUsage);
+  geo.setIndex(index);
+  // 先后次序是：平原、山从远到近一圈一圈、塔
+  const fill = (s0, s1) => {
+    let at = 0;
+    all.forEach((a, i) => {
+      const s = (i - 1) % SEC;
+      if (i > 0 && i < all.length - 1 && (s < s0 || s > s1)) return;
+      index.array.set(a, at);
+      at += a.length;
+    });
+    index.clearUpdateRanges();
+    index.addUpdateRange(0, at);
+    index.needsUpdate = true;
+    geo.setDrawRange(0, at);
+  };
+  fill(0, SEC - 1);
   geo.computeVertexNormals();
   const mat = new THREE.ShaderMaterial({
     name: 'YmyWestHills',
     vertexShader: VERT,
     fragmentShader: FRAG,
     side: THREE.DoubleSide,
-    depthTest: false, // 紧跟着天空画，自己从远往近排好了次序
-    depthWrite: false,
+    depthWrite: false, // 自己从远往近排好了次序
     uniforms: {
       uSunDir: shared.uSunDir,
       uSunColor: shared.uSunColor,
@@ -180,6 +200,46 @@ export function createWestHills() {
   mesh.name = 'westhills';
   mesh.frustumCulled = false;
   mesh.matrixAutoUpdate = false;
-  mesh.renderOrder = -9; // 紧跟在天空后面画，园子里的东西再盖上去
+  mesh.renderOrder = 91; // 紧跟在天空后面画
+
+  // 每个扇区四周取几个点（弧的中段往外多取一点）：全都在镜头左边界以左、或右边界以右，这个扇区就看不见。
+  // 高低两头对称着取，水面倒影那台倒过来的镜头结果一样，两边共用
+  const probe = Array.from({ length: SEC }, (_, s) =>
+    [R0 * 0.98, 5000, 15000, R1].flatMap((r) =>
+      [0, 0.5, 1].flatMap((f) => {
+        const a = ((A0 + ((A1 - A0) * (s + f)) / SEC) * Math.PI) / 180;
+        const q = f === 0.5 ? r * 1.02 : r;
+        return [-HM, HM].map((y) => new THREE.Vector4(CX + Math.sin(a) * q, y, CZ - Math.cos(a) * q, 1));
+      }),
+    ),
+  );
+  const m = new THREE.Matrix4();
+  const p = new THREE.Vector4();
+  let now = '0,' + (SEC - 1);
+  /** 画之前调一次。cam 不给就是朝哪面都画 */
+  mesh.userData.face = (cam) => {
+    let s0 = 0;
+    let s1 = SEC - 1;
+    if (cam) {
+      cam.updateMatrixWorld();
+      m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      const seen = probe.map((ps) => {
+        let left = true;
+        let right = true;
+        for (const v of ps) {
+          p.copy(v).applyMatrix4(m);
+          if (p.x > -p.w) left = false;
+          if (p.x < p.w) right = false;
+        }
+        return !left && !right;
+      });
+      s0 = seen.indexOf(true);
+      s1 = seen.lastIndexOf(true);
+    }
+    if (now === s0 + ',' + s1) return;
+    now = s0 + ',' + s1;
+    if (s0 < 0) geo.setDrawRange(0, all[0].length); // 山都在背后：只剩平原
+    else fill(s0, s1);
+  };
   return mesh;
 }

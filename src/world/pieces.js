@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RNG } from '../lib/rng.js';
 import { chamferBox, triCount } from '../geo/kit.js';
 import { getRevealDepthMaterial } from '../materials/patch.js';
+import { DrawLists } from '../core/drawlist.js';
+import { lodSets } from '../core/lod.js';
 
 /**
  * 构件系统 —— 整个"废墟 ↔ 复原"的核心。
@@ -19,6 +21,7 @@ import { getRevealDepthMaterial } from '../materials/patch.js';
 
 const FATE = { survive: 0, debris: 1, rise: 2, pop: 3, rubble: 4 };
 const INST = 23; // 每个构件的实例数据占几个数：位置矩阵 16、深浅 3、出场效果 4
+const LOD_ERR = [0, 0.045, 0.13, 0.24, 0.5, 1.1]; // 远处换用的五级精简几何体，各允许多少米的误差（见 lod.js）
 
 // 几个区各自的包围球（含散落的碎石和飞行途中的石块）
 const REGIONS = {
@@ -148,6 +151,7 @@ function packGeometries(refs) {
     g.setDrawRange(start, count);
     g.boundingBox = ref.geometry.boundingBox;
     g.boundingSphere = ref.geometry.boundingSphere;
+    g.userData = ref.geometry.userData;
     ref.geometry = g; // 原来那份各属性各一个数组的不再留着
   }
 }
@@ -218,7 +222,7 @@ export class Pieces {
     const t0 = performance.now();
     let g = factory();
     const t1 = performance.now();
-    if (!g.index) g = weld(g);
+    if (!g.index) g = Object.assign(weld(g), { userData: g.userData });
     const t2 = performance.now();
     g.computeBoundingBox();
     const bb = g.boundingBox;
@@ -492,12 +496,45 @@ export class Pieces {
         color.toArray(data, first + i * INST + 16);
       }
       totalTris += ref.tris * n;
-      scene.add(mesh);
       this.batches.push(b);
     }
+    this._lists(scene, data);
     this.stats = { pieces: this.items.length, batches: this.batches.length, tris: Math.round(totalTris), counts };
     this.items = null;
     return this.stats;
+  }
+
+  /** 各批整个儿只用来投影子；真正画的时候逐个挑（见 drawlist.js） */
+  _lists(scene, data) {
+    const count = new Map();
+    for (const b of this.batches) count.set(b.ref.geometry, (count.get(b.ref.geometry) || 0) + b.n);
+    const lod = lodSets(count, LOD_ERR);
+    const sources = this.batches.map((b) => {
+      const { ref, rest, n, mesh } = b;
+      const { radius, center } = ref.geometry.boundingSphere;
+      const s = { mesh, data, first: b.first, n, up: 0, rad: new Float32Array(n), size: new Float32Array(n), scl: new Float32Array(n), lod: lod.get(ref.geometry), sphere: mesh.boundingSphere };
+      for (let i = 0; i < n; i++) {
+        const [x, y, z] = [Math.abs(rest[i * 10 + 7]), Math.abs(rest[i * 10 + 8]), Math.abs(rest[i * 10 + 9])];
+        s.scl[i] = Math.max(x, y, z);
+        s.rad[i] = (radius + center.length()) * s.scl[i] * 1.12; // 小件凝聚出来时会胀过头一点
+        s.size[i] = 2 * Math.max(ref.half.x * x, ref.half.y * y, ref.half.z * z);
+      }
+      return s;
+    });
+    this.lists = new DrawLists(scene, sources, this.batches.map((b) => b.mesh), {
+      stride: INST,
+      bind: (mesh, geo, inst, first) => {
+        mesh.instanceMatrix = new THREE.InterleavedBufferAttribute(inst, 16, first);
+        mesh.instanceColor = new THREE.InterleavedBufferAttribute(inst, 3, first + 16);
+        geo.setAttribute('aFx', new THREE.InterleavedBufferAttribute(inst, 4, first + 19));
+      },
+    });
+  }
+
+  /** 这几批不进水面倒影 */
+  noMirror(meshes) {
+    const set = new Set(meshes);
+    for (const s of this.lists.sources) if (set.has(s.mesh)) s.noMirror = true;
   }
 
   /** 把所有构件摆到复原进度 p 对应的姿态。只更新发生变化的构件。 */
@@ -565,7 +602,10 @@ export class Pieces {
         touched = true;
       }
     }
-    if (touched) this.inst.needsUpdate = true;
+    if (touched) {
+      this.inst.needsUpdate = true;
+      this.lists.version++;
+    }
     return touched;
   }
 }

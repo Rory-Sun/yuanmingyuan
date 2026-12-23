@@ -110,6 +110,11 @@ float yLine( float t, float hw ) {
   float w = fwidth( t );
   return smoothstep( 0.5 - hw - w, 0.5 - hw, abs( fract( t ) - 0.5 ) );
 }
+// 三向投影里某一个方向的取样：这个面几乎不朝那边的就不取（墙、台面、柱子多半只朝一个方向，另外两次是白取）。导数由外面算好传进来，才能真的跳过
+vec4 yTri( vec2 uv, vec2 dx, vec2 dy, float w ) {
+  if ( w < 0.003 ) return vec4( 0.5 );
+  return textureGrad( uDetail, uv, dx, dy );
+}
 float yHash( vec2 p ) {
   vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) );
   q += dot( q, q.yzx + 33.33 );
@@ -134,10 +139,14 @@ float yReveal = 1.0 - vYFx.y;
 float yEdge = 0.0;
 vec3 yW = pow( abs( vYLocalNrm ), vec3( 6.0 ) );
 yW /= ( yW.x + yW.y + yW.z + 1e-5 );
+vec3 yDx = dFdx( vYLocalPos );
+vec3 yDy = dFdy( vYLocalPos );
 vec3 yP = vYLocalPos * uYDetail.x;
-vec4 ySx = texture2D( uDetail, yP.zy );
-vec4 ySy = texture2D( uDetail, yP.xz );
-vec4 ySz = texture2D( uDetail, yP.xy );
+vec3 yGx = yDx * uYDetail.x;
+vec3 yGy = yDy * uYDetail.x;
+vec4 ySx = yTri( yP.zy, yGx.zy, yGy.zy, yW.x );
+vec4 ySy = yTri( yP.xz, yGx.xz, yGy.xz, yW.y );
+vec4 ySz = yTri( yP.xy, yGx.xy, yGy.xy, yW.z );
 vec4 yDet = ySx * yW.x + ySy * yW.y + ySz * yW.z;
 if ( vYFx.y > 0.001 ) {
   float yCut = yReveal * 1.12 - 0.06 + ( yDet.b - 0.5 ) * 0.07;
@@ -154,7 +163,9 @@ float yRHt = 0.0;
   yRHt = yRel.r;
 #endif
 vec3 yPm = vYLocalPos * uYDetail.y;
-float yMac = texture2D( uDetail, yPm.zy ).b * yW.x + texture2D( uDetail, yPm.xz ).b * yW.y + texture2D( uDetail, yPm.xy ).b * yW.z;
+yGx = yDx * uYDetail.y;
+yGy = yDy * uYDetail.y;
+float yMac = yTri( yPm.zy, yGx.zy, yGy.zy, yW.x ).b * yW.x + yTri( yPm.xz, yGx.xz, yGy.xz, yW.y ).b * yW.y + yTri( yPm.xy, yGx.xy, yGy.xy, yW.z ).b * yW.z;
 vec3 yGrad = vec3( 0.0, ySx.g, ySx.r ) * yW.x + vec3( ySy.r, 0.0, ySy.g ) * yW.y + vec3( ySz.r, ySz.g, 0.0 ) * yW.z;
 yGrad = yGrad * 2.0 - vec3( yW.y + yW.z, yW.x + yW.z, yW.x + yW.y );
 
@@ -192,7 +203,9 @@ float yAge = min( 1.0, max( uWeather, yKeep ) * uYWeatherP.x * ( 1.0 + yDirt * 0
 #endif
 vec3 yBase = diffuseColor.rgb;
 vec3 yAged = yBase * uYAgeTint;
-float yPatN = texture2D( uDetail, yPm.yx * 1.7 + 0.31 ).b * yW.z + texture2D( uDetail, yPm.zx * 1.7 + 0.31 ).b * yW.y + texture2D( uDetail, yPm.yz * 1.7 + 0.31 ).b * yW.x;
+yGx *= 1.7;
+yGy *= 1.7;
+float yPatN = yTri( yPm.yx * 1.7 + 0.31, yGx.yx, yGy.yx, yW.z ).b * yW.z + yTri( yPm.zx * 1.7 + 0.31, yGx.zx, yGy.zx, yW.y ).b * yW.y + yTri( yPm.yz * 1.7 + 0.31, yGx.yz, yGy.yz, yW.x ).b * yW.x;
 float yPatina = smoothstep( 0.4, 0.7, yPatN );
 yAged = mix( yAged, yBase * vec3( 0.66, 0.55, 0.36 ), yPatina * 0.42 );
 yAged = mix( yAged, yBase * vec3( 0.3, 0.29, 0.26 ), yStain * 0.78 );
