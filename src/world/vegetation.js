@@ -165,40 +165,51 @@ function makeFoliageAtlas() {
     }
   });
 
-  // 侧柏：扁平的鳞叶小枝，一片片像小扇子，大多朝上
+  // 侧柏：扁平的鳞叶小枝，一片片像小扇子，大多朝上。小枝短而密，攒成一团，当中不透：十米外读到的是一团深绿，不是一片片大叶子
   tile(0, AT, () => {
     const rng = new RNG(810);
+    const [RX, RY] = [AT * 0.36, AT * 0.4];
+    // 垫底：一层暗的，边沿碎
+    for (let i = 0; i < 420; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const r = Math.sqrt(rng.next()) * 0.9;
+      g.fillStyle = col(rng.range(0.1, 0.24), Math.cos(a) * r * 0.4, 0.1);
+      g.beginPath();
+      g.ellipse(C + Math.cos(a) * r * RX, C + 8 + Math.sin(a) * r * RY, rng.range(9, 17), rng.range(16, 30), rng.gauss() * 0.4, 0, Math.PI * 2);
+      g.fill();
+    }
     const sprays = [];
-    for (let i = 0; i < 52; i++) sprays.push({ x: C + rng.gauss() * 56, y: C + 62 + rng.gauss() * 74, a: -Math.PI / 2 + rng.gauss() * 0.42, len: rng.range(84, 136), l: rng.next() });
+    for (let i = 0; i < 230; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const r = Math.sqrt(rng.next());
+      sprays.push({ x: C + Math.cos(a) * r * RX, y: C + 26 + Math.sin(a) * r * RY, a: -Math.PI / 2 + Math.cos(a) * r * 0.55 + rng.gauss() * 0.36, len: rng.range(34, 62), l: rng.next() });
+    }
     sprays.sort((p, q) => p.l - q.l);
     for (const s of sprays) {
-      const x0 = Math.max(70, Math.min(AT - 70, s.x));
-      const y0 = Math.max(C - 30, Math.min(AT - 40, s.y));
       const dx = Math.cos(s.a);
       const dy = Math.sin(s.a);
-      const l0 = 0.3 + 0.7 * s.l;
-      const bias = [((x0 - C) / C) * 0.55, 0.25];
-      const n = Math.floor(s.len / 6.5);
+      const l0 = 0.26 + 0.6 * s.l;
+      const bias = [((s.x - C) / C) * 0.6, 0.3 - ((s.y - C) / C) * 0.3];
+      const n = Math.floor(s.len / 4.6);
       for (let k = 0; k < n; k++) {
         const t = k / n;
-        const px = x0 + dx * s.len * t;
-        const py = y0 + dy * s.len * t;
-        const bl = (26 - 20 * t) * rng.range(0.75, 1.15);
-        const sgn = k % 2 ? 1 : -1;
-        const ba = s.a + sgn * rng.range(0.55, 0.85);
-        const f = facet(rng, bias, 0.5);
-        g.strokeStyle = col(l0 * rng.range(0.8, 1.12), f[0], f[1]);
-        g.lineWidth = 3.3 - 1.4 * t;
+        const px = s.x + dx * s.len * t;
+        const py = s.y + dy * s.len * t;
+        const bl = (15 - 11 * t) * rng.range(0.75, 1.15);
+        const ba = s.a + (k % 2 ? 1 : -1) * rng.range(0.5, 0.8);
+        const f = facet(rng, bias, 0.45);
+        g.strokeStyle = col(l0 * rng.range(0.78, 1.14), f[0], f[1]);
+        g.lineWidth = 2.9 - 1.1 * t;
         g.beginPath();
         g.moveTo(px, py);
         g.lineTo(px + Math.cos(ba) * bl, py + Math.sin(ba) * bl);
         g.stroke();
       }
       g.strokeStyle = col(l0 * 0.9, bias[0], bias[1]);
-      g.lineWidth = 2.4;
+      g.lineWidth = 2;
       g.beginPath();
-      g.moveTo(x0, y0);
-      g.lineTo(x0 + dx * s.len, y0 + dy * s.len);
+      g.moveTo(s.x, s.y);
+      g.lineTo(s.x + dx * s.len, s.y + dy * s.len);
       g.stroke();
     }
   });
@@ -735,29 +746,34 @@ function pine(seed, far = false) {
   return m;
 }
 
-/** 侧柏：窄而密的树冠，下部鼓、向上收尖；鳞叶小枝一片片竖着 */
+/** 侧柏：纺锤形的树冠，密得看不穿，底下露出两成树干；岁数大的顶上宽一些、乱一些。芯子里是暗的 */
 function cypress(seed, far = false) {
   const rng = new RNG(seed);
   const m = new TreeMesh();
-  m.stick(V(0, -0.3, 0), V(0, 0.3, 0), 0.32, 0.2, far ? 5 : 6);
-  m.stick(V(0, 0.3, 0), V(0, 2.4, 0), 0.2, 0.12, far ? 5 : 6);
-  const rings = far ? 6 : 9;
+  const k = far ? 5 : 6;
+  m.stick(V(0, -0.3, 0), V(0, 0.3, 0), 0.32, 0.21, k);
+  m.stick(V(0, 0.3, 0), V(0, 2.8, 0), 0.21, 0.15, k);
+  m.stick(V(0, 2.8, 0), V(0, 6.6, 0), 0.15, 0.05, far ? 3 : 4);
+  const old = rng.range(0, 1); // 0 尖、1 老而宽
+  const wide = rng.range(1.15, 1.4);
+  const shape = (t) => Math.sin(Math.PI * (0.17 + (0.83 - 0.09 * old) * Math.pow(t, 0.72 + 0.36 * old)));
+  const H = (t) => 2.15 + 6.3 * t;
+  // 芯子：几团暗的叠在中轴上，从哪儿看都不透
+  for (let i = 0; i < (far ? 3 : 6); i++) {
+    const t = (i + 0.35) / (far ? 3 : 6);
+    m.puff(V(0, H(t), 0), (0.7 + 1.35 * shape(t)) * (far ? 1.2 : 1), TILE.cypress, V(rng.gauss() * 0.4, 1, rng.gauss() * 0.4).normalize(), 0.34, rng, 1.35, 0.2);
+  }
+  const rings = far ? 5 : 10;
   for (let i = 0; i < rings; i++) {
     const t = i / (rings - 1);
-    const y = 1.4 + 7.2 * t;
-    const r = 1.25 * Math.sin(Math.min(1, t * 1.15 + 0.2) * Math.PI * 0.6) * (1 - t * 0.62) + 0.1;
-    const n = t > 0.85 ? 2 : far ? 3 : 4;
+    const s = shape(t);
+    const n = far ? 3 : Math.round(2.6 + 4.4 * s);
     for (let j = 0; j < n; j++) {
-      const a = (j / n) * Math.PI * 2 + i * 1.3 + rng.range(-0.4, 0.4);
-      const c = V(Math.cos(a) * r * 0.7, y + rng.range(-0.25, 0.25), Math.sin(a) * r * 0.7);
-      m.puff(c, rng.range(1.5, 1.9) * (1 - 0.35 * t) * (far ? 1.25 : 1), TILE.cypress, V(Math.cos(a), 0.3, Math.sin(a)).normalize(), 0.55 + 0.45 * t, rng, 1.35, 0.25);
+      const a = (j / n) * Math.PI * 2 + i * 1.3 + rng.range(-0.3, 0.3);
+      const r = wide * s * rng.range(0.52, 0.74);
+      const c = V(Math.cos(a) * r, H(t) + rng.range(-0.28, 0.28), Math.sin(a) * r);
+      m.puff(c, (0.66 + 0.72 * s) * rng.range(0.88, 1.16) * (far ? 1.4 : 1), TILE.cypress, V(Math.cos(a), (i + j) % 2 ? 0.3 : 0.8, Math.sin(a)).normalize(), 0.56 + 0.36 * t + rng.range(-0.06, 0.08), rng, 1.25 + 0.6 * t * t, 0.3);
     }
-  }
-  // 中轴再补一串，免得侧看透光
-  for (let i = 0; i < (far ? 3 : 5); i++) {
-    const y = 2.2 + i * (far ? 2.2 : 1.4);
-    const a = rng.range(0, Math.PI * 2);
-    m.puff(V(0, y, 0), 1.7 * (1 - y / 14), TILE.cypress, V(Math.cos(a), 0.4, Math.sin(a)).normalize(), 0.5, rng, 1.35, 0.25);
   }
   return m;
 }
@@ -953,6 +969,7 @@ uniform sampler2D uAtlas;
 uniform float uSeason;
 uniform float uThin;
 uniform float uSoft;
+uniform float uWax;
 uniform float uHue;
 uniform vec3 uSummer;
 uniform vec3 uAutumn;
@@ -1027,15 +1044,15 @@ const TREE_FRAG_EMISSIVE = /* glsl */ `
   totalEmissiveRadiance += diffuseColor.rgb * tSun * ( clamp( tNL * 0.6 + 0.4, 0.0, 1.0 ) - max( tNL, 0.0 ) ) * 0.55 * tLeafK;
   // 向阳的叶面有一点蜡质的反光
   float tSp = pow( max( dot( normal, normalize( uSunDirV + tV ) ), 0.0 ), 22.0 ) * max( tNL, 0.0 );
-  totalEmissiveRadiance += tSun * tSp * 0.1 * tLeafK * vShade;
+  totalEmissiveRadiance += tSun * tSp * uWax * tLeafK * vShade;
   // 天光：朝上的多、朝下的少
   float tUp = dot( normal, viewMatrix[1].xyz ) * 0.5 + 0.5;
   totalEmissiveRadiance += diffuseColor.rgb * uAmbient * ( 0.5 + 0.6 * tUp );
 }
 `;
 
-function foliageMaterial(uniforms, { summer, autumn, bark, barkLow = bark, thin = 0, hue = 1, soft = 0 }) {
-  const u = { ...uniforms, uHue: { value: hue }, uSummer: { value: new THREE.Color(...summer) }, uAutumn: { value: new THREE.Color(...autumn) }, uBark: { value: new THREE.Color(...bark) }, uBarkLow: { value: new THREE.Color(...barkLow) }, uThin: { value: thin }, uSoft: { value: soft } };
+function foliageMaterial(uniforms, { summer, autumn, bark, barkLow = bark, thin = 0, hue = 1, soft = 0, wax = 0.1 }) {
+  const u = { ...uniforms, uHue: { value: hue }, uSummer: { value: new THREE.Color(...summer) }, uAutumn: { value: new THREE.Color(...autumn) }, uBark: { value: new THREE.Color(...bark) }, uBarkLow: { value: new THREE.Color(...barkLow) }, uThin: { value: thin }, uSoft: { value: soft }, uWax: { value: wax } };
   // 树叶用兰伯特光照 + 手动加天光、透光：比整套 PBR 省得多，核显上差别明显
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.alphaToCoverage = true; // 开着多重采样时叶缘是柔的，不是锯齿
@@ -1360,7 +1377,7 @@ export function createVegetation(scene, ground, groundUniforms) {
   const species = {
     broadleaf: { make: broadleaf, variants: [11, 23, 37], mat: foliageMaterial(uniforms, { summer: [0.075, 0.118, 0.036], autumn: [0.36, 0.25, 0.05], bark: [0.11, 0.09, 0.072], thin: 0.5 }) },
     pine: { make: pine, variants: [5, 17, 41], mat: foliageMaterial(uniforms, { summer: [0.048, 0.077, 0.032], autumn: [0.058, 0.086, 0.036], bark: [0.145, 0.084, 0.058], barkLow: [0.082, 0.07, 0.06], soft: 1, hue: 0.5 }) },
-    cypress: { make: cypress, variants: [3, 29, 43], mat: foliageMaterial(uniforms, { summer: [0.04, 0.068, 0.031], autumn: [0.05, 0.078, 0.034], bark: [0.12, 0.092, 0.075] }) },
+    cypress: { make: cypress, variants: [3, 29, 43], mat: foliageMaterial(uniforms, { summer: [0.041, 0.066, 0.034], autumn: [0.05, 0.075, 0.036], bark: [0.12, 0.092, 0.075], hue: 0.35, wax: 0.012 }) },
     elm: { make: elm, variants: [13, 31, 47], mat: foliageMaterial(uniforms, { summer: [0.056, 0.1, 0.034], autumn: [0.33, 0.2, 0.045], bark: [0.1, 0.085, 0.07], thin: 0.45 }) },
     willow: { make: willow, variants: [7, 19, 53], mat: foliageMaterial(uniforms, { summer: [0.082, 0.126, 0.034], autumn: [0.34, 0.27, 0.06], bark: [0.1, 0.088, 0.07], thin: 0.35, hue: 0.25 }) },
     peach: { make: peach, variants: [9, 27, 59], mat: foliageMaterial(uniforms, { summer: [0.075, 0.118, 0.036], autumn: [0.36, 0.25, 0.05], bark: [0.085, 0.06, 0.055] }) },

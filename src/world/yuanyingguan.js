@@ -4,7 +4,7 @@ import { interiorKit } from './interior.js';
 import { L } from './layout.js';
 import { extrudeOutline, lathe, merge, spiralBand, sweep, xf } from '../geo/kit.js';
 import { corniceProfile, mirrorX, pierCap, ringMolding, shellFan, urn } from '../geo/classical.js';
-import { bracketGeo, paintedBand, tiledRoof, withColor } from '../geo/roof.js';
+import { bracketRing, paintedBand, tiledRoof, withColor } from '../geo/roof.js';
 import { archGlassGeo, archSurroundGeo, balustrade, clockGeo, column, muntinGeo, yawOf } from './parts.js';
 import { carvedFrieze, carvedPilaster } from '../geo/carved.js';
 
@@ -280,21 +280,9 @@ export function buildYuanyingguan(pieces) {
       const bz = 5.7;
       bb.box(bx * 2, 0.5, bz * 2, { y: -0.5, mat: 'wood', fate: 'rise' });
       // 额枋上画旋子彩画；枋上一圈斗栱，一攒青一攒绿
-      const gBracket = G('dougong', bracketGeo);
-      const QING = new THREE.Color(0.07, 0.15, 0.42);
-      const LV = new THREE.Color(0.06, 0.3, 0.2);
-      const ringOfBrackets = (hx, hz, y, nx, nz) => {
-        for (let k = 0; k < nx; k++) {
-          const x = -hx + ((k + 0.5) * 2 * hx) / nx;
-          for (const sz of [-1, 1]) bb.add(gBracket, { x, y, z: sz * hz, ry: sz > 0 ? 0 : Math.PI, sy: 0.55, mat: 'dougong', tint: k % 2 ? QING : LV, fate: 'pop' });
-        }
-        for (let k = 0; k < nz; k++) {
-          const z = -hz + ((k + 0.5) * 2 * hz) / nz;
-          for (const sx of [-1, 1]) bb.add(gBracket, { x: sx * hx, y, z, ry: (sx * Math.PI) / 2, sy: 0.55, mat: 'dougong', tint: k % 2 ? LV : QING, fate: 'pop' });
-        }
-      };
       bb.add(G('yyg-band-low', () => paintedBand(bx * 2 + 0.04, bz * 2 + 0.04, 0.4)), { y: -0.5, mat: 'caihua', fate: 'rise', order: 0.5 });
-      ringOfBrackets(bx, bz, -0.1, 25, 21);
+      bb.box(bx * 2 - 0.1, 0.75, bz * 2 - 0.1, { mat: 'wood', fate: 'rise' }); // 斗栱背后的垫拱板，顶到檐底
+      bracketRing(bb, G, bx, bz, -0.1, 25, 21);
       bb.add(G('yyg-low-soffit', () => lower.soffit), { y: 0.3, mat: 'soffit', fate: 'rise' });
       bb.add(G('yyg-low-tiles', () => lower.tiles), { y: 0.3, mat: 'tileYellow', fate: 'rise' });
       bb.add(G('yyg-low-hips', () => lower.hips), { y: 0.3, mat: 'glazeGreen', fate: 'rise' });
@@ -305,7 +293,8 @@ export function buildYuanyingguan(pieces) {
       }
       // 上檐之下同样一圈彩画额枋和斗栱
       bb.add(G('yyg-band-up', () => paintedBand(10.84, 8.64, 0.42)), { y: 2.88, mat: 'caihua', fate: 'rise', order: 0.6 });
-      ringOfBrackets(5.4, 4.3, 3.3, 17, 13);
+      bb.box(10.7, 0.3, 8.5, { y: 3.75, mat: 'wood', fate: 'rise' });
+      bracketRing(bb, G, 5.4, 4.3, 3.3, 17, 13);
       bb.add(G('yyg-up-soffit', () => upper.soffit), { y: 3.72, mat: 'soffit', fate: 'rise' });
       bb.add(G('yyg-up-tiles', () => upper.tiles), { y: 3.72, mat: 'tileBlue', fate: 'rise', order: 0.8 });
       bb.add(G('yyg-up-hips', () => upper.hips), { y: 3.72, mat: 'glazeYellow', fate: 'rise', order: 0.9 });

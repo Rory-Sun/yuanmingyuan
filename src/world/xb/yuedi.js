@@ -40,14 +40,14 @@ export const yuedi = {
   },
   build(pieces) {
     const bl = yard(pieces, {
-      name: 'xbyd', seed: 7402, origin: [LM.x, LM.z], region: 'xbYdW', phase: [0.25, 0.63],
+      name: 'xbyd', seed: 7402, origin: [LM.x, LM.z], region: 'xbYdW', phase: [0.25, 0.63], paint: 'xuan',
       houses: [['B', 0, -2, 's', 1]],
       walls: ringWall(-8, -9, 8, 9, [['s', 0, 2.6]]),
       wall: { mat: 'redwall', h: 2.6 },
     });
     flatBridge(bl, -1980, 598, { ry: 0, len: 19, w: 2.6, kind: 'wood', group: 'xbyd', region: 'xbYdW' });
     yard(pieces, {
-      name: 'xbyd', seed: 7401, origin: [YD.x, YD.z], region: 'xbYd', phase: [0.25, 0.63],
+      name: 'xbyd', seed: 7401, origin: [YD.x, YD.z], region: 'xbYd', phase: [0.25, 0.63], paint: 'xuan',
       houses: [
         ['G', 0, 42, 's', 3], // 山门"清净地"
         [TOWER, -18, 31, 's', 1, { two: true }], [TOWER, 18, 31, 's', 1, { two: true }], // 钟楼、鼓楼
@@ -63,7 +63,7 @@ export const yuedi = {
       ],
       walls: [...ringWall(-30, -50, 30, 42, [['s', 0, 11], ['e', -22, 3]]), ...ringWall(34, -34, 60, -6, [['w', -22, 3]])],
       wall: { mat: 'redwall', h: 3.2 },
-      tiles: { roofMat: 'tileGreyGJ', ridgeMat: 'glazeGreen' }, // 灰瓦、绿琉璃剪边和屋脊（照画）
+      tiles: { roofMat: 'tileGreyGJ', ridgeMat: 'glazeGreen', zheng: true }, // 灰瓦、绿琉璃剪边和屋脊，起正脊、两头有吻（照画）
       extra(c) {
         // 山门前的四柱牌楼（一说夹杆石还在）
         c.at({ z: 53 }, (q) => pailou(q, pieces, { mid: 4.2, side: 3.2, h: 6.2, group: 'xbyd', roofMat: 'tileGreyRoof', ridgeMat: 'tileGrey' }));

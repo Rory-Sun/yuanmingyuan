@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { Builder } from '../pieces.js';
-import { hall, yardWall, corridor, balustrade } from './hall.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { extrudeOutline, lathe, merge } from '../../geo/kit.js';
+import { colBase, hall, yardWall, corridor, balustrade, paintedBeam } from './hall.js';
 import { TYPES, FACE, taihuStone } from './jiuzhou.js';
-import { latticePanel } from '../../geo/croof.js';
+import { latticePanel, pavilionRoof } from '../../geo/croof.js';
 
 /**
  * 一组院落：按一张表搭（房子、院墙、游廊、假山），中轴两侧的勤政亲贤、长春仙馆都用它。
@@ -13,7 +15,7 @@ import { latticePanel } from '../../geo/croof.js';
  *   lang   [[x0, z0, x1, z1], ...]   游廊
  *   rocks  [[x, z, 半径, 块数, 去留], ...]   去留缺省是 'rise'（今天不在）；今天还在的给 'survive'
  */
-export function buildCompound(pieces, { name, seed, houses = [], walls = [], lang = [], rocks = [], phase = [0.24, 0.62], regionOf = null, region = null }) {
+export function buildCompound(pieces, { name, seed, houses = [], walls = [], lang = [], rocks = [], phase = [0.24, 0.62], regionOf = null, region = null, paint = 'su' }) {
   const g = name;
   pieces.phase(g, phase[0], phase[1]);
   pieces.phase(g + '-roof', phase[0] + 0.28, Math.min(0.9, phase[1] + 0.2));
@@ -27,7 +29,7 @@ export function buildCompound(pieces, { name, seed, houses = [], walls = [], lan
     // regionOf(x)：一大组拆成几个包围球（按路），镜头只看得到其中一路时，别的几路整批跳过
     b.at({ x, z, ry: FACE[f], region: regionOf ? regionOf(x) : reg }, (c) => {
       const r = hall(c, pieces, {
-        group: g, plinth: 0.45, out: 0.8, rows: 5, tile: 0.46, paint: 'su', lattice: lat,
+        group: g, plinth: 0.45, out: 0.8, rows: 5, tile: 0.46, paint, lattice: lat,
         stairs: [{ side: 's', at: 0, w: 3.2 }, ...(T.porch === 'sn' || T.open ? [{ side: 'n', at: 0, w: 3.2 }] : [])],
         ...T,
         ...extra,
@@ -72,6 +74,7 @@ export function houseRect([t, x, z, f, , extra = {}], pad = 0.8, front = 3.2) {
 
 /**
  * 两层（或更多层）的楼阁（照九州清晏的清晖阁）：下面每层一圈腰檐，上一层坐在平坐上、收进去一点，四周一圈栏杆。
+ * paint：额枋彩画，缺省苏式（园居）；寺庙给 'xuan'（旋子）。
  * bays / deep 是底层的，往上每层每间窄一点。n = 层数；roofMat 给顶层的屋面（琉璃瓦）用；top = 顶层的屋顶样式
  */
 export function twoStorey(b, pieces, x, z, { ry = 0, region, ...o }) {
@@ -86,9 +89,9 @@ function storey(c, pieces, o) {
     ? { colH, plinth, doors: all.length > 2 ? all.slice(1, -1) : all, backDoors: [Math.floor(bays.length / 2)], stairs, ...(o.downOpen ? { open: true, sideWalls: false, doors: all, backDoors: all } : {}) }
     : { colH: o.upColH ? o.upColH[level - 1] : colH - 0.3, plinth: 0.75, out: 0.35, doors: all, backDoors: all, ...(upOpen ? { open: true, sideWalls: false } : {}) };
   const r = hall(c, pieces, {
-    group, bays, deep, roof: last ? top : 'xieshan', porch: 'sn', over: 1.2, rows: last ? 6 : 5, tile: 0.46, paint: 'su', lattice,
+    group, bays, deep, roof: last ? top : 'xieshan', porch: 'sn', over: 1.2, rows: last ? 6 : 5, tile: 0.46, paint: o.paint || 'su', lattice,
     // 琉璃瓦的楼（roofMat）：腰檐也用同一种瓦；ridgeMat 给脊
-    ...(last ? { roofMat } : { rise: 1.5, shou: 2.4, ...(o.allMat && roofMat ? { roofMat } : {}) }),
+    ...(last ? { roofMat, zheng: o.zheng } : { rise: 1.5, shou: 2.4, ...(o.allMat && roofMat ? { roofMat } : {}) }),
     ...(o.ridgeMat ? { ridgeMat: o.ridgeMat } : {}),
     ...(o.fate ? { fate: o.fate } : {}), // 今天还立着的楼（正觉寺最上楼）
     ...base,
@@ -184,7 +187,7 @@ export function zigzagBridge(b, pts, { w = 2.2, y = 0.3, group, region } = {}) {
 export const SKIRT_TOP = 0.57;
 
 /**
- * 攒尖屋面（单位尺寸：角上半径 1、高 1，用的时候按实际半径、高缩放）。
+ * 没有瓦垄的攒尖屋面：草亭的茅草顶、法慧寺琉璃塔的小檐用；一般的亭子用 croof.js 的 pavilionRoof（单位尺寸：角上半径 1、高 1，用的时候按实际半径、高缩放）。
  * 每面一片曲面：屋面下凹，翼角起翘、往外探；uv 和殿座的瓦面一样（u：第几垄，v：沿坡往上的米数），着色器据此画出一块块瓦。
  * 屋面底下一层望板、檐口一圈封檐，四角的戗脊也在这一个几何体里（顶点色压暗、不画瓦）。
  * rTop = 0：攒尖到顶；rTop > 0：重檐的下檐，只做到 rTop 那一圈。
@@ -316,10 +319,36 @@ export function polyRoofGeometry(sides, rTop = 0, dense = 1) {
   return g;
 }
 
+/** 攒尖顶上的宝顶：一圈座、一道束腰、一颗宝珠，高一米半，底面在 y = 0 */
+export const baoding = (pieces) => pieces.geo('jz-baoding', () => lathe([[0, 0], [0.3, 0], [0.34, 0.1], [0.16, 0.24], [0.3, 0.44], [0.36, 0.66], [0.26, 0.9], [0.12, 1.02], [0.2, 1.16], [0.16, 1.32], [0, 1.5]], 14));
+
+const RIDGE_OF = { tileYellow: 'glazeYellow', tileGreenJ: 'glazeYellow', tileBlueJ: 'glazeYellow', tileBlackGJ: 'glazeGreen', tileGreyGJ: 'glazeGreen' };
 /**
- * 多角亭（六角、八角）：一圈柱子、檐枋、攒尖顶、宝顶。sides 边数，r 柱圈半径；stories = 2 时下层多一圈腰檐、上层收进去
+ * 多角亭（四角、六角、八角）：一圈柱子、檐枋、攒尖顶、宝顶。sides 边数，r 柱圈半径；stories = 2 时下层多一圈腰檐、上层收进去。
+ * walls：false 只有四角的柱子；'open' 每面照 wallBays 分间、敞着；'lattice' 门窗；true 红墙。paint：额枋彩画，同 buildCompound
  */
-export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, group, region, plinth = 0.5, stories = 1, y = 0, walls = false, roofMat = 'tileGreyRoof', upper = 0.85, fate = 'rise', plinthMat = 'stone', wallBays = 0, colMat = 'wood', gallery = 0, doors = 'south' } = {}) {
+/** 雀替：柱头两旁托着额枋的一只花牙，绿地金边。原点在柱边、枋底，往 +x 伸 */
+function quetiGeometry() {
+  const line = [[0, 0], [0.64, 0], [0.62, -0.07], [0.46, -0.1], [0.4, -0.17], [0.27, -0.2], [0.2, -0.29], [0.07, -0.35], [0, -0.35]];
+  const parts = [[1, 0.07, [0.62, 0.36, 0.06]], [0.86, 0.1, [0.045, 0.25, 0.15]]].map(([k, d, c]) => {
+    const g = extrudeOutline(line.map(([x, y]) => [x * k + (1 - k) * 0.12, y * k - (1 - k) * 0.1]), d);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count * 3 }, (_, i) => c[i % 3]), 3));
+    return g;
+  });
+  return mergeGeometries(parts, false);
+}
+/** 倒挂楣子：枋底下挂的一扇细木格，两头各一只花牙子；宽 w，高 0.36 */
+function hangingLattice(w) {
+  const bar = (bw, bh, x, y, d = 0.045) => new THREE.BoxGeometry(bw, bh, d).translate(x, y, 0);
+  const parts = [bar(w, 0.05, 0, -0.03, 0.06), bar(w, 0.05, 0, -0.35, 0.06)];
+  const n = Math.max(3, Math.round(w / 0.24));
+  for (let i = 0; i <= n; i++) parts.push(bar(i % n ? 0.028 : 0.05, 0.3, (i / n - 0.5) * (w - 0.05), -0.19, i % n ? 0.03 : 0.06));
+  for (let i = 0; i < n; i++) parts.push(bar(w / n, 0.028, ((i + 0.5) / n - 0.5) * (w - 0.05), i % 2 ? -0.13 : -0.25, 0.03));
+  for (const s of [-1, 1]) parts.push(extrudeOutline([[0, 0], [0.26, 0], [0.24, -0.05], [0.12, -0.08], [0.08, -0.19], [0, -0.22]], 0.035).scale(s, 1, 1).translate((-s * w) / 2, -0.375, 0));
+  return merge(parts);
+}
+
+export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, group, region, plinth = 0.5, stories = 1, y = 0, walls = false, roofMat = 'tileGreyRoof', upper = 0.85, fate = 'rise', plinthMat = 'stone', wallBays = 0, colMat = 'wood', gallery = 0, doors = 'south', paint = 'su', ridgeMat = RIDGE_OF[roofMat] || 'tileGrey' } = {}) {
   const o = { group, fate, ...(region ? { region } : {}) };
   const ro = { ...o, group: group + '-roof' };
   // 和殿座的柱子共用一份几何体（hall.js 里同名同形）
@@ -331,15 +360,22 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
     g.deleteAttribute('uv');
     return g;
   });
-  const roofGeo = (R, skirt) => {
-    const k = R > 6 ? Math.round(R / 3.3) : 1;
-    return pieces.geo(`jz-poly${skirt ? 'skirt' : 'roof2'}-${sides}${k > 1 ? `-x${k}` : ''}`, () => polyRoofGeometry(sides, skirt ? SKIRT_TOP : 0, k));
+  // 屋面：大小按半米归档，差的一点用缩放补（尺寸相近的亭子共用一份几何体）；草亭的茅草顶没有瓦垄，用素的
+  const roof = (c, R, h, skirt, y0) => {
+    if (roofMat === 'meadow') {
+      c.add(pieces.geo(`jz-poly${skirt ? 'skirt' : 'roof2'}-${sides}`, () => polyRoofGeometry(sides, skirt ? SKIRT_TOP : 0)), { y: y0, sx: R, sy: h, sz: R, mat: roofMat, ...ro });
+      return;
+    }
+    const q = Math.max(1, Math.round(R * 2) / 2);
+    const s = R / q;
+    const key = `jz-pav${skirt ? 'low' : 'top'}-${sides}-${q}`;
+    let T = null;
+    const G = (k) => pieces.geo(`${key}-${k[0]}`, () => (T ||= pavilionRoof({ sides, r: q, topR: skirt ? q * SKIRT_TOP : 0, rise: h / s, tile: q > 8 ? 0.38 : q > 5 ? 0.34 : 0.3, rows: skirt ? 4 : q > 8 ? 9 : 6, seed: sides + q }))[k]);
+    c.add(G('tiles'), { y: y0, sx: s, sy: s, sz: s, mat: roofMat, ...ro });
+    c.add(G('ridges'), { y: y0, sx: s, sy: s, sz: s, mat: ridgeMat, ...ro });
+    c.add(G('soffit'), { y: y0, sx: s, sy: s, sz: s, mat: 'soffit', ...ro, noShadow: true });
   };
-  const ball = pieces.geo('jz-baoding', () => {
-    const g = new THREE.SphereGeometry(0.5, 10, 8);
-    g.deleteAttribute('uv');
-    return g;
-  });
+  const ball = baoding(pieces);
   b.at({ x, z, ...(region ? { region } : {}) }, (c) => {
     let yy = y;
     let rr = r;
@@ -353,8 +389,36 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
       for (let i = 0; i < sides; i++) {
         const a = Math.PI / 2 - Math.PI / sides + (i / sides) * Math.PI * 2;
         c.add(gCol, { x: Math.cos(a) * rr, y: yy, z: Math.sin(a) * rr, sx: 0.17, sy: ch, sz: 0.17, mat: colMat, ...o });
+        if (s === 0) c.add(colBase(pieces), { x: Math.cos(a) * rr, y: yy - 0.02, z: Math.sin(a) * rr, sx: 0.18, sz: 0.18, mat: 'stone', ...o, noShadow: true });
       }
-      // walls = 'lattice'：柱间装隔扇、槛窗（方壶胜境的三座亭，画上下层一圈红柱、通身棂格门窗）。
+      // 敞着的亭子：walls = 'open' 每面分 wallBays 间，缺省一面一间。额枋底下，官式彩画的安雀替，画苏画的园亭挂倒挂楣子
+      if (s === 0 && (walls === 'open' || walls === false)) {
+        const side = 2 * rr * Math.sin(Math.PI / sides);
+        const d = rr * Math.cos(Math.PI / sides);
+        const nb = walls === 'open' ? wallBays : 1;
+        const w = side / nb - 0.3;
+        for (let i = 0; i < sides; i++) {
+          const a = Math.PI / 2 + (i / sides) * Math.PI * 2;
+          c.at({ x: Math.cos(a) * d, y: yy, z: Math.sin(a) * d, ry: Math.PI / 2 - a }, (q) => {
+            for (let k = 0; k < nb; k++) {
+              const u = -side / 2 + ((k + 0.5) * side) / nb;
+              if (k) {
+                q.add(gCol, { x: u - side / nb / 2, sx: 0.17, sy: ch, sz: 0.17, mat: colMat, ...o });
+                q.add(colBase(pieces), { x: u - side / nb / 2, y: -0.02, sx: 0.18, sz: 0.18, mat: 'stone', ...o, noShadow: true });
+              }
+              if (w < 0.9 || roofMat === 'meadow') continue;
+              if (paint === 'xuan') for (const e of [-1, 1]) q.add(pieces.geo('jz-queti', quetiGeometry), { x: u + (e * w) / 2, y: ch - 0.41, ry: e < 0 ? 0 : Math.PI, s: Math.min(1, w / 2), mat: 'dougongC', ...o, noShadow: true });
+              else {
+                const wq = Math.max(1, Math.round(w * 2) / 2);
+                q.add(pieces.geo(`jz-guaguo-${wq}`, () => hangingLattice(wq)), { x: u, y: ch - 0.41, sx: w / wq, mat: 'wood', ...o, noShadow: true });
+              }
+            }
+          });
+        }
+      }
+      // 重檐亭上檐底下那一圈矮柱之间是实的（走马板），不然从低处看得穿
+      if (s > 0 && upper <= 0.6 && walls !== true && walls !== 'lattice') c.add(base, { y: yy - 0.1, sx: rr * 0.97, sy: ch, sz: rr * 0.97, mat: 'wood', ...o });
+      // walls = 'lattice'：柱间装隔扇、槛窗。
       // 一面宽过五米半的分成三间（加两根柱子）；底层正面（朝南）当中一间是隔扇门，其余是槛窗（下面一道砖槛墙）；上层一圈矮窗
       if (walls === 'lattice') {
         const side = 2 * rr * Math.sin(Math.PI / sides);
@@ -392,29 +456,52 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
             }
           });
         }
-      } else if (walls) {
-      // walls = true：柱间砌红墙（钟楼一类的楼阁），每面当中一扇窗（暗色）
+      } else if (walls === true) {
+      // walls = true：柱间砌红墙（碑亭、钟楼一类），每面当中一扇槛窗，棂子和同一处的殿一样
         c.add(base, { y: yy, sx: rr * 0.93, sy: ch - 0.45, sz: rr * 0.93, mat: 'redwall', ...o });
         for (let i = 0; i < sides; i++) {
           const a = Math.PI / 2 + (i / sides) * Math.PI * 2;
           const d = rr * 0.93 * Math.cos(Math.PI / sides) + 0.03;
-          c.box(rr * 0.5, ch * 0.4, 0.06, { x: Math.cos(a) * d, y: yy + ch * 0.3, z: Math.sin(a) * d, ry: -a + Math.PI / 2, mat: 'glass', plain: true, ...o, noShadow: true });
+          const [w, h] = [rr * 0.5, ch * 0.4];
+          const [leaves, hq, pat] = [Math.max(2, Math.round(w / 1.15)), Math.max(0.5, Math.round(h * 4) / 4), paint === 'xuan' ? 2 : 1];
+          c.at({ x: Math.cos(a) * d, y: yy + ch * 0.3, z: Math.sin(a) * d, ry: -a + Math.PI / 2 }, (q) => {
+            q.box(w + 0.2, h + 0.2, 0.05, { y: -0.1, mat: 'wood', plain: true, ...o, noShadow: true });
+            q.box(w, h, 0.07, { mat: 'glass', plain: true, ...o, noShadow: true });
+            q.add(pieces.geo(`jz-lat-${leaves}-${hq}-1-${pat}`, () => latticePanel(1, hq, leaves, 1, pat)), { z: 0.045, sx: w, sy: h / hq, mat: 'lattice', ...o, noShadow: true });
+          });
         }
       }
-      // 檐枋：一圈多边形的环
-      c.add(base, { y: yy + ch - 0.45, sx: rr + 0.15, sy: 0.45, sz: rr + 0.15, mat: 'caihuaSu', ...o, noShadow: true });
       const R = rr + 1.1; // 檐口角上的半径
       const y0 = yy + ch - 0.1;
+      // 攒尖的高：按檐口到每一面正中的距离算，平均坡度五十度上下（四角亭不至于尖成一根锥子）；下檐三十度上下
+      const rise = last ? R * Math.cos(Math.PI / sides) * 1.1 + 0.2 : R * (1 - SKIRT_TOP) * Math.cos(Math.PI / sides) * 0.55;
+      // 檐枋：每一面一根画了彩画的枋子；枋子背后、往上到檐底是实的木件（天花也在这里），挡住天光
+      const under = rise * Math.pow(1.05 / (R * (last ? 1 : 1 - SKIRT_TOP)), last ? 1.4 : 1.12) - 0.06; // 柱头那一圈的瓦底比檐口高多少
+      c.add(base, { y: yy + ch - 0.4, sx: rr + 0.02, sy: 0.3 + under, sz: rr + 0.02, mat: 'wood', ...o, noShadow: true });
+      {
+        const side = 2 * rr * Math.sin(Math.PI / sides);
+        const d = rr * Math.cos(Math.PI / sides) + 0.04;
+        const nb = Math.max(1, Math.round(side / 3.6));
+        for (let i = 0; i < sides; i++) {
+          const a = Math.PI / 2 + (i / sides) * Math.PI * 2;
+          c.at({ x: Math.cos(a) * d, z: Math.sin(a) * d, ry: Math.PI / 2 - a }, (q) => {
+            for (let k = 0; k < nb; k++) {
+              const alt = (i + k) % 2;
+              q.add(pieces.geo(`jz-pav-fang-${alt}`, () => paintedBeam(1, 0.4, 0.2, alt === 1)), { x: -side / 2 + ((k + 0.5) * side) / nb, y: yy + ch - 0.42, sx: side / nb, mat: paint === 'su' ? 'caihuaSu' : 'caihua', ...o, noShadow: true });
+            }
+          });
+        }
+      }
       if (last) {
-        // 攒尖的高：按檐口到每一面正中的距离算，平均坡度五十度上下（四角亭不至于尖成一根锥子）
-        const rh = R * Math.cos(Math.PI / sides) * 1.1 + 0.2;
-        c.add(roofGeo(R, false), { y: y0, sx: R, sy: rh, sz: R, mat: roofMat, ...ro });
-        c.add(ball, { y: y0 + rh + 0.15, sx: 0.55, sy: 0.75, sz: 0.55, mat: 'gold', ...ro, noShadow: true });
+        const rh = rise;
+        roof(c, R, rh, false, y0);
+        // 宝顶：琉璃顶的是鎏金的，灰瓦、茅草顶的是灰陶的
+        c.add(ball, { y: y0 + rh - 0.04, s: Math.min(1, Math.max(0.5, R / 7)), mat: /^tile(?!Grey)/.test(roofMat) ? 'gold' : 'tileGrey', ...ro, noShadow: true });
         break;
       }
-      // 下檐（腰檐）：坡度三十度上下，顶上接一圈红色的承椽枋，上层的柱子立在它上面、收进去一圈
-      const hs = R * (1 - SKIRT_TOP) * Math.cos(Math.PI / sides) * 0.55;
-      c.add(roofGeo(R, true), { y: y0, sx: R, sy: hs, sz: R, mat: roofMat, ...ro });
+      // 下檐（腰檐）：顶上接一圈红色的承椽枋，上层的柱子立在它上面、收进去一圈
+      const hs = rise;
+      roof(c, R, hs, true, y0);
       const rb = R * SKIRT_TOP + 0.02;
       c.add(base, { y: y0 + hs - 0.3, sx: rb, sy: 0.75, sz: rb, mat: 'wood', ...o });
       yy = y0 + hs + 0.45;

@@ -466,7 +466,8 @@ export class Pieces {
         } else if (fate === FATE.debris) {
           this._scatter(it, _p, _q, it.scl, rng);
         } else if (fate === FATE.survive) {
-          const lean = it.lean || rng.gauss() * 0.006;
+          const wide = Math.max(it.ref.half.x * it.scl.x, it.ref.half.z * it.scl.z); // 整片的台基不能跟着小石块一样歪：一百米长的歪半度，边上就抬起半米，把上头的土盖住
+          const lean = it.lean || rng.gauss() * 0.006 * Math.min(1, 4 / wide);
           _q2.setFromAxisAngle(_v.set(rng.range(-1, 1), 0, rng.range(-1, 1)).normalize(), lean);
           _q.premultiply(_q2);
           _p.y -= it.sink;

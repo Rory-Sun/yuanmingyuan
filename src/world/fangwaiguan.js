@@ -4,7 +4,7 @@ import { interiorKit } from './interior.js';
 import { L } from './layout.js';
 import { flatShape, lathe, merge, sweep, xf } from '../geo/kit.js';
 import { corniceProfile, obelisk, urn } from '../geo/classical.js';
-import { bracketGeo, paintedBand, tiledRoof, withColor } from '../geo/roof.js';
+import { bracketRing, paintedBand, tiledRoof, withColor } from '../geo/roof.js';
 import { archGlassGeo, balustrade, carvedSurroundGeo, column, muntinGeo, pilasterGeo, yawOf } from './parts.js';
 
 /**
@@ -262,10 +262,7 @@ export function buildWestGardens(pieces) {
   );
   const gLat = G('lattice-unit', () => latticeGeo(5, 8));
   const gLatWide = G('lattice-wide', () => latticeGeo(8, 3));
-  const gBracket = G('dougong', bracketGeo);
-  const QING = new THREE.Color(0.07, 0.15, 0.42);
   const PLAT = new THREE.Color(0.6, 0.54, 0.44); // 台阶顶上平台的铺面：压暗、偏暖（隔着二层的窗看是一大片，不能白得像没贴图）
-  const LV = new THREE.Color(0.06, 0.3, 0.2);
   const floorTint = new THREE.Color(0.42, 0.5, 0.5);
 
   for (const g of ['fwg-base', 'fwg-wall', 'fwg-order', 'fwg-roof', 'fwg-top', 'zhu', 'zhu-roof', 'yql-wall', 'yql-order', 'yql-roof', 'yql-top']) pieces.patina(g, 0.2);
@@ -287,17 +284,6 @@ export function buildWestGardens(pieces) {
   const potted = (b, x, z, kind = 'cone', s = 1) => {
     b.add(gPlanter, { x, z, s, mat: 'marble', group: 'planter', fate: 'pop' });
     b.add(kind === 'ball' ? gBalls : gCone, { x, y: 0.72 * s, z, s, ...green });
-  };
-  // 一圈斗栱
-  const bracketRing = (bb, hx, hz, y, nx, nz) => {
-    for (let k = 0; k < nx; k++) {
-      const x = -hx + ((k + 0.5) * 2 * hx) / nx;
-      for (const sz of [-1, 1]) bb.add(gBracket, { x, y, z: sz * hz, ry: sz > 0 ? 0 : Math.PI, sy: 0.55, mat: 'dougong', tint: k % 2 ? QING : LV, fate: 'pop' });
-    }
-    for (let k = 0; k < nz; k++) {
-      const z = -hz + ((k + 0.5) * 2 * hz) / nz;
-      for (const sx of [-1, 1]) bb.add(gBracket, { x: sx * hx, y, z, ry: (sx * Math.PI) / 2, sy: 0.55, mat: 'dougong', tint: k % 2 ? LV : QING, fate: 'pop' });
-    }
   };
   // 一座矩形的中式屋顶（庑殿或攒尖），按尺寸共享几何体
   const roofOn = (bb, key, spec, { y = 0, x = 0, z = 0, tiles = 'tileGreen', hips = 'glazeYellow', group, ridgeMat = null }) => {
@@ -479,11 +465,13 @@ export function buildWestGardens(pieces) {
         const bz = D / 2 + 0.1;
         bb.box(bx * 2, 0.42, bz * 2, { mat: 'wood', fate: 'rise' });
         bb.add(G('fwg-band-low', () => paintedBand(bx * 2 + 0.04, bz * 2 + 0.04, 0.36)), { y: 0.03, mat: 'caihua', fate: 'rise', order: 0.5 });
-        bracketRing(bb, bx, bz, 0.42, 21, 13);
+        bb.box(bx * 2 - 0.1, 0.76, bz * 2 - 0.1, { y: 0.42, mat: 'wood', fate: 'rise' }); // 斗栱背后的垫拱板，一直顶到檐底
+        bracketRing(bb, G, bx, bz, 0.42, 21, 13);
         roofOn(bb, 'fwg-low', { w: 2 * HW + 3.0, d: D + 3.0, topW: 2 * HW - 0.8, topD: D - 0.8, rise: 0.85, tile: 0.34, rows: 5, seed: 31 }, { y: 0.8 });
         bb.box(2 * HW - 1.0, 1.25, D - 1.0, { y: 1.4, mat: 'wood', fate: 'rise' });
         bb.add(G('fwg-band-up', () => paintedBand(2 * HW - 0.96, D - 0.96, 0.36)), { y: 2.26, mat: 'caihua', fate: 'rise', order: 0.6 });
-        bracketRing(bb, HW - 0.5, D / 2 - 0.5, 2.65, 17, 11);
+        bb.box(2 * HW - 1.1, 0.52, D - 1.1, { y: 2.65, mat: 'wood', fate: 'rise' });
+        bracketRing(bb, G, HW - 0.5, D / 2 - 0.5, 2.65, 17, 11);
         roofOn(bb, 'fwg-up', { w: 2 * HW + 1.0, d: D + 1.0, topW: 5.4, topD: 0, rise: 2.1, tile: 0.34, rows: 9, seed: 33 }, { y: 3.03 });
         // 脊饰：正脊正中一组、两端各一、上檐四角各一
         const top = 3.03 + 2.1;
@@ -712,6 +700,7 @@ export function buildWestGardens(pieces) {
             bb.add(gLatWide, { x, y: 0.34, z: -1.15, sx: bay - 0.24, sy: 0.72 });
           }
           for (const sz of [-1.15, 1.15]) bb.box(len, 0.22, 0.16, { x: len / 2, y: 2.72, z: sz });
+          bb.box(len, 0.05, 3.3, { x: len / 2, y: 2.92 }); // 顶棚：不铺的话站在廊里抬头是空的
           roofOn(bb, `zhu-gal-${len.toFixed(1)}`, { w: len + 0.3, d: 3.9, topW: len - 0.4, topD: 0, rise: 0.85, tile: 0.3, rows: 4, seed: 47, orn: 0.5 }, { x: len / 2, y: 2.94, group: 'zhu-roof' });
         });
       };
@@ -845,6 +834,7 @@ export function buildWestGardens(pieces) {
         w.box(5.6, 0.3, 0.5, { y: H1 - 0.1, z: 0.02, mat: 'wood', group: 'yql-wall' });
         w.add(G('yql-band-c', () => paintedBand(4.62, 0.44, 0.42)), { y: 5.0, z: 0.32, mat: 'caihua', group: 'yql-wall' });
         w.add(G('yql-band-c2', () => paintedBand(4.62, 0.44, 0.36)), { y: 5.6, z: 0.32, mat: 'caihua', group: 'yql-wall' });
+        w.box(4.6, 1.15, 0.3, { y: 5.55, z: 0.32, mat: 'wood', group: 'yql-wall' }); // 两道彩画背后的墙心，顶到瓦底：不然屋顶悬在墙上头，中间透一条天
         gate(w, 0, 0.1);
         roofOn(w, 'yql-roof-c', { w: 7.0, d: 3.2, topW: 5.6, topD: 0, rise: 1.0, tile: 0.3, rows: 5, seed: 51, orn: 0.6 }, { y: 6.2, z: 0.32, tiles: 'tileYellow', hips: 'glazeGreen', group: 'yql-roof' });
         const gWinS = G('yql-win-sur', () => carvedSurroundGeo(2.2, 3.3, 0.3, 0.3));

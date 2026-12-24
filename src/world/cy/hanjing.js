@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { Builder } from '../pieces.js';
-import { hall, yardWall, corridor } from '../jz/hall.js';
+import { hall, yardWall, corridor, roofOn } from '../jz/hall.js';
 import { twoStorey, polyPavilion } from '../jz/compound.js';
 import { taihuStone } from '../jz/jiuzhou.js';
-import { chineseRoof } from '../../geo/croof.js';
 import { lathe } from '../../geo/kit.js';
 import { C, grid } from './layout.js';
 import { CY_BOTH, CY_THEN, CY_PINES } from './yards.js';
@@ -40,60 +39,81 @@ CY_THEN.push([at(-66, -110), at(-50, -110), at(-50, -90), at(-66, -90)], [at(66,
 // 盛时院里的松
 for (const [u, v] of [[-8, -30], [8, -30], [-9, -68], [9, -68], [-32, -112], [32, -150 + 8], [-30, -36], [30, -36]]) CY_PINES.push(at(u, v));
 
+/** 券洞（挖在墙的轮廓里）：中心 cx、宽 aw、高 ah，上头是半圆 */
+export function archHole(cx, aw, ah) {
+  const p = new THREE.Path();
+  p.moveTo(cx - aw / 2, 0.01);
+  p.lineTo(cx + aw / 2, 0.01);
+  p.lineTo(cx + aw / 2, ah - aw / 2);
+  p.absarc(cx, ah - aw / 2, aw / 2, 0, Math.PI, false);
+  p.lineTo(cx - aw / 2, 0.01);
+  return p;
+}
+
+/** 券洞外面一圈白石券脸，原点在洞底正中 */
+export function archFace(pieces, aw, ah) {
+  return pieces.geo(`cy-paifang-face-${aw}-${ah}`, () => {
+    const [r0, r1, y1] = [aw / 2, aw / 2 + (aw > 2.8 ? 0.36 : 0.28), ah - aw / 2];
+    const sh = new THREE.Shape();
+    sh.moveTo(r0, 0);
+    sh.lineTo(r1, 0);
+    sh.lineTo(r1, y1);
+    sh.absarc(0, y1, r1, 0, Math.PI, false);
+    sh.lineTo(-r1, 0);
+    sh.lineTo(-r0, 0);
+    sh.lineTo(-r0, y1);
+    sh.absarc(0, y1, r0, Math.PI, 0, true);
+    sh.lineTo(r0, 0);
+    return new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -0.06).deleteAttribute('uv');
+  });
+}
+
 /** 一座琉璃牌坊：白石须弥座上的砖砌牌坊，三个券洞，墙面贴绿、黄琉璃，顶上一排琉璃瓦小顶。局部原点在牌坊正中地面，正面朝 +z */
 export function glazedArch(c, pieces, o) {
   const w = 15;
   const h = 8.2;
   const d = 2.2;
+  const hs = h - 0.7; // 两侧的墙头低一级，三座小顶各坐各的
+  const m = 2.53; // 当中高起来的那一段的半宽
   const body = pieces.geo('cy-paifang-body', () => {
     const sh = new THREE.Shape();
     sh.moveTo(-w / 2, 0);
     sh.lineTo(w / 2, 0);
-    sh.lineTo(w / 2, h);
-    sh.lineTo(-w / 2, h);
+    sh.lineTo(w / 2, hs);
+    sh.lineTo(m, hs);
+    sh.lineTo(m, h);
+    sh.lineTo(-m, h);
+    sh.lineTo(-m, hs);
+    sh.lineTo(-w / 2, hs);
     sh.lineTo(-w / 2, 0);
-    const arch = (cx, aw, ah) => {
-      const p = new THREE.Path();
-      p.moveTo(cx - aw / 2, 0.01);
-      p.lineTo(cx + aw / 2, 0.01);
-      p.lineTo(cx + aw / 2, ah - aw / 2);
-      p.absarc(cx, ah - aw / 2, aw / 2, 0, Math.PI, false);
-      p.lineTo(cx - aw / 2, 0.01);
-      return p;
-    };
-    sh.holes.push(arch(0, 3.4, 5.4), arch(-4.6, 2.4, 4.1), arch(4.6, 2.4, 4.1));
+    sh.holes.push(archHole(0, 3.4, 5.4), archHole(-4.6, 2.4, 4.1), archHole(4.6, 2.4, 4.1));
     const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 10 });
     g.translate(0, 0, -d / 2);
     g.deleteAttribute('uv');
     g.computeVertexNormals();
     return g;
   });
-  const ro = { ...o, group: o.group + '-roof' };
   c.box(w + 0.8, 0.7, d + 0.8, { mat: 'marble', ...o, plain: true });
   c.at({ y: 0.7 }, (q) => {
     q.add(body, { mat: 'redwall', ...o });
     for (const s of [-1, 1]) {
       const z = s * (d / 2 + 0.03);
       // 上半一道琉璃：绿地，黄琉璃的枋、额、垂柱
-      q.box(w, h - 5.9, 0.07, { y: 5.9, z, mat: 'paintGreen', ...o, plain: true, noShadow: true });
+      for (const [x, pw, top] of [[0, m * 2, h], [-(w / 2 + m) / 2, w / 2 - m, hs], [(w / 2 + m) / 2, w / 2 - m, hs]]) {
+        q.box(pw, top - 5.9, 0.07, { x, y: 5.9, z, mat: 'glazeBrick', ...o, plain: true, noShadow: true });
+        q.box(pw, 0.3, 0.1, { x, y: top - 0.98, z, mat: 'paintYellow', ...o, plain: true, noShadow: true });
+      }
       q.box(w, 0.42, 0.1, { y: 5.9, z, mat: 'paintYellow', ...o, plain: true, noShadow: true });
-      q.box(w, 0.36, 0.1, { y: h - 0.9, z, mat: 'paintYellow', ...o, plain: true, noShadow: true });
-      for (const x of [-7.25, -2.3, 2.3, 7.25]) q.box(0.46, h - 5.9, 0.1, { x, y: 5.9, z, mat: 'paintYellow', ...o, plain: true, noShadow: true });
+      for (const x of [-7.25, -2.3, 2.3, 7.25]) q.box(0.46, (Math.abs(x) > 3 ? hs : h) - 5.9, 0.1, { x, y: 5.9, z, mat: 'paintYellow', ...o, plain: true, noShadow: true });
       // 三个券洞的白石券脸
       for (const [x, aw, ah] of [[0, 3.4, 5.4], [-4.6, 2.4, 4.1], [4.6, 2.4, 4.1]]) {
-        for (const e of [-1, 1]) q.box(0.36, ah - aw / 2, 0.1, { x: x + e * (aw / 2 + 0.18), z, mat: 'marble', ...o, plain: true, noShadow: true });
-        q.box(aw + 0.72, 0.36, 0.1, { x, y: ah + 0.05, z, mat: 'marble', ...o, plain: true, noShadow: true });
+        q.add(archFace(pieces, aw, ah), { x, z, mat: 'marble', ...o, noShadow: true });
       }
     }
     // 顶上三个琉璃瓦小顶（当中一个高）：黄瓦
     const roofs = [[0, h + 0.05, 6.2], [-5.0, h - 0.65, 4.4], [5.0, h - 0.65, 4.4]];
     for (const [x, y, rw] of roofs) {
-      const key = `cy-paifang-roof-${rw}`;
-      let R = null;
-      const RR = () => (R ||= chineseRoof({ w: rw, d: d + 0.4, rise: 1.1, type: 'xieshan', shou: 1.0, tile: 0.3, rows: 4, seed: 17 }));
-      q.add(pieces.geo(key + '-t', () => RR().tiles), { x, y, mat: 'tileYellow', ...ro });
-      q.add(pieces.geo(key + '-r', () => RR().ridges), { x, y, mat: 'glazeYellow', ...ro });
-      q.add(pieces.geo(key + '-s', () => RR().soffit), { x, y, mat: 'soffit', ...ro, noShadow: true });
+      roofOn(q, pieces, { w: rw, d: d + 0.4, rise: 1.1, shou: 1.0, tile: 0.3, rows: 4 }, { x, y, ...o });
       q.box(rw - 0.4, 0.7, d + 0.1, { x, y: y - 0.7, mat: 'paintYellow', ...o, plain: true });
     }
   });

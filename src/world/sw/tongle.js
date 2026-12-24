@@ -138,9 +138,9 @@ export const tongle = {
         [GAL(10), AX - 23.4, 202, 'e', 0, { ...two, plinth: 0.35, stairs: [] }], [GAL(10), AX + 23.4, 202, 'w', 0, { ...two, plinth: 0.35, stairs: [] }],
         [GAL(4), AX - 15.4, 182.6, 's', 0, { ...two, plinth: 0.34, stairs: [] }], [GAL(4), AX + 15.4, 182.6, 's', 0, { ...two, plinth: 0.34, stairs: [] }],
         // 永日堂一院（东面）：门殿、前殿、后殿五间、观音殿
-        ['G', 79, 207, 's', 0], ['B', 79, 193, 's', 0],
-        [{ bays: [3, 3, 3, 3, 3], deep: [4.6, 1.3], colH: 3.4, roof: 'yingshan', porch: 's', doors: [2] }, 79, 176, 's', 1],
-        ['B', 79, 159, 's', 0],
+        ['G', 79, 207, 's', 0, { paint: 'xuan' }], ['B', 79, 193, 's', 0, { paint: 'xuan' }],
+        [{ bays: [3, 3, 3, 3, 3], deep: [4.6, 1.3], colH: 3.4, roof: 'yingshan', porch: 's', doors: [2] }, 79, 176, 's', 1, { paint: 'xuan' }],
+        ['B', 79, 159, 's', 0, { paint: 'xuan' }],
         ['G', 13.5, 196, 'w', 0], // 朝街开的门
       ],
       walls: [...ringWall(13.5, 148.5, 88, 246, [['w', 196, 8]]), [69.6, 148.5, 69.6, 246]],

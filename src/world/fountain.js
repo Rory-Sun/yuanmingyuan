@@ -81,6 +81,7 @@ export class Fountain {
           varying vec3 vWW;
           ${shore ? 'uniform sampler2D uWMask;\nuniform vec4 uWRect;' : ''}
           vec3 wGrad;
+          vec2 wWide; // 湖面：x 水色的浓淡，y 起不起风（都是几十到上百米一片，0..1）
           vec2 wSlope;
           vec3 wFlat;
           vec3 wPerturb( vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir ) {
@@ -97,6 +98,13 @@ export class Fountain {
           '#include <map_fragment>',
           shore ? `#include <map_fragment>
           {
+            // 一大片水不会是一个颜色：这里浑一点、藻多一点，发黄绿；那里清一点、深一点，发青。
+            // 风也是一阵一阵的：吹到的地方起细纹，没吹到的平得像镜子
+            vec2 wq = vWW.xz;
+            float wc = texture2D( uWaterTex, wq * 0.0027 + 0.13 ).b * 0.62 + texture2D( uWaterTex, mat2( 0.8, 0.6, -0.6, 0.8 ) * wq * 0.0083 ).b * 0.38;
+            float wd = texture2D( uWaterTex, mat2( 0.6, -0.8, 0.8, 0.6 ) * wq * vec2( 0.0052, 0.0034 ) + uTime * vec2( 0.0007, 0.0004 ) ).b;
+            wWide = vec2( smoothstep( 0.22, 0.78, wc ), smoothstep( 0.38, 0.62, wd ) );
+            diffuseColor.rgb *= mix( vec3( 0.7, 0.74, 0.78 ), vec3( 1.5, 1.36, 1.08 ), wWide.x );
             // 水有多深：和地形同一条式子（jz/ground.js 的 groundY，湖床两米上下、水面低于地面 0.55 米）
             float wS = smoothstep( 0.12, 0.62, texture2D( uWMask, ( vWW.xz - uWRect.xy ) * uWRect.zw ).a );
             float wDeep = 1.0 - exp( - 2.3 * max( 0.0, 2.0 * ( 1.0 - wS ) - 0.55 ) );
@@ -115,7 +123,8 @@ export class Fountain {
             vec2 w1 = texture2D( uWaterTex, wp * 0.031 + uTime * vec2( 0.006, 0.004 ) ).rg * 2.0 - 1.0;
             vec2 w2 = texture2D( uWaterTex, wp.yx * 0.083 - uTime * vec2( 0.007, 0.011 ) ).rg * 2.0 - 1.0;
             vec2 w3 = ( texture2D( uWaterTex, wp * 0.37 + uTime * vec2( 0.03, -0.022 ) ).rg * 2.0 - 1.0 ) * wNear;
-            float wAmp = 0.055 * ( 0.45 + 0.55 * wNear );
+            ${shore ? 'roughnessFactor = mix( 0.1, 0.24, wWide.y );' : 'wWide = vec2( 0.5 );'}
+            float wAmp = 0.055 * ( 0.45 + 0.55 * wNear ) * mix( 0.55, 1.35, wWide.y );
             wGrad = vec3( w1.x + w2.x * 0.7 + w3.x * 0.4, 0.0, w1.y + w2.y * 0.7 + w3.y * 0.4 ) * wAmp;
             wSlope = ( w1 + w2 * 0.25 ) * wAmp;` : `vec2 w1 = texture2D( uWaterTex, wp * 0.19 + uTime * vec2( 0.021, 0.013 ) ).rg * 2.0 - 1.0;
             vec2 w2 = texture2D( uWaterTex, wp * 0.47 - uTime * vec2( 0.017, 0.031 ) ).rg * 2.0 - 1.0;
@@ -146,7 +155,8 @@ export class Fountain {
             // 菲涅耳按近乎平整的水面算：用带涟漪的法线会让反射率逐像素乱跳，倒影碎成一片白点
             float wCos = saturate( dot( normalize( mix( wFlat, normal, 0.2 ) ), normalize( vViewPosition ) ) );
             float wF = 0.02 + 0.98 * pow( 1.0 - wCos, 5.0 );
-            outgoingLight = outgoingLight * ( 1.0 - wRefl.a * wF ) + wRefl.rgb * wF;
+            // 有东西挡着的地方映不到天：先把天光的反射扣掉，不然树影是叠在天光上的，比天还亮，湖里浮着一个个浅色的圆斑
+            outgoingLight = max( outgoingLight - reflectedLight.indirectSpecular * wRefl.a, vec3( 0.0 ) ) * ( 1.0 - wRefl.a * wF ) + wRefl.rgb * wF;
             diffuseColor.a = mix( diffuseColor.a, 1.0, wRefl.a * wF );
           }
           ${shore ? `// 浅水看得见底，但贴着水面看过去照样映着天：反光不跟着变透明
@@ -154,7 +164,7 @@ export class Fountain {
           #include <opaque_fragment>`,
         );
     };
-    mat.customProgramCacheKey = () => (lake ? 'ymy-water-lake-5' : 'ymy-water-4') + (shore ? '-shore' : '');
+    mat.customProgramCacheKey = () => (lake ? 'ymy-water-lake-6' : 'ymy-water-5') + (shore ? '-shore' : '');
     return mat;
     };
     this.waterMat = this.makeWater();

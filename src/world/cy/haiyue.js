@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { extrudeOutline } from '../../geo/kit.js';
 import { Builder } from '../pieces.js';
-import { hall, balustrade } from '../jz/hall.js';
+import { hall, balustrade, LV, paintedBeam } from '../jz/hall.js';
 import { polyPavilion } from '../jz/compound.js';
 import { chineseRoof } from '../../geo/croof.js';
 import { C } from './layout.js';
@@ -42,8 +43,8 @@ function woodArch(c, pieces, o) {
     c.box(0.9, 0.9, 0.9, { x, mat: 'marble', ...p });
     for (const s of [-1, 1]) c.box(0.3, 1.6, 0.9, { x, z: s * 0.6, y: 0, mat: 'marble', ...p }); // 夹杆石
   }
-  c.box(9.6, 0.5, 0.36, { y: 5.4, mat: 'dougong', ...p });
-  c.box(3.4, 0.9, 0.3, { y: 6.0, mat: 'caihuaSu', ...p });
+  c.box(9.6, 0.5, 0.36, { y: 5.4, mat: 'dougong', tint: LV, ...p });
+  c.add(pieces.geo('cy-woodarch-beam', () => paintedBeam(3.4, 0.9, 0.3)), { y: 6.0, mat: 'caihuaSu', ...o });
   for (const [x, y, w] of [[0, 7.2, 4.6], [-3.15, 6.6, 3.4], [3.15, 6.6, 3.4]]) {
     const key = `cy-woodarch-roof-${w}`;
     let R = null;
@@ -51,7 +52,7 @@ function woodArch(c, pieces, o) {
     c.add(pieces.geo(key + '-t', () => RR().tiles), { x, y, mat: 'tileGreenJ', ...ro });
     c.add(pieces.geo(key + '-r', () => RR().ridges), { x, y, mat: 'glazeYellow', ...ro });
     c.add(pieces.geo(key + '-s', () => RR().soffit), { x, y, mat: 'soffit', ...ro, noShadow: true });
-    c.box(w - 0.6, 0.5, 0.5, { x, y: y - 0.45, mat: 'dougong', ...p });
+    c.box(w - 0.6, 0.9, 0.5, { x, y: y - 0.45, mat: 'dougong', tint: LV, ...p }); // 顶到瓦底下：矮了会从檐底的缝里看穿屋顶
   }
 }
 
@@ -148,13 +149,21 @@ export const haiyue = {
               t.at({ x: (ax + bx) / 2, z: (az + bz) / 2, ry: -Math.atan2(bz - az, bx - ax) }, (s) => {
                 s.box(len + 0.2, 0.3, 2.8, { mat: 'stone', ...lo, plain: true });
                 for (const e of [-1, 1]) for (const w of [-1, 1]) s.box(0.22, 2.9, 0.22, { x: (e * len) / 2, y: 0.3, z: w * 1.1, mat: 'wood', ...lo, plain: true });
-                for (const w of [-1, 1]) s.box(len, 0.24, 0.12, { y: 2.95, z: w * 1.1, mat: 'dougong', ...lo, plain: true, noShadow: true });
+                for (const w of [-1, 1]) s.box(len, 0.24, 0.12, { y: 2.95, z: w * 1.1, mat: 'dougong', tint: LV, ...lo, plain: true, noShadow: true });
                 const key = 'cy-hy-lang';
                 let R = null;
                 const RR = () => (R ||= chineseRoof({ w: 3, d: 3.6, rise: 0.8, type: 'gable', tile: 0.5, rows: 3, ends: false, eaveSeg: 1, seed: 5 }));
                 s.add(pieces.geo(key + '-t', () => RR().tiles), { y: 3.15, sx: (len + 0.25) / 3, mat: 'tileGreenJ', group: 'cyhyl-roof' });
                 s.add(pieces.geo(key + '-r', () => RR().ridges), { y: 3.15, sx: (len + 0.25) / 3, mat: 'glazeYellow', group: 'cyhyl-roof' });
                 s.add(pieces.geo(key + '-s', () => RR().soffit), { y: 3.15, sx: (len + 0.25) / 3, mat: 'soffit', group: 'cyhyl-roof', noShadow: true });
+                // 廊子两头的博缝板：把瓦和檐底之间的口子封上
+                const end = pieces.geo(key + '-end', () => {
+                  const { H } = RR();
+                  const up = [];
+                  for (let i = 0; i <= 16; i++) up.push([-1.8 + i * 0.225, H(1 - Math.abs(-1.8 + i * 0.225) / 1.8) + 0.06]);
+                  return extrudeOutline([...up, ...up.map(([z, y]) => [z, y - 0.33]).reverse()].reverse(), 0.07).rotateY(Math.PI / 2);
+                });
+                for (const e of [-1, 1]) if (k === (e < 0 ? 0 : n - 1)) s.add(end, { x: e * (len + 0.25) / 2, y: 3.15, mat: 'wood', group: 'cyhyl-roof', noShadow: true });
               });
             }
           }

@@ -69,7 +69,7 @@ export const SCENES = [
     },
   },
   {
-    id: 'fhs', name: '法慧寺', region: 'cyNW',
+    id: 'fhs', name: '法慧寺', region: 'cyNW', paint: 'xuan',
     houses: [
       ['G', -296, 129, 'w', 3, { roof: 'xieshan' }, '山门'],
       ['F', -244, 129, 'w', 2, {}, '光明性海'],
@@ -90,7 +90,7 @@ export const SCENES = [
     },
   },
   {
-    id: 'bxs', name: '宝相寺', region: 'cyNW',
+    id: 'bxs', name: '宝相寺', region: 'cyNW', paint: 'xuan',
     houses: [
       ['G', -196, 166, 's', 3, { roof: 'xieshan' }, '山门'],
       ['D', -196, 107, 's', 1, { plinth: 2.2, out: 1.4, stairs: [{ side: 's', at: 0, w: 3.2 }] }, '现大圆镜'],
@@ -359,8 +359,8 @@ export const scenesCy = {
   },
   build(pieces) {
     for (const S of SCENES) {
-      const { b } = buildCompound(pieces, { name: 'cs' + S.id, seed: 5600 + S.id.length * 7 + S.id.charCodeAt(0), houses: S.houses, walls: S.walls, lang: S.lang, rocks: S.rocks, region: S.region, phase: [0.3, 0.68] });
-      S.extra?.(b, pieces, { group: 'cs' + S.id, region: S.region });
+      const { b } = buildCompound(pieces, { name: 'cs' + S.id, seed: 5600 + S.id.length * 7 + S.id.charCodeAt(0), houses: S.houses, walls: S.walls, lang: S.lang, rocks: S.rocks, region: S.region, phase: [0.3, 0.68], paint: S.paint });
+      S.extra?.(b, pieces, { group: 'cs' + S.id, region: S.region, ...(S.paint ? { paint: S.paint } : {}) });
     }
     // 流香渚：海岳开襟池西岸一座临水的方亭
     const b = new Builder(pieces, { mat: 'stone', group: 'cssyz', fate: 'rise', region: 'cyHy', seed: 5690 });

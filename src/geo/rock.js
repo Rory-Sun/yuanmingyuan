@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 
+/** 两团形体融在一起，k 是接缝处抹圆多宽 */
+export const smin = (a, b, k) => {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
+};
+
 /**
  * 太湖石一类的山石：几团鼓包沿一条歪斜的脊叠起来，刻出一道道沟，再掏几个前后穿透的窟窿 ——
  * "瘦、皱、漏、透"。从中心往外推的球面做不出窟窿和反扣的檐，所以先写成一个有内外之分的函数（里面为负），再在格子上取它的表面。
@@ -53,10 +59,6 @@ export function rockGeometry(seed, st = 1.6, cell = 0) {
     return v.map((q) => q / l);
   });
   const ph = [rr(0, 6), rr(0, 6), rr(0, 6)];
-  const smin = (a, b, k) => {
-    const h = Math.max(k - Math.abs(a - b), 0) / k;
-    return Math.min(a, b) - h * h * k * 0.25;
-  };
   const f = (x, y, z) => {
     let d = 1e3;
     for (const b of blobs) {
@@ -165,7 +167,7 @@ export function spireGeometry(seed) {
  * 在格子上取表面（每个跨界的格子一个点，跨界的棱两边四个格子连成一个面）；法线直接从函数上取。
  * f(x, y, z) 里面为负；H 格子大小，R 水平半宽，top 高到哪里，W 取完以后水平方向撑大几倍
  */
-function surface(f, H, R, top, W) {
+export function surface(f, H, R, top, W) {
   const nx = Math.ceil((2 * R) / H);
   const ny = Math.ceil((top + 0.16) / H);
   const val = new Float32Array((nx + 1) * (ny + 1) * (nx + 1));

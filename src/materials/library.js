@@ -83,7 +83,7 @@ export function createMaterials() {
       { detailScale: 0.6, bump: 0.1, mottle: 0.22, weather: 0.35, streak: 0.6, topDirt: 0 },
     );
   // 瓦面：同样的釉，另按 uv 分出一块块瓦（见 patch.js 的 tile）。脊件、吻兽没有 uv，仍用上面的素釉
-  // edge：剪边的颜色（檐口几垄换成另一色琉璃，方壶胜境一带的楼阁、亭子画上是绿瓦黄边、蓝瓦黄边）
+  // edge：剪边的颜色（檐口几垄换成另一色琉璃）
   const tiles = (color, edge = null) => {
     let tileEdge = null;
     if (edge !== null) {
@@ -96,12 +96,17 @@ export function createMaterials() {
       { detailScale: 0.6, bump: 0.1, mottle: 0.22, weather: 0.35, streak: 0.6, topDirt: 0, uvMode: 'tile', tileEdge },
     );
   };
-  M.tileBlue = tiles(0x1f4f9a);
+  M.tileBlue = tiles(0x1a4080);
   M.tileYellow = tiles(0xd99a1a);
   M.tileGreen = tiles(0x2f7a4c);
   M.tileGreenJ = tiles(0x2f7a4c, 0xd99a1a);
-  M.tileBlueJ = tiles(0x1f4f9a, 0xd99a1a);
-  M.glazeBlue = glaze(0x1f4f9a);
+  M.tileBlueJ = tiles(0x1a4080, 0xd99a1a);
+  // 方壶胜境（《四十景图》）：黄心绿边、黄心蓝边、紫心黄边、紫心绿边
+  M.tileYellowGJ = tiles(0xd99a1a, 0x2f7a4c);
+  M.tileYellowBJ = tiles(0xd99a1a, 0x1a4080);
+  M.tilePurpleYJ = tiles(0x553a4c, 0xd99a1a);
+  M.tilePurpleGJ = tiles(0x553a4c, 0x2f7a4c);
+  M.glazeBlue = glaze(0x1a4080);
   M.glazeYellow = glaze(0xd99a1a);
   M.glazeGreen = glaze(0x2f7a4c);
 
@@ -111,17 +116,17 @@ export function createMaterials() {
     detailScale: 0.5, bump: 0.07, mottle: 0.1, weather: 0.3, topDirt: 0, wall: { old: [1.2, 1.62, 1.72], base: [0.3, 0.22, 0.17] },
   });
   M.tileGrey = patchSurface(new THREE.MeshStandardMaterial({ color: 0x4b4f52, roughness: 0.8 }), {
-    detailScale: 2.0, bump: 0.6, mottle: 0.3, weather: 0.2,
+    detailScale: 2.0, bump: 0.16, mottle: 0.3, weather: 0.2,
   });
 
   // ---- 中式殿宇（圆明园中轴）----
   // 灰筒瓦：不上釉的布瓦，和西洋楼的琉璃瓦是两种东西
   M.tileGreyRoof = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5d6163, roughness: 0.86, vertexColors: true }), {
-    detailScale: 0.8, bump: 0.3, mottle: 0.26, weather: 0.3, streak: 0.5, topDirt: 0.2, uvMode: 'tile',
+    detailScale: 0.8, bump: 0.14, mottle: 0.26, weather: 0.3, streak: 0.5, topDirt: 0.2, uvMode: 'tile',
   });
   // 灰瓦绿剪边（月地云居：《四十景图》上屋面是灰的，檐口一道深绿）
   M.tileGreyGJ = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5d6163, roughness: 0.86, vertexColors: true }), {
-    detailScale: 0.8, bump: 0.3, mottle: 0.26, weather: 0.3, streak: 0.5, topDirt: 0.2, uvMode: 'tile', tileEdge: [0.36, 1.05, 0.62, 0.75],
+    detailScale: 0.8, bump: 0.14, mottle: 0.26, weather: 0.3, streak: 0.5, topDirt: 0.2, uvMode: 'tile', tileEdge: [0.36, 1.05, 0.62, 0.75],
   });
   // 黑琉璃瓦绿剪边（文源阁：仿天一阁，取"水克火"的意思）
   M.tileBlackGJ = patchSurface(new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.5, vertexColors: true }), {
@@ -192,9 +197,19 @@ export function createMaterials() {
     detailScale: 1.6, bump: 0.1, mottle: 0.18, weather: 0.3, topDirt: 0, streak: 0,
   });
 
-  // 檐下木构：朱红油饰
+  // 斗栱：青绿两色和里外的明暗写在顶点色里（geo/roof.js 的 dougongGeo）
+  M.dougongC = patchSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.66, vertexColors: true }), {
+    detailScale: 1.6, bump: 0.04, mottle: 0.14, weather: 0.25, topDirt: 0, streak: 0,
+  });
+
+  // 竞渡小龙舟的船身：各船一色（tint），画龙鳞
+  M.boatScale = patchSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }), {
+    detailScale: 1.6, bump: 0.05, mottle: 0.2, weather: 0.35, topDirt: 0, streak: 0, scales: true,
+  });
+
+  // 檐下木构：朱红油饰。木头外面包着地仗、刷着油，是平的，不能像抹灰那样起伏
   M.wood = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5a2019, roughness: 0.6 }), {
-    detailScale: 1.4, bump: 0.15, mottle: 0.12, weather: 0.4, topDirt: 0,
+    detailScale: 1.4, bump: 0.04, mottle: 0.12, weather: 0.4, topDirt: 0,
   });
 
   // 竹构：五竹亭的柱子、花格（竹子上了清漆的黄褐色；颜色是我定的，没有彩色的图像依据）
@@ -377,6 +392,10 @@ export function createMaterials() {
     detailScale: 0.5, bump: 0.05, mottle: 0.12, weather: 0.05, topDirt: 0.05, streak: 0.05,
   });
   M.paintGreen = glazePanel(0x2b6e45);
+  // 绿琉璃砖砌的墙面（安佑宫的槛墙、琉璃门的上身）：看得出一块块砖缝
+  M.glazeBrick = patchSurface(new THREE.MeshPhysicalMaterial({ color: 0x35604a, roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.25 }), {
+    detailScale: 0.5, bump: 0.12, mottle: 0.5, weather: 0.25, topDirt: 0.05, streak: 0.3, ashlar: [0.19, 0.38],
+  });
   M.paintBlue = glazePanel(0x24488a);
   M.paintPurple = glazePanel(0x5a3768);
   M.felt = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe6dfcd, roughness: 0.97 }), {

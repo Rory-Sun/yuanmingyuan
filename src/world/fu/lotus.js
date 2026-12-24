@@ -6,6 +6,7 @@ import { F } from './layout.js';
  * 今天的荷：方壶胜境那片湖湾里满是荷（夏季卫星影像上一片），福海沿岸几处也有。今天这一侧是深秋：
  * 浮在水上的、擎出水面的荷叶（叶面有一道道叶脉、浅色的叶心，不少焦了边、破了洞），倒伏的枯荷、莲蓬、折断的荷梗。
  * 荷叶一次绘制画完（四种叶面拼在一张贴图里，按实例挑），荷梗、莲蓬各一次。复原开始后沉下去（清代的画上这一带是开阔的水面）。
+ * 别的景区里盛时也种荷的几处（曲院风荷、濂溪乐处、廓然大公），复原后换成夏天的一片：叶子全绿、挺得高、开着花（lotusField 的 summer）。
  * 哪一片荷有多密、枯了几成，都是照"深秋的荷塘"的样子布的，不是哪一天的实况。
  */
 const inPoly = (pts, x, z) => {
@@ -216,8 +217,70 @@ export function makeLotus() {
   return lotusField(pts, F.waterY, rng);
 }
 
-/** 在给定的点位上铺一片深秋的荷（长春园也用）：pts = [[x, z], ...]，y0 = 水面高 */
-export function lotusField(pts, y0, rng) {
+/** 荷花：三圈花瓣（外圈张开、里圈拢着）围着一只嫩莲蓬。直径约 1，用的时候缩放；顶点色从瓣根的白到瓣尖的粉 */
+function flowerGeometry() {
+  const pos = [];
+  const col = [];
+  const idx = [];
+  const petal = (a, open, len, w, tip) => {
+    // 一瓣：沿长向三段，当中宽、两头收；往里弯成勺子
+    const o = pos.length / 3;
+    const rows = [[0, 0.25], [0.4, 1], [0.78, 0.78], [1, 0.06]];
+    for (const [t, k] of rows) {
+      const tilt = open * (0.55 + 0.45 * (1 - t)); // 越到瓣尖越往上拢
+      const r = 0.05 + Math.sin(tilt) * len * t;
+      const y = Math.cos(tilt) * len * t;
+      for (const s of [-1, 0, 1]) {
+        const side = s * w * k;
+        const cup = (1 - Math.abs(s)) * 0.045 * k; // 瓣心往外凹一点
+        const rr = r + cup;
+        pos.push(Math.cos(a) * rr - Math.sin(a) * side, y - cup * 0.4, Math.sin(a) * rr + Math.cos(a) * side);
+        const m = Math.min(1, 0.12 + tip * t ** 1.4);
+        col.push(1, 1 - 0.62 * m, 1 - 0.42 * m);
+      }
+    }
+    for (let r = 0; r < 3; r++) for (let s = 0; s < 2; s++) {
+      const p = o + r * 3 + s;
+      idx.push(p, p + 3, p + 1, p + 1, p + 3, p + 4);
+    }
+  };
+  for (let k = 0; k < 7; k++) petal((k / 7) * Math.PI * 2, 1.35, 0.5, 0.15, 0.75);
+  for (let k = 0; k < 6; k++) petal(((k + 0.5) / 6) * Math.PI * 2, 0.85, 0.48, 0.145, 0.9);
+  for (let k = 0; k < 5; k++) petal(((k + 0.2) / 5) * Math.PI * 2, 0.4, 0.4, 0.12, 1);
+  const o = pos.length / 3; // 莲蓬
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    pos.push(Math.cos(a) * 0.09, 0.17, Math.sin(a) * 0.09);
+    col.push(0.72, 0.62, 0.14);
+  }
+  for (let k = 1; k < 5; k++) idx.push(o, o + k + 1, o + k);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** 今天这一片：复原开始就沉下去 */
+export function sinkAutumn(mesh, p) {
+  const k = Math.min(1, Math.max(0, (p - 0.04) / 0.18));
+  mesh.visible = k < 1;
+  mesh.position.y = -1.6 * k;
+}
+/** 盛时这一片：从水里长上来 */
+export function riseSummer(mesh, p) {
+  const k = Math.min(1, Math.max(0, (p - 0.3) / 0.22));
+  mesh.visible = k > 0;
+  mesh.position.y = -1.9 * (1 - k);
+}
+
+/**
+ * 在给定的点位上铺一片荷（长春园等处也用）：pts = [[x, z], ...]，y0 = 水面高。
+ * 缺省是深秋的（今天）；summer = 盛时那一侧的夏天：叶子都绿着，开着花 —— 树是夏天的树，荷也得是夏天的荷。
+ * 花是粉红的：乾隆咏曲院风荷"红衣印波，长虹摇影"
+ */
+export function lotusField(pts, y0, rng, summer = false) {
   const up = new THREE.Vector3(0, 1, 0);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -240,7 +303,35 @@ export function lotusField(pts, y0, rng) {
   const yellowing = () => col.setHSL(rng.range(0.11, 0.18), rng.range(0.3, 0.5), rng.range(0.1, 0.2)).clone();
   const brown = () => col.setHSL(rng.range(0.06, 0.1), rng.range(0.25, 0.45), rng.range(0.08, 0.15)).clone();
   const stem = () => col.setHSL(rng.range(0.06, 0.12), rng.range(0.25, 0.4), rng.range(0.03, 0.06)).clone();
-  for (const [x, z] of pts) {
+  const flowers = []; // [位置, 朝向, 大小, 颜色]
+  const fresh = () => col.setHSL(rng.range(0.27, 0.345), rng.range(0.34, 0.5), rng.range(0.1, 0.2)).clone();
+  const freshStem = () => col.setHSL(rng.range(0.22, 0.3), 0.4, rng.range(0.05, 0.09)).clone();
+  for (const [x, z] of summer ? pts : []) {
+    const r = rng.next();
+    const a = rng.range(0, Math.PI * 2);
+    const s = rng.range(0.55, 1.35);
+    if (r < 0.46) {
+      e.set(rng.range(-0.05, 0.05), a, rng.range(-0.05, 0.05));
+      leaves.push([new THREE.Vector3(x, y0 + 0.02, z), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(s, s * 0.2, s), 0, fresh()]);
+    } else if (r < 0.91) {
+      // 擎叶：比秋天的高、挺，叶面斜得少
+      const top = stalk(x, z, rng.range(0.35, 1.3), rng.range(0, 0.12), rng.range(0, Math.PI * 2), freshStem());
+      qy.setFromAxisAngle(up, a);
+      e.set(rng.range(-0.32, 0.32), 0, rng.range(-0.32, 0.32));
+      qt.setFromEuler(e);
+      leaves.push([top.clone(), qt.clone().multiply(qy), new THREE.Vector3(s, s * rng.range(0.9, 1.4), s), 0, fresh()]);
+    } else {
+      // 花：高出叶面一头；三成是没开的（拢成一支），一成是白的
+      const top = stalk(x, z, rng.range(1.0, 1.65), rng.range(0, 0.1), rng.range(0, Math.PI * 2), freshStem());
+      const bud = rng.next() < 0.3;
+      const w = bud ? rng.range(0.13, 0.17) : rng.range(0.27, 0.38);
+      e.set(rng.range(-0.3, 0.3), a, rng.range(-0.3, 0.3));
+      const pale = rng.next() < 0.1;
+      col.setRGB(1, pale ? 1.7 : rng.range(0.82, 1.05), pale ? 1.35 : rng.range(0.86, 1.05));
+      flowers.push([top, new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(w, bud ? w * 2.1 : w, w), col.clone()]);
+    }
+  }
+  for (const [x, z] of summer ? [] : pts) {
     const r = rng.next();
     const a = rng.range(0, Math.PI * 2);
     const s = rng.range(0.55, 1.4);
@@ -313,7 +404,7 @@ export function lotusField(pts, y0, rng) {
     return mesh;
   };
   const lmesh = leafMesh(leaves.filter((l) => l[3] !== 3), leafGeometry());
-  const dmesh = leafMesh(leaves.filter((l) => l[3] === 3), leafGeometry(1));
+  const dead = leaves.filter((l) => l[3] === 3);
 
   // ---- 荷梗（细的五棱柱，从水下斜着伸上来）----
   const sg = new THREE.CylinderGeometry(0.008, 0.013, 1, 5, 1, true).translate(0, 0.5, 0);
@@ -338,8 +429,20 @@ export function lotusField(pts, y0, rng) {
   pmesh.computeBoundingSphere();
 
   const g = new THREE.Group();
-  g.add(lmesh, dmesh, smesh, pmesh);
-  g.userData.counts = { leaves: leaves.length, stalks: stalks.length, pods: pods.length };
+  g.add(lmesh, smesh);
+  if (dead.length) g.add(leafMesh(dead, leafGeometry(1)));
+  if (pods.length) g.add(pmesh);
+  if (flowers.length) {
+    const fmesh = new THREE.InstancedMesh(flowerGeometry(), new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }), flowers.length);
+    flowers.forEach(([p, qq, s, c], i) => {
+      fmesh.setMatrixAt(i, m.compose(p, qq, s));
+      fmesh.setColorAt(i, c);
+    });
+    fmesh.receiveShadow = true;
+    fmesh.computeBoundingSphere();
+    g.add(fmesh);
+  }
+  g.userData.counts = { leaves: leaves.length, stalks: stalks.length, pods: pods.length, flowers: flowers.length };
   return g;
 }
 
@@ -350,9 +453,6 @@ export const lotus = {
     group.add(this.mesh);
   },
   setProgress(p) {
-    if (!this.mesh) return;
-    const k = Math.min(1, Math.max(0, (p - 0.04) / 0.18));
-    this.mesh.visible = k < 1;
-    this.mesh.position.y = -1.6 * k;
+    if (this.mesh) sinkAutumn(this.mesh, p);
   },
 };

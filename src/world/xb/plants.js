@@ -112,7 +112,10 @@ export function plantXb(add, ground) {
   fixed = true;
   // ---- 盛时按位置种的松柏 ----
   const r4 = new RNG(9104);
-  for (const [x, z, kind] of XB_PINES) put(kind || 'pine', x, z, r4.range(7, 10), [0, 1], r4, 0, false, true);
+  for (const [x, z, kind, h] of XB_PINES) {
+    const h0 = r4.range(7, 10);
+    put(kind || 'pine', x, z, h || h0, [0, 1], r4, 0, false, true);
+  }
   // ---- 武陵春色溪边点名栽几组柳（桃红柳绿：位置是我定的，没有记录）----
   const r6 = new RNG(9106);
   for (const [x, z] of [[-1655, 617], [-1660, 603], [-1662, 584], [-1663, 571], [-1654, 541], [-1651, 527], [-1653, 505], [-1620, 512], [-1619, 531], [-1622, 548]]) put('willow1', x + r6.range(-0.5, 0.5), z + r6.range(-0.5, 0.5), r6.range(8, 12), [0, 1], r6, 0.5, false, true);

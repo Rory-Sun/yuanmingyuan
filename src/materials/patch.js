@@ -343,14 +343,15 @@ yGloss = 0.0;
   float tOn = step( 0.0, vYUv2.y );
   float tV = vYUv2.y / 0.3;
   float tF = fract( tV );
-  vec2 tId = vec2( floor( vYUv2.x ), floor( tV ) );
-  float tH = yHash( tId );
-  float tH2 = yHash( tId + 31.7 );
-  diffuseColor.rgb *= mix( 1.0, 0.76 + 0.48 * tH, tOn ) * mix( vec3( 0.9, 0.97, 1.1 ), vec3( 1.1, 1.03, 0.84 ), tH2 );
-  float tW = fwidth( tV );
-  float tJoint = ( 1.0 - smoothstep( 0.0, 0.07 + tW, tF ) ) * tOn / ( 1.0 + tW * 5.0 );
-  diffuseColor.rgb *= ( 1.0 - 0.55 * tJoint ) * mix( 1.0, 0.88 + 0.24 * tF, tOn );
   float tA = fract( vYUv2.x );
+  float tBar = 1.0 - smoothstep( 0.2, 0.26, abs( tA - 0.5 ) ); // 筒瓦：接缝是一道细线，一垄顺下来是连着的；板瓦一片压一片，才看得出一级一级
+  vec2 tId = vec2( abs( tA - 0.5 ) < 0.23 ? floor( vYUv2.x ) : floor( vYUv2.x + 0.5 ) + 0.5, floor( tV ) );
+  float tH = mix( yHash( tId ), 0.5, 0.45 * tBar );
+  float tH2 = mix( yHash( tId + 31.7 ), 0.5, 0.45 * tBar );
+  diffuseColor.rgb *= mix( 1.0, 0.83 + 0.34 * tH, tOn ) * mix( vec3( 0.9, 0.97, 1.1 ), vec3( 1.1, 1.03, 0.84 ), tH2 );
+  float tW = fwidth( tV );
+  float tJoint = ( 1.0 - smoothstep( 0.0, mix( 0.08, 0.035, tBar ) + tW, tF ) ) * tOn / ( 1.0 + tW * 5.0 );
+  diffuseColor.rgb *= ( 1.0 - mix( 0.55, 0.36, tBar ) * tJoint ) * mix( 1.0, 0.88 + 0.24 * tF, tOn * mix( 1.0, 0.3, tBar ) );
   float tTrough = 1.0 - smoothstep( 0.02, 0.3, min( tA, 1.0 - tA ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.46, 0.44, 0.38 ), tTrough * ( 0.3 + 0.6 * yMac ) );
   yGloss = - ( tH - 0.5 ) * 0.3 - tTrough * 0.3;
@@ -358,6 +359,20 @@ yGloss = 0.0;
   // 剪边：檐口几垄换一种颜色的琉璃（绿瓦黄边、蓝瓦黄边）。uYTileEdge.rgb = 边色 / 本色，w = 沿坡多宽
   diffuseColor.rgb *= mix( vec3( 1.0 ), uYTileEdge.rgb, step( -0.5, vYUv2.y ) * ( 1.0 - step( uYTileEdge.w, vYUv2.y ) ) ); // 连檐口的滴水、瓦当（v < 0）
 #endif
+}
+#endif
+#ifdef Y_SCALES
+{
+  // 龙鳞：一排排错开半格的圆片，尖朝下，边上一道贴金的线（龙舟的船身和龙颈都是竖着的面，按局部的 x、y 铺）
+  vec2 cQ = vYLocalPos.xy / vec2( 0.26, 0.13 );
+  cQ.x += 0.5 * mod( floor( cQ.y ), 2.0 );
+  float cL = length( vec2( ( fract( cQ.x ) - 0.5 ) * 2.0, 1.0 - fract( cQ.y ) ) );
+  float cW = fwidth( cQ.y ) * 1.2;
+  float cFar = smoothstep( 0.2, 0.7, cW );
+  float cIn = 1.0 - smoothstep( 1.0 - cW, 1.0 + cW, cL );
+  diffuseColor.rgb *= mix( mix( 0.55, 0.62 + 0.55 * cL * cL, cIn ), 0.82, cFar );
+  float cRim = ( 1.0 - smoothstep( 0.05, 0.05 + cW, abs( cL - 0.94 ) ) ) * ( 1.0 - cFar );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.28, 0.07 ), cRim * 0.75 );
 }
 #endif
 #ifdef Y_SOFFIT
@@ -371,12 +386,23 @@ yGloss = 0.0;
   float sRaf = ( 1.0 - smoothstep( sHalf - sW, sHalf + sW, abs( sF ) ) );
   float sRound = mix( sqrt( max( 0.0, 1.0 - sF * sF / 0.3 ) ), 0.9, sFly );
   vec3 sCol = mix( vec3( 0.09, 0.34, 0.25 ), vec3( 0.09, 0.2, 0.5 ), sFly );
-  sCol = mix( sCol, vec3( 0.55, 0.42, 0.13 ), step( sV, 0.06 ) * step( abs( sF ), 0.34 ) ); // 椽头贴金
   sCol *= 1.0 - 0.45 * smoothstep( 0.4, 0.46, sV ) * ( 1.0 - smoothstep( 0.46, 0.56, sV ) ); // 飞椽压着檐椽的那道影
   vec3 sBoard = vec3( 0.36, 0.08, 0.05 );
   vec3 sPat = mix( sBoard, sCol * ( 0.45 + 0.65 * sRound ), sRaf );
   // 远了椽子细过一个像素：换成平均色，免得起摩尔纹
   sPat = mix( sPat, mix( sBoard, sCol, 0.55 ), smoothstep( 0.5, 1.6, sW ) );
+  if ( sV < -0.5 ) {
+    // 檐口朝外的一条（v 从 -2 到 -1）：下面一排飞椽头，绿地、金边、当中一朵贴金的花；上面压着一道红的连檐；椽头之间是暗的
+    float sT = sV + 2.0;
+    float sTw = fwidth( sV );
+    vec2 sQ = vec2( abs( sF ) / 0.56, abs( sT / 0.31 - 1.0 ) ); // 椽头里 0（正中）→ 1（边）
+    float sIn = ( 1.0 - smoothstep( 1.0 - sW, 1.0 + sW, sQ.x ) ) * ( 1.0 - smoothstep( 1.0 - sTw * 3.0, 1.0 + sTw * 3.0, sQ.y ) );
+    float sRim = smoothstep( 0.7, 0.8, max( sQ.x, sQ.y ) );
+    float sDot = 1.0 - smoothstep( 0.26, 0.36, length( sQ ) );
+    vec3 sEnd = mix( vec3( 0.05, 0.24, 0.15 ), vec3( 0.44, 0.3, 0.07 ), max( sRim, sDot ) );
+    vec3 sGap = mix( vec3( 0.05, 0.016, 0.012 ), vec3( 0.27, 0.05, 0.035 ), smoothstep( 0.6, 0.66, sT ) );
+    sPat = mix( mix( sGap, sEnd, sIn ), vec3( 0.13, 0.12, 0.06 ), smoothstep( 0.35, 1.1, sW ) );
+  }
   diffuseColor.rgb = sPat * ( 0.75 + 0.5 * yDet.b );
 }
 #endif
@@ -654,6 +680,7 @@ export function patchSurface(mat, opts = {}) {
     uniforms.uYWallB = { value: new THREE.Vector3(...o.wall.base) };
   }
   if (o.rock) mat.defines = { ...(mat.defines || {}), Y_ROCK: 1 };
+  if (o.scales) mat.defines = { ...(mat.defines || {}), Y_SCALES: 1 };
   if (o.ashlar) {
     mat.defines = { ...(mat.defines || {}), Y_ASHLAR: 1 };
     uniforms.uYAshlar = { value: new THREE.Vector2(...o.ashlar) };
@@ -679,7 +706,7 @@ export function patchSurface(mat, opts = {}) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
   };
-  mat.customProgramCacheKey = () => 'ymy-surface-4' + (o.wall ? '-wall' : '') + (o.rice ? '-rice' : '') + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.rock ? '-rock' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '') + (o.tileEdge ? '-edge' : '');
+  mat.customProgramCacheKey = () => 'ymy-surface-4' + (o.wall ? '-wall' : '') + (o.rice ? '-rice' : '') + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.rock ? '-rock' : '') + (o.scales ? '-scales' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '') + (o.tileEdge ? '-edge' : '');
   return mat;
 }
 

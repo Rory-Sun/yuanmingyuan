@@ -1,6 +1,7 @@
 import { balustrade } from '../jz/hall.js';
+import { latticePanel } from '../../geo/croof.js';
 import { RNG } from '../../lib/rng.js';
-import { lotusField } from '../fu/lotus.js';
+import { lotusField, riseSummer, sinkAutumn } from '../fu/lotus.js';
 import { N, grid, XN_THEN, XN_NOW } from './layout.js';
 import { yard, ringWall, quad } from '../xb/kit.js';
 
@@ -85,10 +86,19 @@ export const lianxi = {
           q.box(12.2, 0.4, 8.6, { mat: 'stone', ...g });
           q.box(11, 3.5, 7.4, { y: 0.4, mat: 'whitewash', ...g });
           q.box(11.6, 0.26, 8, { y: 3.9, mat: 'stone', ...g });
-          q.box(1.6, 2.3, 0.12, { y: 0.4, z: 3.72, mat: 'wood', ...g, noShadow: true });
-          for (const x of [-3.4, 3.4]) q.box(1.5, 1.2, 0.1, { x, y: 1.5, z: 3.72, mat: 'lattice', ...g, noShadow: true });
+          q.box(11.04, 0.8, 7.44, { y: 0.4, mat: 'brick', ...g });
+          // 门窗：红框里装棂格
+          const open = (x, y, w, h, n, kind) => {
+            q.box(w + 0.24, h + 0.12, 0.14, { x, y, z: 3.7, mat: 'wood', ...g, noShadow: true });
+            q.box(w, h, 0.04, { x, y: y + 0.02, z: 3.76, mat: 'glass', ...g, noShadow: true });
+            q.add(pieces.geo(`xnlx-lat-${n}-${h}-${kind}`, () => latticePanel(1, h, n, kind, 1)), { x, y: y + 0.02, z: 3.79, sx: w, mat: 'lattice', group: 'xnlx', noShadow: true });
+          };
+          open(0, 0.4, 1.6, 2.3, 2, 0);
+          for (const x of [-3.4, 3.4]) open(x, 1.5, 1.6, 1.3, 2, 1);
           q.at({ y: 4.16 }, (r) => balustrade(r, 11, 7.4, { group: 'xnlx', h: 0.95 }));
         });
+        // 盛时台面墁砖，四周留一圈阶条石
+        for (const [u0, v0, u1, v1] of FOUND) c.box(u1 - u0 - 1, 0.03, v1 - v0 - 1, { x: (u0 + u1) / 2, y: 0.305, z: (v0 + v1) / 2, mat: 'floorBrick', group: 'xnlx', plain: true, noShadow: true });
         // 今天的台基只剩一圈外廓，里面是土（影像上是这个样子）：石台里填一层土，复原时沉下去
         for (const [u0, v0, u1, v1] of FOUND) c.box(u1 - u0 - 1.4, 0.8, v1 - v0 - 1.4, { x: (u0 + u1) / 2, y: -0.36, z: (v0 + v1) / 2, mat: 'earth', group: 'xnlx-now', fate: 'rubble', plain: true, noShadow: true });
         // 水廊和水榭底下的石台（立在水里；今天这一圈是近年修的平台，这里两个时代都留着石台）
@@ -117,7 +127,7 @@ export const lianxi = {
       wall: { mat: 'redwall', h: 2.6 },
     });
   },
-  // 满湖的荷（"苑中菡萏甚多，此處特盛"；今天夏季影像上岛的西、南、东三面也铺满荷叶）：用福海那套深秋的枯荷，两个时代都在
+  // 满湖的荷（"苑中菡萏甚多，此處特盛"；今天夏季影像上岛的西、南、东三面也铺满荷叶）：两个时代都在，今天是深秋的，盛时是夏天开着花的
   attach(group, ground) {
     const rng = new RNG(8117);
     const pts = [];
@@ -135,6 +145,13 @@ export const lianxi = {
       pts.push([x, z]);
     }
     this.mesh = lotusField(pts, N.waterY, rng);
-    group.add(this.mesh);
+    this.summer = lotusField(pts, N.waterY, new RNG(8127), true);
+    this.summer.visible = false;
+    group.add(this.mesh, this.summer);
+  },
+  setProgress(p) {
+    if (!this.mesh) return;
+    sinkAutumn(this.mesh, p);
+    riseSummer(this.summer, p);
   },
 };

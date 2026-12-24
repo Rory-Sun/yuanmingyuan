@@ -79,7 +79,7 @@ export const shewei = {
   },
   build(pieces) {
     yard(pieces, {
-      name: 'swsc', seed: 9101, origin: [O.x, O.z], region: 'swSc', tilt: W.tilt, phase: [0.2, 0.6],
+      name: 'swsc', seed: 9101, origin: [O.x, O.z], region: 'swSc', tilt: W.tilt, phase: [0.2, 0.6], paint: 'xuan',
       houses: HOUSES,
       extra(c) {
         const g = { group: 'swscl', plain: true };
@@ -119,10 +119,10 @@ export const shewei = {
         // ---- 多宝阁：南门城台上的城楼，三间，红柱灰瓦（照画是单层）----
         c.at({ x: 0, y: H, z: HL }, (q) => hall(q, pieces, {
           group: 'swsc', bays: [3.4, 4.0, 3.4], deep: [1.4, 4.2, 1.4], colH: 3.4, roof: 'xieshan', porch: 'sn', doors: [1], backDoors: [1],
-          plinth: 0.25, out: 0.5, rows: 5, tile: 0.46, paint: 'su', lattice: 1, over: 1.1, stairs: [],
+          plinth: 0.25, out: 0.5, rows: 5, tile: 0.46, paint: 'xuan', lattice: 1, over: 1.1, stairs: [],
         }));
         // ---- 最胜阁：北面城台上的两层小阁 ----
-        c.at({ y: H, z: -HL }, (q) => twoStorey(q, pieces, 0, 0, { group: 'swsc', bays: [3.2, 3.8, 3.2], deep: [1.2, 4.0, 1.2], colH: 3.1, plinth: 0.2, lattice: 1, stairs: [] }));
+        c.at({ y: H, z: -HL }, (q) => twoStorey(q, pieces, 0, 0, { group: 'swsc', paint: 'xuan', bays: [3.2, 3.8, 3.2], deep: [1.2, 4.0, 1.2], colH: 3.1, plinth: 0.2, lattice: 1, stairs: [] }));
         // 城门里上城的马道（贴着南墙里侧，东西各一道）
         for (const s of [-1, 1]) {
           for (let i = 0; i < 10; i++) c.box(1.9, (H / 10) * (i + 1), 2.2, { x: s * (27 - i * 1.9), z: HL - T / 2 - 1.1, ...brick, noShadow: i < 9 });

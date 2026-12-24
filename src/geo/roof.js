@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { extrudeOutline, lathe, merge, strip, xf } from './kit.js';
 import { mirrorX } from './classical.js';
+import { DRIP, jointSkew, rib, tileRun } from './croof.js';
 
 /**
  * 中式琉璃瓦屋顶（矩形平面）。西洋楼"中西合璧"最直观的地方，就是巴洛克石墙上扣着这样的屋顶。
@@ -14,9 +16,10 @@ import { mirrorX } from './classical.js';
  *   · 翼角的起翘、出翘按到屋角的距离三次方衰减，并沿坡向上按平方消失 —— 翘角是檐口的事；
  *     因为只依赖平面位置，相邻两坡在垂脊处天然吻合；
  *   · 瓦垄是真实几何：每垄一道半圆筒瓦，垄与垄平行，在垂脊处被斜切；檐口垂下一道勾头滴水。
+ *   rafters     true = 檐底跟着屋面往里往上走、檐口竖着一排椽头（中式殿宇）；缺省是往里往下收到墙面（西洋楼）
  * 返回 { tiles, hips, ridge, soffit }，分别挂不同材质。
  */
-export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare = null, sag = 0.13, tile = 0.34, rows = 9, lip = 0.11, seed = 1, orn = 1 }) {
+export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare = null, sag = 0.13, tile = 0.34, rows = 9, lip = 0.11, seed = 1, orn = 1, rafters = false, soffitIn = 1.5 }) {
   const hw = w / 2;
   const hd = d / 2;
   const tw = topW / 2;
@@ -42,10 +45,6 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
     return out.set(px + Math.sign(px) * fl, rise * prof(t) + CURL * k, pz + Math.sign(pz) * fl);
   };
 
-  // 一垄瓦的横剖面：[横向位置(占垄宽比例), 高度系数, 明暗]
-  const PROFILE = [
-    [0.0, 0.0, 0.66], [0.28, 0.0, 0.7], [0.37, 0.6, 0.9], [0.5, 1.0, 1.0], [0.63, 0.6, 0.9], [0.72, 0.0, 0.7],
-  ];
   let rs = seed * 7919 + 13;
   const rnd = () => {
     rs = (rs * 16807) % 2147483647;
@@ -60,12 +59,9 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
     const otherRun = axis === 0 ? runX : runZ;
     const nCols = Math.max(2, Math.round((half * 2) / tile));
     const tileW = (half * 2) / nCols;
-    const across = [];
-    for (let c = 0; c < nCols; c++) {
-      const tint = 0.9 + rnd() * 0.16;
-      for (const p of PROFILE) across.push([-half + (c + p[0]) * tileW, p[1] * TILE_H, p[2] * tint]);
-    }
-    across.push([half, 0, 0.68]);
+    const tints = [];
+    const across = tileRun(nCols, half, tileW, TILE_H, () => tints[tints.push(0.9 + rnd() * 0.16) - 1]);
+    const skew = jointSkew(rise / run);
     const nA = across.length;
     const nR = rows + 2; // 多一排：檐口的勾头滴水
     const pos = new Float32Array(nA * nR * 3);
@@ -86,7 +82,7 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
         const shade = across[i][2] * (r === 0 ? 0.8 : 0.9 + 0.1 * (rr / rows));
         col[o] = col[o + 1] = col[o + 2] = shade;
         uvs[(i * nR + r) * 2] = (c + half) / tileW;
-        uvs[(i * nR + r) * 2 + 1] = r === 0 ? -0.12 : e * 1.12;
+        uvs[(i * nR + r) * 2 + 1] = r === 0 ? -0.12 : (e + across[i][1] * skew) * 1.12;
       }
     }
     const idx = [];
@@ -106,7 +102,7 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
     // 法线应朝上：朝下就翻转绕序
     const nrm = g.attributes.normal;
     let sy = 0;
-    for (let i = 0; i < nrm.count; i += 7) sy += nrm.getY(i);
+    for (let i = 0; i < nrm.count; i++) sy += nrm.getY(i); // 全部加起来：一垄正好七排时隔七个取一个，取到的全是檐口那排竖着的面，整坡会朝向反掉
     if (sy < 0) {
       for (let i = 0; i < idx.length; i += 3) {
         const t = idx[i + 1];
@@ -140,19 +136,20 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
       }
     };
     for (let c = 0; c < nCols; c++) {
-      const tint = across[c * PROFILE.length + 3][2];
+      const tint = tints[c];
       const p = eave(-half + (c + 0.5) * tileW);
       const R = tileW * 0.25;
       const cy = TILE_H * 0.3 - lip * 0.5;
       const ctr = at(p, 0, cy, 0.03);
-      for (let k = 0; k < 8; k++) {
-        const a0 = (k / 8) * Math.PI * 2;
-        const a1 = ((k + 1) / 8) * Math.PI * 2;
+      for (let k = 0; k < 20; k++) {
+        const a0 = (k / 20) * Math.PI * 2;
+        const a1 = ((k + 1) / 20) * Math.PI * 2;
         tri(ctr, at(p, Math.cos(a0) * R, cy + Math.sin(a0) * R, 0.03), at(p, Math.cos(a1) * R, cy + Math.sin(a1) * R, 0.03), tint * 1.06, c + 0.5);
       }
       if (c > 0) {
         const q = eave(-half + c * tileW);
-        tri(at(q, -tileW * 0.27, -lip * 0.85, 0.012), at(q, tileW * 0.27, -lip * 0.85, 0.012), at(q, 0, -lip * 0.85 - 0.14, 0.012), tint * 0.8, c);
+        const e = DRIP.map(([s, dy]) => at(q, tileW * s, -lip * 0.85 + dy, 0.012));
+        for (const k of [1, 2, 3]) tri(e[0], e[k], e[k + 1], tint * 0.8, c);
       }
     }
     const og = new THREE.BufferGeometry();
@@ -180,13 +177,7 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
         pts.push(new THREE.Vector3(p.x, p.y + 0.1, p.z));
       }
       const curve = new THREE.CatmullRomCurve3(pts);
-      const tube = new THREE.TubeGeometry(curve, 16, 0.14 * orn, 6, false);
-      hipParts.push(tube);
-      // 脊端的套兽 / 仙人
-      const tip = new THREE.SphereGeometry(0.19 * orn, 8, 6);
-      tip.scale(1, 1.25, 1);
-      tip.translate(pts[0].x, pts[0].y + 0.16 * orn, pts[0].z);
-      hipParts.push(tip);
+      hipParts.push(rib(curve.getPoints(12), 1.1 * orn));
       const len = curve.getLength();
       const beasts = Math.min(5, Math.max(2, Math.floor(len / 1.3)));
       for (let k = 0; k < beasts; k++) {
@@ -226,7 +217,7 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
 
   // 檐底：自檐口向内收到墙面的一圈底板。uv：u = 沿檐口的米数，v = 0（檐口）→ 1（墙根）——
   // 着色器按它画出一根根椽子和椽子之间的望板
-  const over = Math.min(runX, runZ, 1.5);
+  const over = Math.min(runX, runZ, soffitIn); // 要收到墙面以里，不然从转角斜看能看穿
   const seg = 14;
   const sPos = [];
   const sUv = [];
@@ -234,7 +225,13 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
     const half = axis === 0 ? hw : hd;
     const P = (c, inset) => {
       const p = axis === 0 ? surf(c, sgn * hd) : surf(sgn * hw, c);
-      const q = [p.x, p.y - lip - 0.04, p.z];
+      if (inset === 2) return axis === 0 ? [p.x, p.y - lip + 0.07, p.z - sgn * 0.02] : [p.x - sgn * 0.02, p.y - lip + 0.07, p.z]; // 瓦口：堵住筒瓦底下那一条缝
+      const q = [p.x, p.y - lip - (rafters ? 0.17 : 0.04), p.z];
+      if (inset && rafters) {
+        const ci = Math.max(over - half, Math.min(half - over, c));
+        const r = axis === 0 ? surf(ci, sgn * (hd - over)) : surf(sgn * (hw - over), ci);
+        return [r.x, r.y - 0.2, r.z];
+      }
       if (inset) {
         if (axis === 0) q[2] -= sgn * over;
         else q[0] -= sgn * over;
@@ -249,6 +246,15 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
       const b = [P(c1, false), [c1 + half, 0]];
       const c = [P(c1, true), [c1 + half, 1]];
       const e = [P(c0, true), [c0 + half, 1]];
+      // 檐口一条竖着的瓦口板，朝外
+      const [u0, u1] = [P(c0, 2), P(c1, 2)];
+      const [b0, b1, t0, t1] = [[a[1][0], -2], [b[1][0], -2], [a[1][0], -1], [b[1][0], -1]]; // 竖着的面单给一段 uv：画椽头
+      const vert = [[a[0], b0], [b[0], b1], [u1, t1], [a[0], b0], [u1, t1], [u0, t0]];
+      const flip = axis === 0 ? sgn < 0 : sgn > 0; // 沿 +x 走、朝 +z 是正绕；沿 +z 走、朝 +x 是反绕
+      for (const k of flip ? [0, 2, 1, 3, 5, 4] : [0, 1, 2, 3, 4, 5]) {
+        sPos.push(...vert[k][0]);
+        sUv.push(...vert[k][1]);
+      }
       for (const t of [[a, b, c], [a, c, e]]) {
         // 檐底朝下：按法线决定绕序
         const [p0, p1, p2] = t.map((v) => v[0]);
@@ -306,25 +312,73 @@ function mergeKeepColor(list) {
 export { strip };
 
 /**
- * 一攒斗栱（简化的三踩）：坐斗上出一道横栱、一道外挑的翘，栱上托三个升，翘头再托一道外拽栱。
- * 原点在墙面、底面中心，向 +z 出挑约半米，高约 0.36 米。
+ * 一攒五踩斗栱（单翘单昂）：坐斗上一层层横栱往外挑，每层栱头托着小斗，当中伸出翘、昂和耍头。中式殿宇檐下用。
+ * 原点在檐柱中线、平板枋面上，朝 +z 挑出两跳（到挑檐桁 0.45 米），高 0.6 米；尺寸按斗口七厘米半的比例。
+ * 青绿两色：栱翘一色、斗升一色，相邻两攒对调（swap）。越往里越暗 —— 写在顶点色里，檐底深处本来就晒不到光
  */
-export function bracketGeo() {
-  const box = (w, h, d, x, y, z) => {
+export function dougongGeo(swap = false) {
+  const QING = [0.055, 0.13, 0.4];
+  const LV = [0.045, 0.25, 0.15];
+  const [arm, dou] = swap ? [LV, QING] : [QING, LV];
+  const parts = [];
+  const put = (g, c) => {
+    const f = strip(g);
+    const p = f.attributes.position;
+    const nr = f.attributes.normal;
+    const col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const out = Math.min(1, Math.max(0, (p.getZ(i) + 0.02) / 0.42));
+      const k = (0.34 + 0.66 * out) * (nr.getY(i) < -0.5 ? 0.72 : 1);
+      for (let j = 0; j < 3; j++) col[i * 3 + j] = c[j] * k;
+    }
+    f.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    parts.push(f);
+  };
+  const box = (w, h, d, x, y, z, c) => {
     const g = new THREE.BoxGeometry(w, h, d);
     g.translate(x, y + h / 2, z);
-    return g;
+    put(g, c);
   };
-  const parts = [
-    box(0.2, 0.12, 0.2, 0, 0, 0.1), // 坐斗
-    box(0.58, 0.09, 0.1, 0, 0.12, 0.08), // 正心栱
-    box(0.1, 0.09, 0.52, 0, 0.12, 0.26), // 翘
-    box(0.52, 0.08, 0.09, 0, 0.21, 0.47), // 外拽栱
-    box(0.1, 0.07, 0.16, 0, 0.29, 0.5), // 耍头
-  ];
-  for (const x of [-0.23, 0, 0.23]) parts.push(box(0.11, 0.08, 0.11, x, 0.21, 0.08)); // 三个升
-  for (const x of [-0.2, 0.2]) parts.push(box(0.1, 0.07, 0.1, x, 0.29, 0.47));
-  return merge(parts);
+  // 横栱：两头往上收圆（卷杀），两头和正中各托一个小斗
+  const gong = (L, y, z, mid = false) => {
+    const h = 0.105;
+    const g = extrudeOutline([[-L / 2, h * 0.5], [-L / 2 + 0.035, h * 0.15], [-L / 2 + 0.09, 0], [L / 2 - 0.09, 0], [L / 2 - 0.035, h * 0.15], [L / 2, h * 0.5], [L / 2, h], [-L / 2, h]], 0.09);
+    g.translate(0, y, z);
+    put(g, arm);
+    for (const x of mid ? [-1, 0, 1] : [-1, 1]) box(0.105, 0.05, 0.115, x * (L / 2 - 0.05), y + h, z, dou);
+  };
+  // 往外挑的构件：侧面轮廓 [出挑, 高]
+  const chu = (pts, w = 0.08) => {
+    const g = extrudeOutline(pts.map(([z, y]) => [-z, y]), w);
+    g.rotateY(Math.PI / 2);
+    put(g, arm);
+  };
+  box(0.23, 0.09, 0.23, 0, 0.06, 0, dou); // 坐斗：上面斗耳，下面收进去的斗底
+  box(0.17, 0.06, 0.17, 0, 0, 0, dou);
+  gong(0.46, 0.15, 0); // 正心瓜栱
+  chu([[-0.04, 0.15], [0.2, 0.15], [0.27, 0.18], [0.3, 0.21], [0.3, 0.255], [-0.04, 0.255]]); // 翘
+  box(0.13, 0.05, 0.11, 0, 0.255, 0.225, dou); // 翘头上的十八斗
+  gong(0.7, 0.3, 0); // 正心万栱
+  gong(0.46, 0.3, 0.225); // 外拽瓜栱
+  chu([[-0.04, 0.3], [0.4, 0.3], [0.62, 0.2], [0.7, 0.19], [0.7, 0.23], [0.56, 0.34], [0.5, 0.405], [-0.04, 0.405]]); // 昂：头往下斜着探出去
+  box(0.13, 0.05, 0.11, 0, 0.405, 0.45, dou);
+  gong(0.7, 0.45, 0.225); // 外拽万栱
+  gong(0.54, 0.45, 0.45, true); // 厢栱，托着挑檐桁
+  chu([[-0.04, 0.45], [0.58, 0.45], [0.62, 0.49], [0.58, 0.53], [0.56, 0.555], [-0.04, 0.555]]); // 耍头
+  return mergeGeometries(parts, false);
+}
+
+/** 一圈五踩斗栱（西洋石墙上戴中式屋顶的几座楼）：矩形半宽 hx、hz，每边 nx、nz 攒，从 y 起高 h；相邻两攒青绿对调 */
+export function bracketRing(b, G, hx, hz, y, nx, nz, h = 0.42) {
+  const g = [G('jz-dougong-0', () => dougongGeo(false)), G('jz-dougong-1', () => dougongGeo(true))];
+  for (const [n, half, off, turn] of [[nx, hx, hz, 0], [nz, hz, hx, Math.PI / 2]]) {
+    const s = Math.min(1, ((2 * half) / n) * 1.3); // 一攒宽七十厘米，排得密就按比例收小
+    for (let k = 0; k < n; k++) for (const e of [0, 1]) {
+      const [t, ry] = [-half + ((k + 0.5) * 2 * half) / n, turn + e * Math.PI];
+      const o = e ? -off : off;
+      b.add(g[k % 2], { ...(turn ? { x: o, z: t } : { x: t, z: o }), y, ry, sx: s, sz: s, sy: h / 0.6, mat: 'dougongC', fate: 'pop' });
+    }
+  }
 }
 
 /**

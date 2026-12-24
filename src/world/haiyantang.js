@@ -7,7 +7,7 @@ import { carvedCartouche, carvedFrieze, carvedPilaster } from '../geo/carved.js'
 import { mergeR, panel as panelR, plain as plainR } from '../geo/reliefgeo.js';
 import { dragonFish } from '../geo/dragonfish.js';
 import { interiorKit } from './interior.js';
-import { bracketGeo, paintedBand, tiledRoof } from '../geo/roof.js';
+import { bracketRing, paintedBand, tiledRoof } from '../geo/roof.js';
 import { archGlassGeo, archSurroundGeo, balustrade, muntinGeo, pilasterGeo, yawOf } from './parts.js';
 import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP } from '../geo/statues.js';
 
@@ -499,30 +499,18 @@ export function buildHaiyantang(pieces, scene, materials) {
       });
     }
     // 端亭：再起一层矮墙，上覆庑殿顶
-    const endRoof = tiledRoof({ w: H.d + 2.6 + 2.4, d: EW + 2.6, topW: H.d + 2.6 - 6.4, topD: 0, rise: 3.0, tile: 0.48, rows: 5, seed: 23 });
+    const endRoof = tiledRoof({ w: H.d + 2.6 + 2.4, d: EW + 2.6, topW: H.d + 2.6 - 6.4, topD: 0, rise: 3.0, tile: 0.48, rows: 5, seed: 23, soffitIn: 1.7 });
     const QT = Math.PI / 2; // 屋脊顺着进深
     const gEndT = G('hyt-end-tiles', () => endRoof.tiles);
     const gEndH = G('hyt-end-hips', () => endRoof.hips);
     const gEndS = G('hyt-end-soffit', () => endRoof.soffit);
-    const gBracket = G('dougong', bracketGeo);
-    const QING = new THREE.Color(0.07, 0.15, 0.42);
-    const LV = new THREE.Color(0.06, 0.3, 0.2);
-    const ring = (bb, hx, hz, y, nx, nz) => {
-      for (let k = 0; k < nx; k++) {
-        const x = -hx + ((k + 0.5) * 2 * hx) / nx;
-        for (const sz of [-1, 1]) bb.add(gBracket, { x, y, z: sz * hz, ry: sz > 0 ? 0 : Math.PI, sy: 0.55, mat: 'dougong', tint: k % 2 ? QING : LV, fate: 'pop' });
-      }
-      for (let k = 0; k < nz; k++) {
-        const z = -hz + ((k + 0.5) * 2 * hz) / nz;
-        for (const sx of [-1, 1]) bb.add(gBracket, { x: sx * hx, y, z, ry: (sx * Math.PI) / 2, sy: 0.55, mat: 'dougong', tint: k % 2 ? LV : QING, fate: 'pop' });
-      }
-    };
     const endD = H.d + 2.6;
     for (const s of [-1, 1]) {
       b.at({ x: s * (W / 2 - EW / 2), y: roofY, z: (EZ - HD) / 2, group: 'hyt-roof' }, (bb) => {
         bb.box(EW - 0.5, 1.5, endD - 0.5, { mat: 'wood', fate: 'rise' });
         bb.add(G('hyt-end-band', () => paintedBand(EW - 0.46, endD - 0.46, 0.42, 3.0)), { y: 1.05, mat: 'caihua', fate: 'rise', order: 0.5 });
-        ring(bb, (EW - 0.5) / 2, (endD - 0.5) / 2, 1.47, 5, 11);
+        bb.box(EW - 0.6, 0.9, endD - 0.6, { y: 1.5, mat: 'wood', fate: 'rise' }); // 斗栱背后的垫拱板，顶到檐底
+        bracketRing(bb, G, (EW - 0.5) / 2, (endD - 0.5) / 2, 1.47, 5, 11);
         bb.add(gEndS, { y: 1.85, ry: QT, mat: 'soffit', fate: 'rise' });
         bb.add(gEndT, { y: 1.85, ry: QT, mat: 'tileBlue', fate: 'rise', order: 0.8 });
         bb.add(gEndH, { y: 1.85, ry: QT, mat: 'glazeYellow', fate: 'rise', order: 0.9 });
@@ -530,12 +518,13 @@ export function buildHaiyantang(pieces, scene, materials) {
       });
     }
     // 正中：矮墙之上一座重檐的方顶，正面是巴洛克式的山花
-    const midRoof = tiledRoof({ w: H.d + 2.2 + 2.6, d: CWH * 2 + 3.0, topW: H.d + 2.2 - 8.6, topD: 0, rise: 3.8, tile: 0.46, rows: 6, seed: 25 });
+    const midRoof = tiledRoof({ w: H.d + 2.2 + 2.6, d: CWH * 2 + 3.0, topW: H.d + 2.2 - 8.6, topD: 0, rise: 3.8, tile: 0.46, rows: 6, seed: 25, soffitIn: 1.9 });
     const midD = H.d + 2.2;
     b.at({ y: roofY, z: (CZ - HD) / 2, group: 'hyt-roof' }, (bb) => {
       bb.box(CWH * 2 - 0.5, 2.0, midD - 0.5, { mat: 'wood', fate: 'rise' });
       bb.add(G('hyt-mid-band', () => paintedBand(CWH * 2 - 0.46, midD - 0.46, 0.44, 3.2)), { y: 1.5, mat: 'caihua', fate: 'rise', order: 0.5 });
-      ring(bb, CWH - 0.25, midD / 2 - 0.25, 1.95, 9, 11);
+      bb.box(CWH * 2 - 0.6, 0.85, midD - 0.6, { y: 2.0, mat: 'wood', fate: 'rise' });
+      bracketRing(bb, G, CWH - 0.25, midD / 2 - 0.25, 1.95, 9, 11);
       bb.add(G('hyt-mid-soffit', () => midRoof.soffit), { y: 2.35, ry: QT, mat: 'soffit', fate: 'rise' });
       bb.add(G('hyt-mid-tiles', () => midRoof.tiles), { y: 2.35, ry: QT, mat: 'tileBlue', fate: 'rise', order: 0.8 });
       bb.add(G('hyt-mid-hips', () => midRoof.hips), { y: 2.35, ry: QT, mat: 'glazeYellow', fate: 'rise', order: 0.9 });

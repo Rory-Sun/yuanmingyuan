@@ -100,6 +100,7 @@ export function zoneLod(pieces, materials) {
     const h = Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z);
     const k = b.ref.key;
     const r = m === materials.lattice ? 140
+      : m === materials.dougongC ? 130
       : m === materials.gold || m === materials.dougong || h < 0.35 ? 90
       : m === materials.soffit || k.startsWith('jz-chuidai') ? 120
       : m === materials.caihua || m === materials.caihuaSu ? 180
@@ -108,9 +109,12 @@ export function zoneLod(pieces, materials) {
       : m === materials.paving ? 250
       : m === materials.glass ? 300
       : k === 'jz-col-unit' ? 320 // 三百多米外一根柱子不到一个像素
+      : /^(xb-flower|xb-ding|cy-paifang-face|jz-(polybase|guaguo|lang-end|lang-cap|baoding))/.test(k) ? 260
+      : /^jz-(roofon|pavtop|pavlow|wallcap)-.*-[rg]$/.test(k) ? 340 // 小屋顶、亭子、墙帽的脊和山花：三十来厘米厚，三百多米外一个像素
       : 0;
     if (r) lod.push([b.mesh, r]);
   }
+  pieces.noMirror(pieces.batches.filter((b) => b.ref.key.endsWith('-au')).map((b) => b.mesh)); // 山花上的贴金只有几厘米粗，倒影里不到半个像素
   return lod;
 }
 

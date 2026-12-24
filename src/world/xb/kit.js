@@ -11,6 +11,7 @@ import { X } from './layout.js';
  *   houses [类型, u, v, 朝向, 棂心, { 另给的参数；two: true = 两层楼 }]
  *   walls  [[u0, v0, u1, v1], ...]   院墙（wall 给墙的做法，缺省白粉墙）
  *   lang   [[u0, v0, u1, v1], ...]   游廊
+ *   paint  额枋彩画：缺省苏式（园居）；寺庙给 'xuan'（旋子）
  *   pavs   [[u, v, { polyPavilion 的参数 }], ...]
  *   found  [[u0, v0, u1, v1], ...]   今天露在地面上的台基（卫星影像上量的外廓），做成一块块矮石台
  *   extra(c, b)  另外要搭的东西，c 是这一组的坐标系
@@ -33,7 +34,7 @@ export function withMats(b, map, fn) {
   }
 }
 
-export function yard(pieces, { name, seed, origin, region, houses = [], walls = [], lang = [], pavs = [], found = [], wall = {}, phase = [0.24, 0.62], extra = null, tiles = null, tilt = X.tilt, foundLean }) {
+export function yard(pieces, { name, seed, origin, region, houses = [], walls = [], lang = [], pavs = [], found = [], wall = {}, phase = [0.24, 0.62], extra = null, paint = 'su', tiles = null, tilt = X.tilt, foundLean }) {
   pieces.phase(name, phase[0], phase[1]);
   pieces.phase(name + '-roof', phase[0] + 0.28, Math.min(0.9, phase[1] + 0.2));
   pieces.phase(name + 'l', phase[0] + 0.1, phase[1] + 0.08);
@@ -46,18 +47,18 @@ export function yard(pieces, { name, seed, origin, region, houses = [], walls = 
       const T = typeof t === 'string' ? TYPES[t] : t;
       const { two, mats, ...o } = more;
       if (two) {
-        withMats(c, mats, () => twoStorey(c, pieces, u, v, { ry: FACE[f], group: name, lattice: lat, bays: T.bays, deep: T.deep, colH: T.colH, ...(tiles ? { ...tiles, allMat: true } : {}), ...o }));
+        withMats(c, mats, () => twoStorey(c, pieces, u, v, { ry: FACE[f], group: name, paint, lattice: lat, bays: T.bays, deep: T.deep, colH: T.colH, ...(tiles ? { ...tiles, allMat: true } : {}), ...o }));
         continue;
       }
       withMats(c, mats, () => c.at({ x: u, z: v, ry: FACE[f] }, (q) => hall(q, pieces, {
-        group: name, plinth: 0.45, out: 0.8, rows: 5, tile: 0.46, paint: 'su', lattice: lat,
+        group: name, plinth: 0.45, out: 0.8, rows: 5, tile: 0.46, paint, lattice: lat,
         stairs: [{ side: 's', at: 0, w: 3.2 }, ...(T.porch === 'sn' || T.open ? [{ side: 'n', at: 0, w: 3.2 }] : [])],
         ...T, ...(tiles || {}), ...o,
       })));
     }
     for (const [u0, v0, u1, v1] of walls) yardWall(c, pieces, u0, v0, u1, v1, { group: name + 'l', h: 2.5, ...wall });
     for (const [u0, v0, u1, v1] of lang) corridor(c, pieces, u0, v0, u1, v1, { group: name + 'l' });
-    for (const [u, v, o] of pavs) polyPavilion(c, pieces, u, v, { group: name, ...(tiles ? { roofMat: tiles.roofMat } : {}), ...o });
+    for (const [u, v, o] of pavs) polyPavilion(c, pieces, u, v, { group: name, paint, ...(tiles ? { roofMat: tiles.roofMat } : {}), ...o });
     for (const [u0, v0, u1, v1] of found) c.box(u1 - u0, 0.8, v1 - v0, { x: (u0 + u1) / 2, y: -0.48, z: (v0 + v1) / 2, mat: 'stone', group: name + '-base', fate: 'survive', plain: true, ...(foundLean ? { lean: foundLean } : null) });
     if (extra) extra(c, b);
   });

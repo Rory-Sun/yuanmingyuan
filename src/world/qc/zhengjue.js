@@ -47,7 +47,7 @@ export const zhengjue = {
     pieces.phase('qczjh', 0.28, 0.58);
     pieces.phase('qczjh-roof', 0.42, 0.72);
     const b = new Builder(pieces, { mat: 'stone', group: 'qczj', fate: 'survive', region: 'qcZj', seed: 8101 });
-    const S = { group: 'qczj', fate: 'survive', rows: 6, tile: 0.44, paint: 'su' };
+    const S = { group: 'qczj', fate: 'survive', rows: 6, tile: 0.44 }; // 寺庙：额枋用旋子彩画（缺省的那一种），不用苏式
     b.at({ x: ZJ.x, z: ZJ.z, ry: ZJ.tilt }, (c) => {
       withMats(c, RED, () => {
         // ---- 山门：三间，当中一间穿堂，两梢间砌实 ----
@@ -58,19 +58,19 @@ export const zhengjue = {
           for (const s of [-1, 1]) for (const t of [-1, 1]) q.box(3.2, 3.6, 0.5, { x: s * 3.8, y: 0.8, z: t * 3.2, mat: 'redwall', plain: true, group: 'qczj', fate: 'survive' });
         });
         // ---- 钟楼、鼓楼：两层的方楼 ----
-        for (const s of [-1, 1]) polyPavilion(c, pieces, AX + s * 16, 62, { sides: 4, r: 3.4, colH: 3.6, group: 'qczj', plinth: 0.8, stories: 2, upper: 0.8, walls: true, fate: 'survive' });
+        for (const s of [-1, 1]) polyPavilion(c, pieces, AX + s * 16, 62, { sides: 4, r: 3.4, colH: 3.6, group: 'qczj', plinth: 0.8, stories: 2, upper: 0.8, walls: true, paint: 'xuan', fate: 'survive' });
         // ---- 天王殿：五间，当中穿堂 ----
         c.at({ x: AX, z: 44.7 }, (q) => hall(q, pieces, { ...S, bays: [3.4, 3.6, 4.0, 3.6, 3.4], deep: [1.5, 6.0, 1.5], colH: 4.4, roof: 'xieshan', porch: 'sn', plinth: 0.9, out: 1.0,
           doors: [2], backDoors: [2], open: true, over: 1.25, lattice: 2, stairs: [{ side: 's', at: 0, w: 4.4 }, { side: 'n', at: 0, w: 4.4 }] }));
         // ---- 三圣殿：七间，前后廊，正殿。盛时是单檐庑殿顶，2010 年复建成了歇山顶（复建的是重檐，这里只做了单檐） ----
-        const SS = { bays: [3.7, 3.9, 4.2, 4.6, 4.2, 3.9, 3.7], deep: [1.9, 4.5, 4.5, 1.9], colH: 5.2, porch: 'sn', plinth: 1.3, out: 1.3, rows: 8, tile: 0.44, paint: 'su',
+        const SS = { bays: [3.7, 3.9, 4.2, 4.6, 4.2, 3.9, 3.7], deep: [1.9, 4.5, 4.5, 1.9], colH: 5.2, porch: 'sn', plinth: 1.3, out: 1.3, rows: 8, tile: 0.44,
           doors: [1, 2, 3], backDoors: [2], over: 1.35, dougong: true, lattice: 2, stairs: [{ side: 's', at: 0, w: 6 }, { side: 'n', at: 0, w: 4 }] };
         c.at({ x: AX, z: 0 }, (q) => {
           hall(q, pieces, { ...SS, group: 'qczjn', fate: 'rubble', roof: 'xieshan' });
           hall(q, pieces, { ...SS, group: 'qczjh', fate: 'rise', roof: 'wudian' });
         });
         // ---- 最上楼：七间两层 ----
-        twoStorey(c, pieces, AX, -54.7, { group: 'qczj', fate: 'survive', bays: [3.8, 4.0, 4.2, 4.6, 4.2, 4.0, 3.8], deep: [1.6, 6.4, 1.6], colH: 4.0, plinth: 1.0, lattice: 2, stairs: [{ side: 's', at: 0, w: 5 }] });
+        twoStorey(c, pieces, AX, -54.7, { group: 'qczj', fate: 'survive', paint: 'xuan', bays: [3.8, 4.0, 4.2, 4.6, 4.2, 4.0, 3.8], deep: [1.6, 6.4, 1.6], colH: 4.0, plinth: 1.0, lattice: 2, stairs: [{ side: 's', at: 0, w: 5 }] });
         // ---- 配殿：三圣殿前一对，文殊亭、最上楼两侧各两座，都是五间前廊，朝着中轴 ----
         for (const s of [-1, 1]) {
           for (const [u, v] of [[28, 23], [24, -24], [24, -47]]) {
@@ -87,7 +87,7 @@ export const zhengjue = {
         }
       });
       // ---- 文殊亭：八角重檐攒尖，四面开门 ----
-      polyPavilion(c, pieces, AX + 1, -31.2, { sides: 8, r: 6.0, colH: 4.6, group: 'qczj', plinth: 1.3, stories: 2, upper: 0.42, walls: 'lattice', wallBays: 1, doors: 'all', fate: 'survive' });
+      polyPavilion(c, pieces, AX + 1, -31.2, { sides: 8, r: 6.0, colH: 4.6, group: 'qczj', plinth: 1.3, stories: 2, upper: 0.42, walls: 'lattice', wallBays: 1, doors: 'all', paint: 'xuan', fate: 'survive' });
       // ---- 院墙：红墙一圈，山门两边接上；天王殿两边一道隔墙，东跨院一道南北隔墙 ----
       const wo = { group: 'qczj', h: 3.6, mat: 'redwall', fate: 'survive' };
       const { u0, u1, v0, v1 } = WALL;

@@ -40,7 +40,7 @@ export const ritian = {
   },
   build(pieces) {
     const b = yard(pieces, {
-      name: 'xbrt', seed: 7301, origin: [RT.x, RT.z], region: 'xbRt', phase: [0.26, 0.64],
+      name: 'xbrt', seed: 7301, origin: [RT.x, RT.z], region: 'xbRt', phase: [0.26, 0.64], paint: 'xuan',
       houses: [
         // 佛楼：西后楼、中后楼、西前楼、中前楼，上下各七间
         [LOU(7, 3.9), -12.5, -15, 's', 2, { two: true }],

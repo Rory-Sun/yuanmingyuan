@@ -66,6 +66,11 @@ vec3 zdIrr( vec3 p, vec3 n ) {
   float deep = smoothstep( -9.5, 6.0, p.z );
   float amb = mix( 0.155, 0.26, deep ) * ( 1.0 + 0.45 * max( - n.y, 0.0 ) * deep + 0.18 * n.z );
   e *= mix( 0.7, 1.0, smoothstep( -9.4, -5.4, p.z ) ); // 凹进去的那一间，两边的窗照不全
+  // 墙：一排矮窗，光从檐底下斜着进来，先落在地上和墙的下半截；两头的山墙离窗越远越暗
+  float wall = 1.0 - abs( n.y );
+  float dim = mix( 1.0, mix( 0.46, 1.0, smoothstep( -6.5, 4.0, p.z ) ), wall * abs( n.x ) * smoothstep( 14.0, 16.0, abs( p.x ) ) ) * ( 1.0 - 0.22 * wall * smoothstep( 2.4, 6.2, p.y ) );
+  e *= dim;
+  amb *= dim;
   return vec3( 1.0, 0.97, 0.91 ) * e * 2.1 + vec3( 1.0, 0.94, 0.86 ) * amb * 0.8;
 }
 // 贴着大件的地方压暗：地平、台阶、长案、柱脚、花瓶。家具不投影子（全场的阴影图照不进屋里），不压就都像浮着

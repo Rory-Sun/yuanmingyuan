@@ -265,7 +265,7 @@ export const scenes = {
     // 广育宫：东边山上的庙（画上山顶一座殿，门前两根旗杆）
     bs.at({ x: -516, z: 752, region: 'fuS' }, (c) => {
       const y = pieces.groundY(-516, 752) - 0.3;
-      c.at({ y, ry: Math.PI }, (q) => hall(q, pieces, { ...TYPES.B, group: 'fshszw', plinth: 0.6, out: 0.7, rows: 5, tile: 0.46, paint: 'su', roofMat: 'tileYellow', ridgeMat: 'glazeGreen', stairs: [{ side: 's', at: 0, w: 3 }] }));
+      c.at({ y, ry: Math.PI }, (q) => hall(q, pieces, { ...TYPES.B, group: 'fshszw', plinth: 0.6, out: 0.7, rows: 5, tile: 0.46, paint: 'xuan', roofMat: 'tileYellow', ridgeMat: 'glazeGreen', stairs: [{ side: 's', at: 0, w: 3 }] }));
       for (const s of [-1, 1]) c.box(0.3, 13, 0.3, { x: s * 4, y, z: -8, mat: 'wood', plain: true, ...o });
     });
     // 今天：出水口上一座公园路的便桥（卫星影像上有）

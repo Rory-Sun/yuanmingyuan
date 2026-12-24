@@ -1,5 +1,5 @@
 import { RNG } from '../../lib/rng.js';
-import { lotusField } from '../fu/lotus.js';
+import { lotusField, sinkAutumn } from '../fu/lotus.js';
 import { C } from './layout.js';
 
 /**
@@ -29,9 +29,6 @@ export const lotusCy = {
     group.add(this.mesh);
   },
   setProgress(p) {
-    if (!this.mesh) return;
-    const k = Math.min(1, Math.max(0, (p - 0.04) / 0.18));
-    this.mesh.visible = k < 1;
-    this.mesh.position.y = -1.6 * k;
+    if (this.mesh) sinkAutumn(this.mesh, p);
   },
 };

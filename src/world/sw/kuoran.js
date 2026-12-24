@@ -3,7 +3,7 @@ import { corridor, balustrade } from '../jz/hall.js';
 import { polyPavilion } from '../jz/compound.js';
 import { rockSet, rockPile } from '../jz/jiuzhou.js';
 import { RNG } from '../../lib/rng.js';
-import { lotusField } from '../fu/lotus.js';
+import { lotusField, riseSummer } from '../fu/lotus.js';
 import { W, grid, SW_THEN, SW_BOTH } from './layout.js';
 import { yard, ringWall, quad } from '../xb/kit.js';
 
@@ -144,11 +144,11 @@ export const kuoran = {
       if (!(wet(x, z) && wet(x + 2.5, z) && wet(x - 2.5, z) && wet(x, z + 2.5) && wet(x, z - 2.5))) continue;
       pts.push([x, z]);
     }
-    this.mesh = lotusField(pts, W.waterY, rng);
+    this.mesh = lotusField(pts, W.waterY, rng, true);
     this.mesh.visible = false;
     group.add(this.mesh);
   },
   setProgress(p) {
-    if (this.mesh) this.mesh.visible = p > 0.5;
+    if (this.mesh) riseSummer(this.mesh, p);
   },
 };

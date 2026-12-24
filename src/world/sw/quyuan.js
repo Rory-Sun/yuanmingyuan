@@ -3,7 +3,7 @@ import { Builder } from '../pieces.js';
 import { hall } from '../jz/hall.js';
 import { polyPavilion, flatBridge, zigzagBridge, twoStorey } from '../jz/compound.js';
 import { pailou } from '../fu/fanghu.js';
-import { lotusField } from '../fu/lotus.js';
+import { lotusField, riseSummer, sinkAutumn } from '../fu/lotus.js';
 import { RNG } from '../../lib/rng.js';
 import { W, SW_THEN, SW_NOW, SW_BOTH, SW_PINES } from './layout.js';
 import { yard } from '../xb/kit.js';
@@ -169,7 +169,7 @@ export const quyuan = {
     const rr = bs.rng;
     for (let i = 0; i < 14; i++) bs.box(rr.range(0.9, 2.2), rr.range(0.3, 0.55), rr.range(0.5, 1.0), { x: BX0 + rr.range(-34, 34), y: 0.1, z: BZ + rr.range(-7, 7), ry: rr.range(0, 3.14), plain: true });
   },
-  // 池里的荷：两个时代都有（今天的荷花池还在）
+  // 池里的荷：两个时代都有（今天的荷花池还在）。今天是深秋的，盛时是夏天开着花的（"红衣印波"）
   attach(group, ground) {
     const rng = new RNG(9607);
     const pts = [];
@@ -184,6 +184,13 @@ export const quyuan = {
       pts.push([x, z]);
     }
     this.mesh = lotusField(pts, W.waterY, rng);
-    group.add(this.mesh);
+    this.summer = lotusField(pts, W.waterY, new RNG(9617), true);
+    this.summer.visible = false;
+    group.add(this.mesh, this.summer);
+  },
+  setProgress(p) {
+    if (!this.mesh) return;
+    sinkAutumn(this.mesh, p);
+    riseSummer(this.summer, p);
   },
 };

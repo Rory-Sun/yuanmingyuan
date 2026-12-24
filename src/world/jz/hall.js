@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { chineseRoof, latticePanel } from '../../geo/croof.js';
-import { bracketGeo, paintedBand, tiledRoof } from '../../geo/roof.js';
+import { chineseRoof, latticePanel, roofCurve } from '../../geo/croof.js';
+import { dougongGeo, paintedBand, tiledRoof } from '../../geo/roof.js';
 import { lathe, merge } from '../../geo/kit.js';
 
 /**
@@ -17,6 +17,9 @@ import { lathe, merge } from '../../geo/kit.js';
  *   open   true = 门殿：门的位置前后都敞着（不装门扇）
  *   stairs [{ side: 's' | 'n' | 'e' | 'w', at: 沿边的位置（米，相对正中）, w: 宽 }]
  *   dougong 檐下是否出斗栱
+ *   zheng  true = 屋顶起正脊、两头大吻（缺省是卷棚）
+ *   wall / sill  山墙、后墙的墙身（缺省白粉）和槛墙（缺省青砖）用什么料
+ *   attic  true = 重檐的上层：没有门窗，只露一圈红板和额枋、斗栱（下檐的屋面靠上来，板子往下多垂一截）
  *   annex  { w0, w1, d } 殿里走得进去、后墙当中又凸出去一块的（正大光明殿）：檐柱线上的开口半宽 w0、里圈墙的半宽 w1、凸出去多深。
  *          给了它，殿就是空心的：额枋、檐檩只压在四圈廊子上头，天花和里墙由做室内的那边搭；凸出去的那一块见 rearAnnex
  *   openMid 正面这一间当中两扇隔扇敞着（按墙线上的开间数）
@@ -25,7 +28,7 @@ import { lathe, merge } from '../../geo/kit.js';
  */
 export function hall(b, pieces, o) {
   const G = (key, f) => pieces.geo(key, f);
-  const { bays, deep, colH = 4, plinth = 0.6, out = 1.1, roof = 'yingshan', ring = false, porch = '', doors = [], backDoors = [], open = false, stairs = [], dougong = false, tile = 0.4, rows = 8, over = 1.25, lattice = 0, paint = 'xuan' } = o;
+  const { bays, deep, colH = 4, plinth = 0.6, out = 1.1, roof = 'yingshan', ring = false, porch = '', doors = [], backDoors = [], open = false, stairs = [], dougong = false, tile = 0.4, rows = 8, over = 1.25, lattice = 0, paint = 'xuan', zheng = false, attic = false, wall = 'whitewash', sill: sillMat = 'brick' } = o;
   const sum = (a) => a.reduce((p, c) => p + c, 0);
   const W = sum(bays);
   const D = sum(deep);
@@ -51,7 +54,7 @@ export function hall(b, pieces, o) {
     g.translate(0, 0.5, 0);
     return g;
   });
-  const gBase = G('jz-colbase-unit', () => lathe([[0, 0], [1.9, 0], [1.9, 0.05], [1.25, 0.14], [1.05, 0.16], [0, 0.16]], 14));
+  const gBase = colBase(pieces);
   const isOuter = (i, j) => i === 0 || j === 0 || i === nx - 1 || j === nz - 1;
   const isInner = (i, j) => (i === 1 || i === nx - 2 || j === 1 || j === nz - 2) && i >= 1 && j >= 1 && i <= nx - 2 && j <= nz - 2;
   for (let i = 0; i < nx; i++) {
@@ -86,7 +89,7 @@ export function hall(b, pieces, o) {
       if (doorSet === 'wall') {
         if (o.annex && Math.abs(xc) < o.annex.w0) continue;
         b.box(xs[i + 1] - xs[i], 1.2, 0.36, { x: xc, y: y0, z: zLine, mat: 'brick', plain: true, ...opt });
-        b.box(xs[i + 1] - xs[i] - 0.02, top + 0.55 - 1.2, 0.34, { x: xc, y: y0 + 1.2, z: zLine, mat: 'whitewash', plain: true, ...opt });
+        b.box(xs[i + 1] - xs[i] - 0.02, top + 0.55 - 1.2, 0.34, { x: xc, y: y0 + 1.2, z: zLine, mat: wall, plain: true, ...opt });
         continue;
       }
       if (doorSet.includes(k)) {
@@ -104,7 +107,7 @@ export function hall(b, pieces, o) {
         }
         b.box(w, 0.1, 0.16, { x: xc, y: y0, z: zLine, mat: 'wood', plain: true, ...opt }); // 下槛
       } else {
-        b.box(w, sill, 0.34, { x: xc, y: y0, z: zLine, mat: 'brick', plain: true, ...opt });
+        b.box(w, sill, 0.34, { x: xc, y: y0, z: zLine, mat: sillMat, plain: true, ...opt });
         b.box(w + 0.1, 0.07, 0.42, { x: xc, y: y0 + sill, z: zLine, mat: 'stone', plain: true, ...opt }); // 榻板
         const [pg, ps] = panel(w, top - sill - 0.07, 1);
         b.add(pg, { x: xc, y: y0 + sill + 0.07, z: zLine + dir * 0.02, ry, ...ps, mat: 'lattice', ...opt, noShadow: true });
@@ -114,17 +117,20 @@ export function hall(b, pieces, o) {
       b.box(xs[i + 1] - xs[i] - colR * 1.4, 0.55, 0.14, { x: xc, y: y0 + top, z: zLine, mat: 'wood', plain: true, ...opt }); // 上槛与横披
     }
   };
-  face(zs[jS], 1, doors);
-  face(zs[jN], -1, backDoors.length || open ? backDoors : 'wall');
+  if (attic) b.box(W - 0.1, colH + 1.4, D - 0.1, { y: y0 - 1.4, mat: 'wood', plain: true, ...opt });
+  else {
+    face(zs[jS], 1, doors);
+    face(zs[jN], -1, backDoors.length || open ? backDoors : 'wall');
+  }
   // 两山：实墙（下碱青砖，上身白粉）。硬山的山墙一直砌到屋面底下，见下
   const sideD = zs[jS] - zs[jN];
   const sideZ = (zs[jS] + zs[jN]) / 2;
   const gableWalls = roof === 'yingshan';
-  if (!gableWalls && o.sideWalls !== false) {
+  if (!gableWalls && !attic && o.sideWalls !== false) {
     for (const s of [0, 1]) {
       const x = s ? xs[i1] : xs[i0];
       b.box(0.36, 1.2, sideD, { x, y: y0, z: sideZ, mat: 'brick', plain: true, ...opt });
-      b.box(0.34, colH - 1.2, sideD - 0.02, { x, y: y0 + 1.2, z: sideZ, mat: 'whitewash', plain: true, ...opt });
+      b.box(0.34, colH - 1.2, sideD - 0.02, { x, y: y0 + 1.2, z: sideZ, mat: wall, plain: true, ...opt });
     }
   }
 
@@ -146,26 +152,8 @@ export function hall(b, pieces, o) {
   b.add(G(`jz-band-${bays.join('_')}-${deep.join('_')}-${colR.toFixed(2)}-${gap}`, () => bayBand(xs, zs, beamH, colR * 0.62, (run, m) => run === 2 && Math.abs(m) < gap)), { y: yBeam, mat: paint === 'su' ? 'caihuaSu' : 'caihua', ...opt, order: 0.6 });
   slab(W + colR * 0.8, beamH, D + colR * 0.8, { y: yBeam, mat: 'wood', plain: true, ...opt, order: 0.6, noShadow: true }); // 额枋里面是实的：挡住天光
   let yTop = y0 + colH + 0.12;
-  if (dougong) {
-    const gBr = G('dougong', bracketGeo);
-    const tint = [new THREE.Color(0.2, 0.34, 0.62), new THREE.Color(0.16, 0.46, 0.32)];
-    let n = 0;
-    const row = (x0, x1, z, ry) => {
-      const len = Math.abs(x1 - x0);
-      const cnt = Math.max(1, Math.round(len / 1.1));
-      for (let k = 0; k <= cnt; k++) {
-        const t = k / cnt;
-        if (z === -D / 2 && ry === Math.PI && Math.abs(x0 + (x1 - x0) * t) < gap) continue;
-        b.add(gBr, { x: ry % Math.PI === 0 ? x0 + (x1 - x0) * t : z, y: yTop, z: ry % Math.PI === 0 ? z : x0 + (x1 - x0) * t, ry, mat: 'dougong', tint: tint[n++ % 2], ...opt, order: 0.7, noShadow: true });
-      }
-    };
-    row(-W / 2, W / 2, D / 2, 0);
-    row(-W / 2, W / 2, -D / 2, Math.PI);
-    row(-D / 2, D / 2, W / 2, Math.PI / 2);
-    row(-D / 2, D / 2, -W / 2, -Math.PI / 2);
-    slab(W + 0.5, 0.36, D + 0.5, { y: yTop, mat: 'wood', plain: true, ...opt, order: 0.7, noShadow: true });
-    yTop += 0.36;
-  }
+  const yBr = yTop; // 额枋顶：斗栱从这儿起
+  if (dougong) yTop += 0.36;
 
   // ---- 屋顶 ----
   const hipRoof = roof === 'xieshan';
@@ -173,16 +161,19 @@ export function hall(b, pieces, o) {
   const rd = D + over * 2;
   const rise = o.rise ?? rd * 0.5 * (hipRoof ? 0.62 : 0.58);
   const shou = o.shou ?? over + (ring ? bays[0] : 0) + 0.35;
-  const rkey = `jz-roof-${roof}-${rw.toFixed(2)}-${rd.toFixed(2)}-${rise.toFixed(2)}-${shou.toFixed(2)}-${tile}`;
+  const rkey = `jz-roof-${roof}-${rw.toFixed(2)}-${rd.toFixed(2)}-${rise.toFixed(2)}-${shou.toFixed(2)}-${tile}${zheng ? '-z' : ''}`;
   // 'wudian' 庑殿顶（四坡、一条正脊）：用西洋楼那套琉璃屋面的写法（roof.js 的 tiledRoof），灰瓦
   if (roof === 'wudian') {
     const ww = W + over * 2;
     const eY = yTop + 0.55 + (dougong ? 0.3 : 0) - over * 0.33;
+    const hw = (i) => rd * 0.36 * (i / (rd / 2) - 0.13 * Math.sin((Math.PI * i) / (rd / 2))); // 离檐口 i 米处的屋面高（同 tiledRoof）
+    const io = Math.min(rd / 2, 1.5);
     const rk = `jz-wudian-${ww.toFixed(2)}-${rd.toFixed(2)}-${tile}`;
     let T = null;
-    const TT = () => (T ||= tiledRoof({ w: ww, d: rd, topW: Math.max(1, ww - rd * 1.05), topD: 0, rise: rd * 0.36, tile, rows, seed: Math.round(ww * 7 + rd * 13) }));
+    const TT = () => (T ||= tiledRoof({ w: ww, d: rd, topW: Math.max(1, ww - rd * 1.05), topD: 0, rise: rd * 0.36, tile, rows, rafters: true, seed: Math.round(ww * 7 + rd * 13) }));
     const ro = { ...opt, group: (o.group || 'jz') + '-roof' };
-    b.box(W + colR * 0.8, 0.44, D + colR * 0.8, { y: yTop, mat: 'wood', plain: true, ...opt, order: 0.65, noShadow: true });
+    if (dougong) bracketRows(b, G, opt, { rows: hallRows(xs, zs, 0), y: yBr, top: eY - 0.28 + (hw(io) + 0.08) * Math.min(1, (over - BR_OUT - 0.1) / io) });
+    b.box(W + (dougong ? -0.04 : colR * 0.8), eY - 0.05 - yBr + hw(over - (dougong ? 0 : colR * 0.4)), D + (dougong ? -0.04 : colR * 0.8), { y: yBr, mat: 'wood', plain: true, ...opt, order: 0.65, noShadow: true });
     b.add(G(rk + '-t', () => TT().tiles), { y: eY, mat: o.roofMat || 'tileGreyRoof', ...ro });
     b.add(G(rk + '-h', () => TT().hips), { y: eY, mat: o.ridgeMat || 'tileGrey', ...ro });
     b.add(G(rk + '-r', () => TT().ridge), { y: eY, mat: o.ridgeMat || 'tileGrey', ...ro });
@@ -190,11 +181,15 @@ export function hall(b, pieces, o) {
     return { W, D, eaveY: eY, ridgeY: eY + rd * 0.36, y0 };
   }
   let R = null;
-  const RR = () => (R ||= chineseRoof({ w: rw, d: rd, rise, type: hipRoof ? 'xieshan' : roof === 'xuanshan' ? 'xuanshan' : 'gable', shou, tile, rows, seed: Math.round(rw * 7 + rd * 13) }));
+  const RR = () => (R ||= chineseRoof({ w: rw, d: rd, rise, type: hipRoof ? 'xieshan' : roof === 'xuanshan' ? 'xuanshan' : 'gable', shou, juanpeng: !zheng, tile, rows, seed: Math.round(rw * 7 + rd * 13) }));
   // 檐口比檐檩低：出檐一米多，按屋面的坡度落下去
   // 柱头以上：垫板和檐檩（红），檐椽从檐檩往外挑、往下斜，檐口差不多和柱头一样高 —— 额枋彩画露在檐下
-  slab(W + colR * 0.8, 0.44, D + colR * 0.8, { y: yTop, mat: 'wood', plain: true, ...opt, order: 0.65, noShadow: true });
   const eaveY = yTop + 0.55 + (dougong ? 0.3 : 0) - over * 0.33; // 有斗栱的殿出檐更深、檐口抬高一些，斗栱露在檐下
+  if (dougong) {
+    // 斗栱背后的垫拱板退到柱子中线上，一直顶到瓦底；斗栱从它前头一层层挑出来，托着挑檐桁
+    slab(W - 0.04, eaveSeal(eaveY - yBr, rise, rd, over + 0.02, !zheng), D - 0.04, { y: yBr, mat: 'wood', plain: true, ...opt, order: 0.65, noShadow: true });
+    bracketRows(b, G, opt, { rows: hallRows(xs, zs, gap), y: yBr, top: eaveY + soffitAt(over - BR_OUT - 0.1, rise, rd, !zheng) });
+  } else slab(W + colR * 0.8, eaveSeal(eaveY - yTop, rise, rd, over - colR * 0.4, !zheng), D + colR * 0.8, { y: yTop, mat: 'wood', plain: true, ...opt, order: 0.65, noShadow: true });
   const ropt = { ...opt, group: (o.group || 'jz') + '-roof' };
   // roofMat / ridgeMat：琉璃瓦顶（比如镂月开云的蓝琉璃）；缺省是灰筒瓦
   b.add(G(rkey + '-t', () => RR().tiles), { y: eaveY, mat: o.roofMat || 'tileGreyRoof', ...ropt });
@@ -224,11 +219,75 @@ export function hall(b, pieces, o) {
       return g;
     });
     for (const s of [-1, 1]) {
-      b.add(gw, { x: s * (W / 2), y: y0, mat: 'whitewash', ...opt });
+      b.add(gw, { x: s * (W / 2), y: y0, mat: wall, ...opt });
       b.box(0.46, 1.2, D + 0.56, { x: s * (W / 2), y: y0, mat: 'brick', plain: true, ...opt });
     }
   }
   return { W, D, eaveY, ridgeY: eaveY + rise, y0 };
+}
+
+/**
+ * 檐檩连同上面的垫板有多高：一直顶到瓦底下。瓦面只有朝外的一面，砌矮了，从低处斜看会从檐檩和檐底之间的缝里看穿屋顶，漏出一条天。
+ * up 檐口比檐檩底高多少，rise、rd 屋面的高和进深，inset 檐檩外皮离檐口多远
+ */
+const eaveSeal = (up, rise, rd, inset, juan = true) => Math.max(0.44, up + roofCurve(rise, juan)(Math.min(1, inset / (rd / 2))) - 0.05);
+
+/** 檐底在离檐口 inset 米处比檐口高多少（和 croof.js 里檐底那张斜板对得上：外沿 -0.27，里口贴着屋面底） */
+const soffitAt = (inset, rise, rd, juan) => {
+  const o = Math.min(rd / 4, 1.5);
+  return -0.27 + (roofCurve(rise, juan)(o / (rd / 2)) + 0.07) * Math.min(1, inset / o);
+};
+const BR_OUT = 0.45; // 斗栱挑出多远（挑檐桁的中线）
+const QING = new THREE.Color(0.07, 0.15, 0.42);
+
+/** 一座殿四面的斗栱排布：[柱位（沿这一面）, 这一面在哪儿, 朝向, 空出当中多宽] */
+const hallRows = (xs, zs, gap) => {
+  const [x1, z1] = [xs[xs.length - 1], zs[zs.length - 1]];
+  return [[xs, z1, 0, 0], [xs, zs[0], Math.PI, gap], [zs, x1, Math.PI / 2, 0], [zs, xs[0], -Math.PI / 2, 0]];
+};
+
+/**
+ * 檐下一圈斗栱：额枋上一道平板枋（青），柱头、柱间一攒攒排开（相邻两攒青绿对调），转角多一攒斜着的，
+ * 外头托一道挑檐枋（青）和圆的挑檐桁（绿），顶到檐底。y 是额枋顶，top 是挑檐桁顶（檐底）的高度 —— 斗栱按这个空当定高矮。
+ */
+function bracketRows(b, G, opt, { rows, y, top, corners = true }) {
+  const g = [G('jz-dougong-0', () => dougongGeo(false)), G('jz-dougong-1', () => dougongGeo(true))];
+  const heng = G('jz-heng-unit', () => new THREE.CylinderGeometry(1, 1, 1, 8, 1).rotateZ(Math.PI / 2).deleteAttribute('uv'));
+  const o = { ...opt, order: 0.7, noShadow: true };
+  const y1 = y + 0.09;
+  const sy = Math.max(0.55, (top - 0.3 - y1) / 0.6); // 上头留二十厘米给桁、十厘米给枋
+  const yF = y1 + 0.6 * sy;
+  let n = 0;
+  for (const [cuts, at, ry, gap] of rows) {
+    const flat = Math.abs(ry % Math.PI) < 0.01;
+    const put = (geo, t, out, q) => b.add(geo, { ...(flat ? { x: t, z: at + (ry === 0 ? out : -out) } : { x: at + (ry > 0 ? out : -out), z: t }), ry, ...o, ...q });
+    // 沿这一面的长条：平板枋、挑檐枋、挑檐桁（当中留空的分成两截）
+    const [a, e] = [cuts[0], cuts[cuts.length - 1]];
+    for (const [t0, t1] of gap ? [[a, -gap], [gap, e]] : [[a, e]]) {
+      const ext = (t, d) => (t === a ? t - d : t === e ? t + d : t);
+      const bar = (h, d, yy, out, more, tint) => {
+        const [p, q] = [ext(t0, more), ext(t1, more)];
+        const at2 = flat ? { x: (p + q) / 2, z: at + (ry === 0 ? out : -out) } : { x: at + (ry > 0 ? out : -out), z: (p + q) / 2 };
+        b.box(q - p, h, d, { ...at2, y: yy, ry, mat: 'dougong', tint, plain: true, ...o });
+      };
+      bar(0.09, 0.3, y, 0, 0.15, QING);
+      bar(0.1, 0.08, yF, BR_OUT, BR_OUT + 0.12, QING);
+      const [p, q] = [ext(t0, BR_OUT + 0.18), ext(t1, BR_OUT + 0.18)];
+      put(heng, (p + q) / 2, BR_OUT, { y: yF + 0.2, sx: q - p, sy: 0.1, sz: 0.1, mat: 'dougong', tint: LV });
+    }
+    for (let i = 0; i < cuts.length; i++) {
+      const w = i ? cuts[i] - cuts[i - 1] : 0;
+      const m = i ? Math.max(1, Math.round(w / 0.83)) : 1; // 攒当：十一斗口上下，柱头正对一攒
+      for (let k = 1; k <= m; k++) {
+        const t = i ? cuts[i - 1] + (w * k) / m : cuts[0];
+        if (Math.abs(t) < gap) continue;
+        put(g[n++ % 2], t, 0, { y: y1, sy, mat: 'dougongC' });
+      }
+    }
+  }
+  if (!corners) return;
+  const [xs, zs] = [rows[0][0], rows[2][0]];
+  for (const sx of [0, 1]) for (const sz of [0, 1]) b.add(g[0], { x: sx ? xs[xs.length - 1] : xs[0], y: y1, z: sz ? zs[zs.length - 1] : zs[0], ry: Math.atan2(sx ? 1 : -1, sz ? 1 : -1), sy, sz: 1.41, mat: 'dougongC', ...o });
 }
 
 /**
@@ -268,16 +327,8 @@ export function rearAnnex(b, pieces, { xs, z0, zWall, w1, d, ring, colH, plinth,
     for (const s of [-1, 1]) b.box(R - w1 - 0.18 + e, h, d - t + e, { x: s * (w1 + 0.18 + (R - w1 - 0.18 + e) / 2), y, z: (z0 + z1 - e + t) / 2, mat: 'wood', plain: true, ...opt, order, noShadow: true });
   };
   slab(0.1, beamH, yBeam, 0.6);
-  let y = yBeam + beamH;
-  const gBr = G('dougong', bracketGeo);
-  const tint = [new THREE.Color(0.2, 0.34, 0.62), new THREE.Color(0.16, 0.46, 0.32)];
-  const n = Math.round((R * 2) / 1.1);
-  for (let k = 0; k <= n; k++) b.add(gBr, { x: -R + (k / n) * R * 2, y, z: z1, ry: Math.PI, mat: 'dougong', tint: tint[k % 2], ...opt, order: 0.7, noShadow: true });
-  const m = Math.round(d / 1.1);
-  for (const s of [-1, 1]) for (let k = 1; k < m; k++) b.add(gBr, { x: s * R, y, z: z1 + (k / m) * d, ry: (s * Math.PI) / 2, mat: 'dougong', tint: tint[k % 2], ...opt, order: 0.7, noShadow: true });
-  slab(0.25, 0.36, y, 0.7);
-  y += 0.36;
-  slab(0.1, 0.44, y, 0.65);
+  const yBr = yBeam + beamH;
+  const y = yBr + 0.36;
   // 小歇山顶：北坡的檐口和大殿齐平，南坡钻进大殿的瓦面底下
   const rw = (R + over) * 2;
   const zE = z1 - over;
@@ -285,6 +336,8 @@ export function rearAnnex(b, pieces, { xs, z0, zWall, w1, d, ring, colH, plinth,
   const rd = zF - zE;
   const rise = rd * 0.5 * 0.62;
   const eaveY = y + 0.55 + 0.3 - over * 0.33;
+  slab(-0.02, eaveSeal(eaveY - yBr, rise, rd, over + 0.02), yBr, 0.65);
+  bracketRows(b, G, opt, { y: yBr, top: eaveY + soffitAt(over - BR_OUT - 0.1, rise, rd, true), corners: false, rows: [[xs, z1, Math.PI, 0], [[z1, z0 - 0.6], R, Math.PI / 2, 0], [[z1, z0 - 0.6], -R, -Math.PI / 2, 0]] });
   const key = `jz-roof-annex-${rw.toFixed(2)}-${rd.toFixed(2)}`;
   let RF = null;
   const RR = () => (RF ||= chineseRoof({ w: rw, d: rd, rise, type: 'xieshan', shou: over + ring * 0.6, tile, rows, seed: 4711 }));
@@ -332,6 +385,15 @@ function bayBand(xs, zs, h, off, skip) {
   return g;
 }
 
+/** 单独一根画了彩画的枋子（牌楼上的）：前后两面各画满一间的彩画（贴图横向半幅）；alt 换另一种地色 */
+export function paintedBeam(w, h, d, alt = false) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  g.translate(0, h / 2, 0);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5 + (alt ? 0.5 : 0));
+  return g;
+}
+
 /**
  * 台基 / 月台：青砖台帮，四周压一圈阶条石；stairs 同 hall（at 是沿那条边的位置）。
  * 台阶朝外下行，两侧有垂带。
@@ -364,14 +426,44 @@ export function platform(b, pieces, { w, d, h, stairs = [], group = 'jz', y = 0,
   }
 }
 
-/** 一段院墙：沿 (x0,z0)-(x1,z1)，高 h；白粉墙身、青砖下碱、灰瓦墙帽。mat 可换成虎皮石 */
-export function yardWall(b, pieces, x0, z0, x1, z1, { h = 2.6, mat = 'whitewash', group = 'jz', t = 0.42, fate = 'rise', capMat = 'tileGrey' } = {}) {
+/** 柱础：按柱子的半径缩放 */
+export const colBase = (pieces) => pieces.geo('jz-colbase-unit', () => lathe([[0, 0], [1.9, 0], [1.9, 0.05], [1.25, 0.14], [1.05, 0.16], [0, 0.16]], 14));
+
+/** 两座一样的屋顶转九十度十字相交：瓦面上埋在另一座肚子里的三角形去掉（看不见，却占了一小半） */
+function dropBuried({ tiles, surf }, { w, d }) {
+  const P = tiles.attributes.position;
+  const under = (i) => Math.abs(P.getZ(i)) < w / 2 && Math.abs(P.getX(i)) < d / 2 && P.getY(i) < surf(P.getZ(i), P.getX(i)).y - 0.15;
+  const from = tiles.index.array;
+  const keep = [];
+  for (let i = 0; i < from.length; i += 3) if (!(under(from[i]) && under(from[i + 1]) && under(from[i + 2]))) keep.push(from[i], from[i + 1], from[i + 2]);
+  tiles.setIndex(new THREE.BufferAttribute(new from.constructor(keep), 1));
+  return tiles;
+}
+
+/** 摆一座歇山小屋顶：spec 给 chineseRoof；at 是檐口正中的位置；mat 瓦、ridgeMat 脊；cross 是十字脊里的一座 */
+export function roofOn(b, pieces, spec, { mat = 'tileYellow', ridgeMat = 'glazeYellow', group = 'jz', cross = false, ...at }) {
+  const key = 'jz-roofon-' + Object.values(spec).join('-') + (cross ? '-x' : '');
+  let R = null;
+  const G = (k) => pieces.geo(`${key}-${k[0]}`, () => {
+    R ||= chineseRoof({ type: 'xieshan', juanpeng: false, seed: 9, ...spec });
+    return cross && k === 'tiles' ? dropBuried(R, spec) : R[k];
+  });
+  const o = { ...at, group: group + '-roof' };
+  b.add(G('tiles'), { ...o, mat });
+  b.add(G('ridges'), { ...o, mat: ridgeMat });
+  b.add(G('soffit'), { ...o, mat: 'soffit', noShadow: true });
+  b.add(G('gable'), { ...o, mat: 'wood' });
+}
+
+/** 一段院墙：沿 (x0,z0)-(x1,z1)，高 h；白粉墙身、青砖下碱、灰瓦墙帽。mat 可换成虎皮石；y 给了就从那么高起（门洞上头的一段，没有下碱） */
+export function yardWall(b, pieces, x0, z0, x1, z1, { h = 2.6, mat = 'whitewash', group = 'jz', t = 0.42, fate = 'rise', capMat = 'tileGrey', y = 0 } = {}) {
   const len = Math.hypot(x1 - x0, z1 - z0);
   if (len < 0.2) return;
   const ry = -Math.atan2(z1 - z0, x1 - x0);
   const opt = { group, fate };
   b.at({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, ry }, (c) => {
-    if (mat === 'brick' || mat === 'rubbleWall') {
+    if (y) c.box(len, h - y, t, { y, mat, plain: true, ...opt, order: 0.3 });
+    else if (mat === 'brick' || mat === 'rubbleWall') {
       // 上下一种料的墙砌成一整块：下碱若像白粉墙那样凸出三厘米，那一线窄台面远看只有零点几个像素，会闪成一串白点
       c.box(len, h, t, { mat, plain: true, ...opt, order: 0.2 });
     } else {
@@ -388,9 +480,27 @@ export function yardWall(b, pieces, x0, z0, x1, z1, { h = 2.6, mat = 'whitewash'
       m.translate(0, -m.boundingBox.min.y, 0);
       return m;
     });
-    c.add(cap, { y: h, sx: len, sz: Math.max(1, t / 0.42), mat: capMat, ...opt, order: 0.9 });
+    if (capMat !== 'tileYellow') {
+      c.add(cap, { y: h, sx: len, sz: Math.max(1, t / 0.42), mat: capMat, ...opt, order: 0.9 });
+      return;
+    }
+    // 宫墙的黄琉璃墙帽：两坡瓦垄，三米上下一段接起来；底下一道檐砖，瓦里头是实的
+    const d = t + 0.56;
+    let R = null;
+    const G = (k) => pieces.geo(`jz-wallcap-${t}-${k[0]}`, () => (R ||= chineseRoof({ w: 3, d, rise: 0.4, type: 'gable', ends: false, tile: 0.3, rows: 2, lip: 0.05, seed: 5 }))[k]);
+    const n = Math.max(1, Math.round(len / 3));
+    for (let i = 0; i < n; i++) {
+      const at = { x: -len / 2 + ((i + 0.5) * len) / n, y: h + 0.14, sx: len / n / 3, ...opt, order: 0.9 };
+      c.add(G('tiles'), { ...at, mat: capMat });
+      c.add(G('ridges'), { ...at, mat: 'glazeYellow' });
+    }
+    c.box(len, 0.13, t + 0.3, { y: h, mat: 'glazeBrick', plain: true, ...opt, order: 0.85 });
+    c.add(cap, { y: h + 0.12, sx: len - 0.02, sy: 1.02, sz: (d - 0.08) / 0.727, mat: 'paintYellow', ...opt, order: 0.88 });
   });
 }
+
+/** 不出斗栱的檐枋、牌楼斗栱层用的绿（dougong 这个材质本身是白的，颜色由每件给） */
+export const LV = new THREE.Color(0.06, 0.3, 0.2);
 
 /**
  * 游廊：沿 (x0,z0)-(x1,z1) 的一条敞廊，一间三米上下，卷棚顶。
@@ -418,10 +528,47 @@ export function corridor(b, pieces, x0, z0, x1, z1, { group = 'jz', colH = 2.8, 
     c.box(len, 0.3, w + 0.7, { mat: 'stone', plain: true, ...opt, order: 0 });
     for (let i = 0; i <= n; i++) for (const s of [-1, 1]) c.add(gCol, { x: -len / 2 + i * L, y: 0.3, z: (s * w) / 2, mat: 'wood', ...opt });
     for (const s of [-1, 1]) {
-      c.box(len, 0.24, 0.12, { y: 0.3 + colH - 0.3, z: (s * w) / 2, mat: 'dougong', plain: true, ...opt, noShadow: true }); // 檐枋：青绿
+      // 檐枋：一间一幅苏式彩画
+      for (let i = 0; i < n; i++) c.add(pieces.geo(`jz-lang-fang-${i % 2}`, () => paintedBeam(1, 0.28, 0.12, i % 2 === 1)), { x: -len / 2 + (i + 0.5) * L, y: 0.3 + colH - 0.34, z: (s * w) / 2, sx: L, mat: 'caihuaSu', ...opt, noShadow: true });
       c.box(len, 0.06, 0.07, { y: 0.3 + 0.5, z: (s * w) / 2, mat: 'wood', plain: true, ...opt, noShadow: true }); // 坐凳
     }
     const ey = 0.3 + colH + 0.1 - 0.3;
+    // 两头：一道随着坡的红博风板，上面压一溜灰瓦收边，板上钉梅花钉
+    const band = (y0, y1, d) => () => {
+      const { H } = RR();
+      const hd = (w + 1.5) / 2;
+      const up = [];
+      const low = [];
+      for (let k = 0; k <= 16; k++) {
+        const z = -hd + (k / 16) * hd * 2;
+        const y = H(1 - Math.abs(z) / hd);
+        up.push([z, y + y1]);
+        low.unshift([z, y + y0]);
+      }
+      const g = new THREE.ExtrudeGeometry(new THREE.Shape([...up, ...low].map((q) => new THREE.Vector2(...q))), { depth: d, bevelEnabled: false });
+      g.rotateY(Math.PI / 2); // 轮廓的 x → -z：前后对称，无妨
+      g.deleteAttribute('uv');
+      return g;
+    };
+    const wk = w.toFixed(1); // 廊子有宽有窄，板跟着屋面的进深走
+    const gEnd = pieces.geo(`jz-lang-end-${wk}`, band(-0.21, 0.01, 0.06));
+    const gCap = pieces.geo(`jz-lang-cap-${wk}`, band(0.01, 0.1, 0.13));
+    const gNail = pieces.geo(`jz-lang-nail-${wk}`, () => {
+      const { H } = RR();
+      const hd = (w + 1.5) / 2;
+      const parts = [];
+      for (const t of [-0.72, -0.28, 0.28, 0.72]) for (const [i, j] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const s = new THREE.SphereGeometry(0.017, 6, 4);
+        s.translate(0, H(1 - Math.abs(t)) - 0.1 + i * 0.042, t * hd + j * 0.042);
+        parts.push(s);
+      }
+      return merge(parts);
+    });
+    for (const s of [-1, 1]) {
+      c.add(gEnd, { x: (s * len) / 2 - (s < 0 ? 0.06 : 0), y: ey, mat: 'wood', ...ropt, noShadow: true });
+      c.add(gCap, { x: (s * len) / 2 - (s < 0 ? 0.1 : 0.03), y: ey, mat: 'tileGrey', ...ropt, noShadow: true });
+      c.add(gNail, { x: (s * len) / 2 + s * 0.062, y: ey, mat: 'gold', ...ropt, noShadow: true });
+    }
     for (let i = 0; i < n; i++) {
       const x = -len / 2 + (i + 0.5) * L;
       c.add(gT, { x, y: ey, sx: L / 3, mat: 'tileGreyRoof', ...ropt });
