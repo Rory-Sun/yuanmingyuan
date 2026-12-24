@@ -1,5 +1,6 @@
 import { Builder } from '../pieces.js';
 import { N, grid, XN_THEN } from './layout.js';
+import { ricePlot } from '../rice.js';
 
 /**
  * 一片稻田：格子坐标 [u0, v0, u1, v1]（绕 origin 偏 N.tilt）里分成 nu × nv 块，块和块之间留一道田埂。
@@ -17,11 +18,7 @@ export function paddies(pieces, ground, origin, [u0, v0, u1, v1], { nu, nv, grou
       const corners = [[0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]].map(([a, c]) => at(u0 + (i + 0.5 + a) * du, v0 + (j + 0.5 + c) * dv));
       if (corners.some(([cx, cz]) => ground.landAt(cx, cz) < 0.98)) continue;
       const y = Math.min(...corners.map(([cx, cz]) => ground.groundY(cx, cz)), ground.groundY(x, z));
-      b.at({ x, y, z, ry: N.tilt }, (c) => {
-        // 田埂（土），里面一块灌了水的田
-        c.box(du - 0.1, 0.5, dv - 0.1, { y: -0.3, mat: 'earth', plain: true, noShadow: true });
-        c.box(du - 1.3, 0.5, dv - 1.3, { y: -0.24, mat: 'paddy', plain: true, noShadow: true });
-      });
+      ricePlot(b, pieces, { x, y, z, ry: N.tilt, w: du, d: dv });
     }
   }
   return b;

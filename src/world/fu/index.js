@@ -15,6 +15,7 @@ import { scenes } from './scenes.js';
 import { boats } from './boats.js';
 import { northWallPart, eastWallPart, parkWallPart, northEnd, xylOuterWall, NE_CORNER, NORTH_X1 } from '../northwall.js';
 import { hillRocksPart } from '../hillrocks.js';
+import { shoreRocksPart } from '../shorerocks.js';
 import hillData from '../../assets/hills/fu.bin?inline';
 
 // 东墙外面：西洋楼最西一院（谐奇趣、黄花阵）的红墙，从福海这边越过园墙望得见；院里的房子不在这一景区里，没有搭
@@ -46,7 +47,7 @@ export async function buildFu({ textures, materials, mainGround, vegetation, fou
     northWallPart('northwall', -1038, NORTH_X1 + 0.35, { group: 'funw', region: 'fuNw', seed: 4811 }),
     eastWallPart('eastwall', NE_CORNER[1] - 0.35, 822.3, { group: 'fuew', region: 'fuEw', seed: 4812 }),
     xylOutside,
-    parkWallPart('fu', ['e'], [-1038, NORTH_X1]), hillRocksPart('fu', F.patch),
+    parkWallPart('fu', ['e'], [-1038, NORTH_X1]), hillRocksPart('fu', F.patch), shoreRocksPart('fu', F),
   ];
   // 离湖心这一片（连湖岸各景）多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: F.cx, z: 330, hx: 300, hz: 440 };
@@ -72,7 +73,7 @@ export async function buildFu({ textures, materials, mainGround, vegetation, fou
   });
   lap('地面');
   T.地面细分 = ground.ms;
-  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true), F);
+  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true, ground.uniforms), F);
   hooks.ground?.(group); // 地面、水面的着色器先开始编译（和下面搭房子同时进行，见 app.js 的 ensureZone）
   // 每搭完一步让出一下主线程（hooks.breathe）：转场的黑幕、"正在搭建"几个字才有机会画出来，不靠浏览器另开线程做动画
   await hooks.breathe?.();

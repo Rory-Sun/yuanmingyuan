@@ -19,7 +19,7 @@ export const RELIEF_SIZE = SIZE;
 
 const DEG = Math.PI / 180;
 
-class Brush {
+export class Brush {
   constructor(g, rng) {
     this.g = g;
     this.rng = rng;

@@ -1,4 +1,5 @@
 import { Builder } from '../pieces.js';
+import { ricePlot } from '../rice.js';
 import { hall } from '../jz/hall.js';
 import { polyPavilion, flatBridge } from '../jz/compound.js';
 import { W, grid, LOST, SW_THEN, SW_NOW, SW_PINES } from './layout.js';
@@ -84,10 +85,7 @@ function paddies(pieces, ground, [u0, v0, u1, v1], nu, nv, seed) {
       if (corners.some(([cx, cz]) => ground.landAt(cx, cz) < 0.98)) continue;
       const ys = [...corners.map(([cx, cz]) => ground.groundY(cx, cz)), ground.groundY(x, z)];
       if (Math.max(...ys) - Math.min(...ys) > 0.45) continue;
-      b.at({ x, y: Math.min(...ys), z, ry: W.tilt }, (c) => {
-        c.box(du - 0.1, 0.5, dv - 0.1, { y: -0.3, mat: 'earth', plain: true, noShadow: true });
-        c.box(du - 1.3, 0.5, dv - 1.3, { y: -0.24, mat: 'paddy', plain: true, noShadow: true });
-      });
+      ricePlot(b, pieces, { x, y: Math.min(...ys), z, ry: W.tilt, w: du, d: dv });
     }
   }
 }

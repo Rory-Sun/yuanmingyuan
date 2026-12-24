@@ -99,6 +99,13 @@ uniform vec4 uYLived;     // x: 整体深浅  y: 云纹强度  z: 使用痕迹�
 uniform vec3 uYLivedTint; // 石料的本色偏向
 uniform vec2 uYFloor;     // 两层地面的标高：广场、高台 —— 墙脚的潮气从这里往上
 #endif
+#ifdef Y_RICE
+uniform float uRiceNear; // 镜头四周这么远以内换成真的稻丛（world/rice.js），薄片让开
+#endif
+#ifdef Y_WALL
+uniform vec3 uYWallA; // 旧了的一遍浆：颜色（对本色的倍数）
+uniform vec3 uYWallB; // 浆皮底下的灰
+#endif
 #ifdef Y_ASHLAR
 uniform vec2 uYAshlar;    // x: 一皮石的高度  y: 一块石的长度（米）
 #endif
@@ -135,6 +142,9 @@ vec3 yPerturb( vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir ) {
 
 // 颜色阶段：三向投影采样细节，叠加斑驳与风化；同时处理"自下而上显现"的裁切
 const FRAG_COLOR = /* glsl */ `
+#ifdef Y_RICE
+float rLv = vYH; // 这一层有多高（0 贴水面，1 稻穗的尖）
+#endif
 float yReveal = 1.0 - vYFx.y;
 float yEdge = 0.0;
 vec3 yW = pow( abs( vYLocalNrm ), vec3( 6.0 ) );
@@ -197,6 +207,12 @@ float yAge = min( 1.0, max( uWeather, yKeep ) * uYWeatherP.x * ( 1.0 + yDirt * 0
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.22, 1.0, 0.74 ), smoothstep( 0.5, 0.72, yMac ) * 0.55 );
   float rTop = clamp( vYWorldNrm.y, 0.0, 1.0 );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.115, 0.118, 0.064 ) * ( 0.7 + 0.7 * yDet.b ), smoothstep( 0.5, 1.0, rTop + ( yMac - 0.5 ) * 0.9 ) * 0.55 );
+  // 水边的石头：贴着水的一截是湿的，发黑，沾着一道绿苔（各景区的水面都在 -0.55 米；别处的石头没有这么低的）
+  float rWy = vYWorldPos.y + ( r1.b - 0.5 ) * 0.16;
+  float rBy = 1.0 - smoothstep( -0.24, -0.04, rWy );
+  diffuseColor.rgb *= 1.0 + 0.45 * rBy; // 常年泡着、晒着，比山上的石头白一些
+  diffuseColor.rgb *= 1.0 - 0.45 * ( 1.0 - smoothstep( -0.5, -0.41, rWy ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.05, 0.062, 0.026 ), 0.5 * ( 1.0 - smoothstep( -0.56, -0.48, rWy ) ) );
   vec3 rG = vec3( ( r1.r - 0.5 ) * 2.2 + ( r2.r - 0.5 ) * 1.6, ( r1.g - 0.5 ) * 0.7 + ( r2.g - 0.5 ) * 0.5, 0.0 );
   yGrad += yW.x > max( yW.y, yW.z ) ? vec3( 0.0, rG.y, rG.x ) : ( yW.z > yW.y ? rG : vec3( rG.x, 0.0, rG.y ) );
 }
@@ -251,6 +267,34 @@ vec3 yFresh = yBase;
 }
 #endif
 diffuseColor.rgb = mix( yFresh, yAged, yAge );
+#ifdef Y_WALL
+if ( abs( vYWorldNrm.y ) < 0.6 ) {
+  // 抹灰刷浆的墙：年年补刷，新旧几遍浆深一块浅一块；雨水从墙帽底下淌下来，一道道发暗；墙根返潮、返白碱、溅着泥；零星几处浆皮起翘脱落
+  vec2 wU = yW.x > yW.z ? vYLocalPos.zy : vYLocalPos.xy;
+  float wA = texture2D( uDetail, wU * vec2( 0.047, 0.1 ) + 0.13 ).b;
+  float wB = texture2D( uDetail, wU * vec2( 0.19, 0.31 ) + 0.57 ).b;
+  float wC = texture2D( uDetail, wU * 0.83 + 0.29 ).b;
+  float wF = texture2D( uDetail, wU.yx * 2.9 + 0.71 ).b;
+  float wE = texture2D( uDetail, vec2( wU.x * 0.0271 + 0.43, wU.y * 0.06 + 0.17 ) ).b; // 最大的一层：十几二十米一变，免得上面几层隔几米重复一次
+  float wN = wA * 0.4 + wE * 0.2 + wB * 0.24 + wC * 0.1 + wF * 0.06;
+  float wWh = step( uYWallA.x, 1.0 ); // 白墙：盛时年年刷，雨痕浅，只在墙帽底下一小段
+  diffuseColor.rgb *= mix( vec3( 1.0 ), uYWallA, smoothstep( 0.43, 0.56, wN ) );
+  diffuseColor.rgb *= 1.0 - mix( 0.13, 0.055, wWh ) * smoothstep( 0.505, 0.525, wB * 0.6 + wA * 0.3 + wF * 0.1 ); // 后补的一块：边是齐的
+  float wS1 = texture2D( uDetail, vec2( wU.x * 0.93 + 0.2, wU.y * 0.05 ) ).b;
+  float wS2 = texture2D( uDetail, vec2( wU.x * 3.1 + 0.6, wU.y * 0.09 + 0.4 ) ).b;
+  float wTop = smoothstep( mix( 0.1, 0.62, wWh ), 1.0, vYH );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.62, 0.61, 0.6 ), vec3( 0.8, 0.79, 0.765 ), wWh ), smoothstep( 0.5, 0.74, wS1 * 0.55 + wS2 * 0.45 + 0.1 * ( wTop - 0.5 ) ) * wTop * ( 0.35 + 0.75 * smoothstep( 0.38, 0.6, wE ) ) );
+  diffuseColor.rgb *= 1.0 - 0.22 * smoothstep( 0.9, 1.0, vYH + ( wS2 - 0.5 ) * 0.1 );
+  float wD = 1.0 - smoothstep( 0.0, 0.14 + 0.3 * wB, vYH );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.72, 0.68, 0.61 ), wD * ( 0.35 + 0.4 * wE ) );
+  float wSalt = smoothstep( 0.46, 0.6, wE * 0.6 + wA * 0.4 ); // 返碱的只是有的墙段
+  diffuseColor.rgb = mix( diffuseColor.rgb, uYWallB, wD * wSalt * smoothstep( 0.44, 0.66, wB * 0.35 + wC * 0.35 + wF * 0.3 ) * 0.34 );
+  float wFl = wC * 0.5 + wB * 0.3 + wF * 0.2 - 0.1 * smoothstep( 0.0, 0.5, vYH ) - 0.07 * ( 1.0 - wSalt );
+  float wFk = smoothstep( 0.615, 0.63, wFl );
+  diffuseColor.rgb = mix( diffuseColor.rgb, uYWallB * ( 0.75 + 0.5 * wF ), wFk * 0.8 );
+  diffuseColor.rgb *= 1.0 - 0.4 * smoothstep( 0.6, 0.615, wFl ) * ( 1.0 - wFk );
+}
+#endif
 #ifdef Y_BRONZE
 {
   // 露天二十多年的青铜不是金子：通体一层褐色的包浆，只有鼓出来的棱 —— 脊背、肩头、耳尖、角 —— 被水冲、被手摸得露出亮铜；
@@ -378,14 +422,15 @@ yGloss = 0.0;
     float lVv = max( yLine( lC.y, 0.08 ), yLine( lC.x + 0.5, 0.08 ) );
     lBar = mix( lH, lVv, lPar );
     lAvg = 0.3;
-  } else if ( lK < 2.5 ) {
-    // 菱花：斜着的方格，每个交点一朵小花
-    lC = vec2( lU * 3.0, lV / 0.26 );
+  } else if ( lK < 2.5 || lK > 3.5 ) {
+    // 菱花：斜着的方格，每个交点一朵小花。4 是细一倍的（正大光明殿）
+    lC = vec2( lU * 3.0, lV / 0.26 ) * ( lK > 3.5 ? 2.0 : 1.0 );
     vec2 lD = vec2( lC.x + lC.y, lC.x - lC.y );
     vec2 lQ = abs( fract( lD ) - 0.5 );
     vec2 lDw = fwidth( lD );
     lBar = max( yLine( lD.x, 0.09 ), yLine( lD.y, 0.09 ) );
-    lBar = max( lBar, smoothstep( 0.27 - lDw.x, 0.27, min( lQ.x, lQ.y ) ) );
+    float lNode = lK > 3.5 ? 0.33 : 0.27;
+    lBar = max( lBar, smoothstep( lNode - lDw.x, lNode, min( lQ.x, lQ.y ) ) );
     lAvg = 0.45;
   } else {
     // 码三箭：密排的竖棂，隔一段一道横棂
@@ -394,7 +439,7 @@ yGloss = 0.0;
     lAvg = 0.32;
   }
   vec2 lCw = fwidth( lC );
-  lBar = mix( lBar, lAvg, smoothstep( 0.35, 1.2, max( lCw.x, lCw.y ) * ( lK > 1.5 && lK < 2.5 ? 2.0 : 1.0 ) ) ); // 远了棂条细过一个像素：换成平均
+  lBar = mix( lBar, lAvg, smoothstep( 0.35, 1.2, max( lCw.x, lCw.y ) * ( ( lK > 1.5 && lK < 2.5 ) || lK > 3.5 ? 2.0 : 1.0 ) ) ); // 远了棂条细过一个像素：换成平均
   vec3 lWood = diffuseColor.rgb;
   vec3 lPaper = vec3( 0.2, 0.185, 0.15 ) * ( 0.8 + 0.4 * yDet.b );
   // 裙板：四边起一道线
@@ -419,6 +464,48 @@ yGloss = 0.0;
   yJoint /= 1.0 + max( yAw.x, yAw.y ) * 30.0; // 远了缝就看不清了
   float yAb = yHash( floor( yAuv ) + 17.0 );
   diffuseColor.rgb *= ( 0.9 + 0.2 * yAb ) * mix( vec3( 1.0 ), vec3( 1.05, 1.0, 0.9 ), fract( yAb * 7.0 ) * 0.6 ) * ( 1.0 - 0.55 * yJoint );
+}
+#endif
+#ifdef Y_RICE
+{
+  // 一行行插的稻：行距八寸上下、株距六寸。每一层薄片只留下稻丛在这个高度的断面，叠起来看就是一丛丛的；远得分不出丛了，只留一层，换成平均色
+  float rD = length( vViewPosition );
+  vec3 rL = vYLocalPos - vYFx.z * vec3( 13.7, 7.3, 19.1 );
+  vec2 rU = rL.xz;
+  vec2 rC = rU / vec2( 0.2, 0.27 );
+  vec2 rI = floor( rC );
+  float rH1 = yHash( mod( rI, 256.0 ) + floor( vYFx.z * 37.0 ) );
+  vec2 rO = ( rC - rI - 0.5 - ( vec2( rH1, fract( rH1 * 57.3 ) ) - 0.5 ) * 0.28 ) * vec2( 0.2, 0.27 );
+  vec2 rFw = fwidth( rU );
+  float rPx = max( rFw.x, rFw.y );
+  float rFar = smoothstep( 0.05, 0.16, rPx );
+  float rGrain = texture2D( uDetail, rU * 5.3 + rLv * 0.37 ).b * 0.6 + texture2D( uDetail, rU.yx * 11.7 + rLv ).b * 0.4;
+  // 丛的粗细：根上一把，往上散开，尖上又稀了
+  float rR = mix( 0.045, 0.15, smoothstep( 0.0, 0.75, rLv ) ) * ( 0.75 + 0.5 * fract( rH1 * 91.7 ) );
+  float rIn = 1.0 - length( rO * vec2( 1.0, 0.85 ) ) / rR; // 1 丛心，0 丛边
+  float rKeep = rIn + ( rGrain - 0.5 ) * 2.6 - smoothstep( 0.55, 1.0, rLv ) * 0.62;
+  bool rBase = rLv > 0.55 && rLv < 0.7; // 远看只留这一层
+  if ( rD < uRiceNear * ( 0.86 + 0.28 * yHash( floor( gl_FragCoord.xy ) ) ) ) discard;
+  if ( abs( vYLocalNrm.y ) < 0.5 ) {
+    // 四边立着的一圈：一根根稻秆，高低不齐
+    float rAl = yW.x > yW.z ? rL.z : rL.x;
+    float rSt = yHash( vec2( mod( floor( rAl * 52.0 ), 256.0 ), 3.0 + floor( vYFx.z * 37.0 ) ) );
+    if ( rFar < 0.9 && rLv > 0.55 + 0.45 * rSt ) discard;
+    if ( rFar < 0.25 && rSt < 0.1 + 0.2 * rLv ) discard;
+    rGrain = rSt;
+  } else if ( rFar > 0.98 ? ! rBase : ( rKeep < ( rBase ? mix( 0.0, -9.0, rFar ) : mix( 0.0, 0.35, rFar ) ) ) ) discard;
+  // 颜色：底下暗，叶尖黄绿，穗子灌着浆、稻草黄；一块田里也有肥有瘦
+  float rBig = texture2D( uDetail, rU * 0.043 + vYFx.z * 0.31 ).b;
+  float rMid = texture2D( uDetail, rU * 0.21 + 0.4 ).b;
+  float rRipe = clamp( 0.2 + 0.5 * fract( vYFx.z * 3.17 ) + ( rBig - 0.5 ) * 1.2, 0.0, 1.0 ); // 每块田黄熟的早晚不一样
+  vec3 rLeaf = mix( vec3( 0.088, 0.142, 0.03 ), vec3( 0.2, 0.245, 0.062 ), rGrain * 0.6 + rMid * 0.4 );
+  vec3 rEar = mix( vec3( 0.21, 0.255, 0.08 ), vec3( 0.29, 0.295, 0.1 ), rRipe );
+  float rE = smoothstep( 0.6, 0.95, rLv ) * smoothstep( 0.4, 0.62, rGrain + 0.16 * rRipe );
+  vec3 rNear = mix( rLeaf, rEar, rE * ( 0.35 + 0.6 * rRipe ) ) * mix( 0.34, 1.12, smoothstep( 0.0, 0.7, rLv ) );
+  // 远看：行与行之间的暗沟还隐约分得出，再远化开
+  float rRow = 0.5 + 0.5 * cos( rC.y * 6.28318 );
+  vec3 rAvg = mix( rLeaf, rEar, 0.22 + 0.4 * rRipe ) * mix( 0.74 + 0.36 * rRow, 0.92, smoothstep( 0.35, 0.9, rFw.y / 0.27 ) );
+  diffuseColor.rgb = mix( rNear, rAvg, rFar ) * ( 0.82 + 0.36 * rBig );
 }
 #endif
 diffuseColor.rgb *= 1.0 + ( yDet.b - 0.5 ) * uYDetail.w + ( yMac - 0.5 ) * uYDetail.w * 0.8;
@@ -466,6 +553,9 @@ const FRAG_NORMAL = /* glsl */ `
   vec2 yDH = vec2( dot( yGrad, dFdx( vYLocalPos ) ), dot( yGrad, dFdy( vYLocalPos ) ) ) * uYDetail.z * ( 1.0 + yAge * 1.4 );
   normal = yPerturb( - vViewPosition, normal, yDH, faceDirection );
 }
+#ifdef Y_RICE
+normal = normalize( viewMatrix[ 1 ].xyz ); // 叶子朝哪边的都有，合起来按朝天算；不然背阴那一边的田沿是一道黑墙
+#endif
 #ifdef Y_BRONZE
 {
   vec2 yFH = vec2( dot( yFurG, dFdx( vYLocalPos ) ), dot( yFurG, dFdy( vYLocalPos ) ) );
@@ -512,6 +602,8 @@ export function patchSurface(mat, opts = {}) {
     reliefShade: 0.42,
     leafy: 0, // > 0：表面贴一层小叶（绿篱、整形树），数值为每米平铺次数
     lived: null, // 落成之后的样子：{ tone 整体深浅, tint 本色, cloud 云纹, grime 使用痕迹, block 块间色差, floors 两层地面标高 }
+    rice: false, // 稻田里叠着的薄片（world/rice.js）
+    wall: null, // 抹灰刷浆的墙：{ old 旧浆的颜色（对本色的倍数）, base 底灰的颜色（线性） }
     rock: false, // 山石：竖向的雨水沟、裂纹、锈斑、顶面的苔
     ashlar: null, // [一皮石高, 一块石长]：给整件的大构件划出错缝的石块
     bronze: null, // { verdigris 铜绿的多少, patina 包浆的深浅, red 红铜, fur 錾刻的毛发细纹 }：几何体需带 aBake（Blender 雕像才有）
@@ -552,6 +644,15 @@ export function patchSurface(mat, opts = {}) {
     mat.defines = { ...(mat.defines || {}), Y_TILE_EDGE: 1 };
     uniforms.uYTileEdge = { value: new THREE.Vector4(...o.tileEdge) };
   }
+  if (o.rice) {
+    mat.defines = { ...(mat.defines || {}), Y_RICE: 1 };
+    uniforms.uRiceNear = shared.uRiceNear;
+  }
+  if (o.wall) {
+    mat.defines = { ...(mat.defines || {}), Y_WALL: 1 };
+    uniforms.uYWallA = { value: new THREE.Vector3(...o.wall.old) };
+    uniforms.uYWallB = { value: new THREE.Vector3(...o.wall.base) };
+  }
   if (o.rock) mat.defines = { ...(mat.defines || {}), Y_ROCK: 1 };
   if (o.ashlar) {
     mat.defines = { ...(mat.defines || {}), Y_ASHLAR: 1 };
@@ -578,7 +679,7 @@ export function patchSurface(mat, opts = {}) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
   };
-  mat.customProgramCacheKey = () => 'ymy-surface-3' + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.rock ? '-rock' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '') + (o.tileEdge ? '-edge' : '');
+  mat.customProgramCacheKey = () => 'ymy-surface-4' + (o.wall ? '-wall' : '') + (o.rice ? '-rice' : '') + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.rock ? '-rock' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '') + (o.tileEdge ? '-edge' : '');
   return mat;
 }
 

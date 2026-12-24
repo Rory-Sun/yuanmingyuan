@@ -24,7 +24,7 @@ export const ENV_KEYS = {
     az: 214, el: 17,
     turbidity: 5.5, rayleigh: 1.0, mie: 0.007, mieG: 0.85,
     cover: 0.27, cloudGain: 0.8, sunDisc: 0.01,
-    skyClamp: 7, envClamp: 1.6,
+    skyClamp: 7, envClamp: 1.6, skyKnee: 7,
     sunColor: [1.0, 0.8, 0.58], sunIntensity: 7.2,
     envIntensity: 1.22, exposure: 0.68,
     bloomThreshold: 3.6, bloomStrength: 0.2,
@@ -36,7 +36,9 @@ export const ENV_KEYS = {
     az: 216, el: 40,
     turbidity: 4.2, rayleigh: 0.78, mie: 0.005, mieG: 0.8,
     cover: 0.24, cloudGain: 1, sunDisc: 0.01,
-    skyClamp: 14, envClamp: 5,
+    // skyKnee：看得见的天空从这个亮度起往回收，收在泛光的门槛（6.5）以下，只有太阳四周那一圈越过去。
+    // 以前朝着太阳那半边天整片都过了门槛，光晕糊下来，逆光的林子成了一片发灰的奶白（关掉泛光一比就知道，不是雾）
+    skyClamp: 14, envClamp: 5, skyKnee: 5,
     sunColor: [1.0, 0.93, 0.82], sunIntensity: 9.5,
     envIntensity: 0.8, exposure: 0.45,
     bloomThreshold: 6.5, bloomStrength: 0.12,
@@ -112,12 +114,12 @@ export class Environment {
     if (c0 < 0 || c1 < c0) throw new Error('天空着色器里云的那一段变了，补丁没打上');
     const skyFrag = `${sf.slice(0, c0)}${CLOUD_SHADE}${sf.slice(c1)}`
       .replace('void main() {', `${CLOUD_LOOKUP}\nvoid main() {`)
-      .replace('uniform float time;', 'uniform float time; uniform float envClamp; uniform float envDesat;')
+      .replace('uniform float time;', 'uniform float time; uniform float skyKnee; uniform float envClamp; uniform float envDesat;')
       .replace(
         'gl_FragColor = vec4( texColor, 1.0 );',
-        'vec3 yC = mix( texColor, vec3( dot( texColor, vec3( 0.2126, 0.7152, 0.0722 ) ) ), envDesat ); gl_FragColor = vec4( yC * min( 1.0, envClamp / max( max( yC.r, yC.g ), max( yC.b, 1e-4 ) ) ), 1.0 );',
+        'vec3 yC = mix( texColor, vec3( dot( texColor, vec3( 0.2126, 0.7152, 0.0722 ) ) ), envDesat ); float yM = max( max( yC.r, yC.g ), max( yC.b, 1e-4 ) ); float yT = yM < skyKnee ? yM : skyKnee + 1.4 * ( 1.0 - exp( ( skyKnee - yM ) / 3.5 ) ) + 7.0 * smoothstep( 11.0, 17.0, yM ); gl_FragColor = vec4( yC * min( yT, envClamp ) / yM, 1.0 );',
       );
-    if (!skyFrag.includes('envDesat ); gl_FragColor')) throw new Error('天空着色器的出口变了，补丁没打上');
+    if (!skyFrag.includes('envDesat ); float yM')) throw new Error('天空着色器的出口变了，补丁没打上');
     const makeSky = (uniforms) => {
       const m = new THREE.Mesh(
         new THREE.BoxGeometry(1, 1, 1),
@@ -128,7 +130,7 @@ export class Environment {
       return m;
     };
     this.clouds = new Clouds(renderer);
-    this.sky = makeSky({ ...THREE.UniformsUtils.clone(Sky.SkyShader.uniforms), ...this.clouds.uniforms, envClamp: { value: 12 }, envDesat: { value: 0 } });
+    this.sky = makeSky({ ...THREE.UniformsUtils.clone(Sky.SkyShader.uniforms), ...this.clouds.uniforms, skyKnee: { value: 7 }, envClamp: { value: 12 }, envDesat: { value: 0 } });
     this.sky.renderOrder = 90; // 天空最后画：它在最远处，只补还空着的像素，被房子、树挡住的那些不用算
     scene.add(this.sky);
 
@@ -263,6 +265,7 @@ export class Environment {
       .multiplyScalar((s.sunIntensity * s.cloudGain) / Math.PI);
     su.showSunDisc.value = s.sunDisc;
     su.envClamp.value = s.skyClamp;
+    su.skyKnee.value = s.skyKnee;
     this.envUniforms.envClamp.value = s.envClamp;
     this.envUniforms.envDesat.value = s.envDesat;
     sunDirection(s.az, s.el, this.sunDir);
@@ -369,10 +372,10 @@ export class Environment {
    * 镜头进了屋（k = 1）：屋里只靠窗光，一屋子深色木器和绸缎，对比要比外面足；窗外的亮天不许在屋里晕开一片白雾。
    * 每帧都调，只改几个数
    */
-  setIndoor(k) {
+  setIndoor(k, sat = 0.08) {
     const s = this.state;
     this.pipeline.gradeUniforms.uContrast.value = s.con * (1 + 0.1 * k);
-    this.pipeline.gradeUniforms.uSaturation.value = s.sat * (1 + 0.08 * k);
+    this.pipeline.gradeUniforms.uSaturation.value = s.sat * (1 + sat * k);
     if (this.pipeline.bloom) this.pipeline.bloom.strength = s.bloomStrength * (1 - 0.7 * k);
   }
 

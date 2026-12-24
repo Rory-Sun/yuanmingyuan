@@ -106,8 +106,9 @@ export function createMaterials() {
   M.glazeGreen = glaze(0x2f7a4c);
 
   // 园墙：红墙身、青灰瓦顶
-  M.redwall = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7e352a, roughness: 0.92 }), {
-    detailScale: 0.5, bump: 0.25, mottle: 0.22, weather: 0.3, topDirt: 0,
+  // 红土子刷的浆，不是油漆：发粉、发旧，新刷的一块深、旧的一块浅（新旧怎么分布是推定的）
+  M.redwall = patchSurface(new THREE.MeshStandardMaterial({ color: 0x79382c, roughness: 0.95 }), {
+    detailScale: 0.5, bump: 0.07, mottle: 0.1, weather: 0.3, topDirt: 0, wall: { old: [1.2, 1.62, 1.72], base: [0.3, 0.22, 0.17] },
   });
   M.tileGrey = patchSurface(new THREE.MeshStandardMaterial({ color: 0x4b4f52, roughness: 0.8 }), {
     detailScale: 2.0, bump: 0.6, mottle: 0.3, weather: 0.2,
@@ -126,7 +127,14 @@ export function createMaterials() {
   M.tileBlackGJ = patchSurface(new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.5, vertexColors: true }), {
     detailScale: 0.8, bump: 0.3, mottle: 0.2, weather: 0.25, streak: 0.4, topDirt: 0.15, uvMode: 'tile', tileEdge: [0.36, 1.05, 0.62, 0.75],
   });
-  // 稻田：一块块灌着水的田，稻子抽了穗（盛时才有）
+  // 稻子（盛时才有）：一层层叠起来的薄片，每片上只留下稻丛的断面，见 patch.js 的 Y_RICE 和 world/rice.js。颜色全在着色器里，这一层有多高看构件自己的归一化高度
+  M.rice = patchSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), {
+    detailScale: 0.5, bump: 0, mottle: 0, weather: 0, topDirt: 0, streak: 0, rice: true,
+  });
+  M.paddyWater = patchSurface(new THREE.MeshStandardMaterial({ color: 0x2a2f20, roughness: 0.14 }), {
+    detailScale: 0.3, bump: 0.02, mottle: 0.2, weather: 0, topDirt: 0, streak: 0,
+  });
+  // 打过的草坪（绮春园今天的几块运动场地）
   M.paddy = patchSurface(new THREE.MeshStandardMaterial({ color: 0x5d7230, roughness: 0.95 }), {
     detailScale: 0.5, bump: 0.5, mottle: 0.7, weather: 0,
   });
@@ -147,7 +155,7 @@ export function createMaterials() {
   });
   // 白粉墙（《四十景图》上山墙、院墙都是白的）
   M.whitewash = patchSurface(new THREE.MeshStandardMaterial({ color: 0xd9d5c8, roughness: 0.9 }), {
-    detailScale: 0.5, bump: 0.12, mottle: 0.09, weather: 0.5, topDirt: 0.2, lived: { tone: 0.97, tint: [1, 1, 1], cloud: 0.04, grime: 1.2, block: 0, floors: [0, 0] },
+    detailScale: 0.5, bump: 0.07, mottle: 0.07, weather: 0.5, topDirt: 0.2, lived: { tone: 0.97, tint: [1, 1, 1], cloud: 0, grime: 0.7, block: 0, floors: [0, 0] }, wall: { old: [0.955, 0.945, 0.91], base: [0.4, 0.36, 0.29] },
   });
   // 青砖：槛墙、墙的下碱
   M.brick = patchSurface(new THREE.MeshStandardMaterial({ color: 0x6f7376, roughness: 0.9 }), {

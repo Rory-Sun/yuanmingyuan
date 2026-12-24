@@ -10,6 +10,7 @@ export const shared = {
   uWeather: { value: 1 }, // 1 = 百年风化的遗址，0 = 刚落成
   uRestore: { value: 0 }, // 0 = 今日遗址，1 = 乾隆盛世
   uTime: { value: 0 },
+  uRiceNear: { value: 0 }, // 镜头四周多少米以内的稻子是一丛丛真的（world/rice.js），远处的薄片在这个圈里让开
   uGlowColor: { value: new THREE.Color(1.0, 0.6, 0.2) },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uSunColor: { value: new THREE.Color(1, 1, 1) },

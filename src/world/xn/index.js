@@ -16,6 +16,8 @@ import { yingshui } from './yingshui.js';
 import { ponds } from './ponds.js';
 import { northWallPart, parkWallPart } from '../northwall.js';
 import { hillRocksPart } from '../hillrocks.js';
+import { shoreRocksPart } from '../shorerocks.js';
+import { createRice } from '../rice.js';
 import hillData from '../../assets/hills/xn.bin?inline';
 
 /**
@@ -32,7 +34,7 @@ export async function buildXn({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'xn';
-  const builders = [shoreXn, lianxi, duojia, wenyuan, shuimu, danbo, yingshui, ponds, northWallPart('northwall', -1704, -1251, { group: 'xnnw', region: 'xnNw', seed: 6811 }), parkWallPart('xn', [], [-1704, -1251]), hillRocksPart('xn', X.patch)];
+  const builders = [shoreXn, lianxi, duojia, wenyuan, shuimu, danbo, yingshui, ponds, northWallPart('northwall', -1704, -1251, { group: 'xnnw', region: 'xnNw', seed: 6811 }), parkWallPart('xn', [], [-1704, -1251]), hillRocksPart('xn', X.patch), shoreRocksPart('xn', X)];
   // 离北部这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: -1477, z: 279, hx: 222, hz: 355 }; // 北边到北墙外（z -76）
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
@@ -57,7 +59,7 @@ export async function buildXn({ textures, materials, mainGround, vegetation, fou
   });
   lap('地面');
   T.地面细分 = ground.ms;
-  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true), X);
+  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true, ground.uniforms), X);
   hooks.ground?.(group); // 地面、水面的着色器先开始编译（和下面搭房子同时进行，见 app.js 的 ensureZone）
   // 每搭完一步让出一下主线程（hooks.breathe）：转场的黑幕、"正在搭建"几个字才有机会画出来，不靠浏览器另开线程做动画
   await hooks.breathe?.();
@@ -74,6 +76,7 @@ export async function buildXn({ textures, materials, mainGround, vegetation, fou
   lap('搭建');
   const stats = pieces.build(group, materials);
   for (const b of builders) b.attach?.(group, ground);
+  const rice = createRice(group, pieces.plots); // 脚边一丛丛的稻子
   lap('合批');
   hooks.batches?.(group); // 剩下的着色器（荷塘之类）也先开始编译，和下面种树同时进行
   lap('交编译');
@@ -93,13 +96,16 @@ export async function buildXn({ textures, materials, mainGround, vegetation, fou
     pieces,
     small,
     inland: [],
+    follow: [rice.mesh],
     stats: { ...stats, trees: trees.length, ms: T },
     setProgress(p) {
       pieces.setProgress(p);
       for (const b of builders) b.setProgress?.(p);
+      rice.setProgress(p);
     },
     update(camera) {
       lodUpdate(lod, camera);
+      rice.update(camera);
     },
   };
 }

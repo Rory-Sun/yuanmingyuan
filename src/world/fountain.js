@@ -58,12 +58,13 @@ export class Fountain {
       uReflOn: reflection ? reflection.uniforms.uReflOn : { value: 0 },
     };
     // 水面材质可以再要一份（湖面用：颜色、透明度另给，着色器是同一个）
-    this.makeWater = (color = 0x173f47, opacity = 0.84, lake = false) => {
+    // shore：这片水所在的地面的参数（遮罩里有岸线）—— 近岸的水浅、看得见底，颜色发黄
+    this.makeWater = (color = 0x173f47, opacity = 0.84, lake = false, shore = null) => {
     const mat = new THREE.MeshPhysicalMaterial({ color, roughness: lake ? 0.15 : 0.06, metalness: 0, ior: 1.33, transparent: true, opacity, envMapIntensity: 1.25 });
     mat.defines.YMY_CLOUD_PIXEL = ''; // 三角形很大：云影逐像素算（见 atmosphere.js）
     mat.defines.YMY_CLOUD_SOFT = '';
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.waterUniforms);
+      Object.assign(shader.uniforms, this.waterUniforms, shore && { uWMask: shore.uGMask, uWRect: shore.uGRect });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWW;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWW = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
@@ -78,6 +79,7 @@ export class Fountain {
           uniform mat4 uReflMatrix;
           uniform float uReflOn;
           varying vec3 vWW;
+          ${shore ? 'uniform sampler2D uWMask;\nuniform vec4 uWRect;' : ''}
           vec3 wGrad;
           vec2 wSlope;
           vec3 wFlat;
@@ -90,6 +92,17 @@ export class Fountain {
             vec3 grad = sign( det ) * ( dHdxy.x * r1 + dHdxy.y * r2 );
             return normalize( abs( det ) * surfNorm - grad );
           }`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          shore ? `#include <map_fragment>
+          {
+            // 水有多深：和地形同一条式子（jz/ground.js 的 groundY，湖床两米上下、水面低于地面 0.55 米）
+            float wS = smoothstep( 0.12, 0.62, texture2D( uWMask, ( vWW.xz - uWRect.xy ) * uWRect.zw ).a );
+            float wDeep = 1.0 - exp( - 2.3 * max( 0.0, 2.0 * ( 1.0 - wS ) - 0.55 ) );
+            diffuseColor.rgb = mix( vec3( 0.115, 0.112, 0.062 ), diffuseColor.rgb, wDeep );
+            diffuseColor.a *= mix( 0.2, 1.0, wDeep );
+          }` : '#include <map_fragment>',
         )
         .replace(
           '#include <normal_fragment_maps>',
@@ -136,13 +149,16 @@ export class Fountain {
             outgoingLight = outgoingLight * ( 1.0 - wRefl.a * wF ) + wRefl.rgb * wF;
             diffuseColor.a = mix( diffuseColor.a, 1.0, wRefl.a * wF );
           }
+          ${shore ? `// 浅水看得见底，但贴着水面看过去照样映着天：反光不跟着变透明
+          diffuseColor.a = mix( diffuseColor.a, 1.0, 0.02 + 0.98 * pow( 1.0 - saturate( dot( wFlat, normalize( vViewPosition ) ) ), 5.0 ) );` : ''}
           #include <opaque_fragment>`,
         );
     };
-    mat.customProgramCacheKey = () => (lake ? 'ymy-water-lake-4' : 'ymy-water-4');
+    mat.customProgramCacheKey = () => (lake ? 'ymy-water-lake-5' : 'ymy-water-4') + (shore ? '-shore' : '');
     return mat;
     };
     this.waterMat = this.makeWater();
+    this.pondMat = this.makeWater(0x35463a, 0.9, true); // 方河：蓄着的是河湖水，和各处的湖一个颜色
 
     // ---------- 水珠、水带、涟漪共用的参数 ----------
     this.dropUniforms = {
@@ -412,9 +428,9 @@ export class Fountain {
     U.push(u0, 0, u0, 1, u0 + w, 1, u0, 0, u0 + w, 1, u0 + w, 0);
   }
 
-  /** 登记一片水面（轮廓为 [x, z]），level 为蓄满后的水位 */
-  addSurface({ outline, level, floor = 0.05 }) {
-    const mesh = new THREE.Mesh(flatShape(outline, 0), this.waterMat);
+  /** 登记一片水面（轮廓为 [x, z]），level 为蓄满后的水位；lake：大片的河湖水（方河），不是喷泉池里的清水 */
+  addSurface({ outline, level, floor = 0.05, lake = false }) {
+    const mesh = new THREE.Mesh(flatShape(outline, 0), lake ? this.pondMat : this.waterMat);
     mesh.renderOrder = 2;
     mesh.receiveShadow = true;
     mesh.visible = false;
@@ -714,6 +730,7 @@ export class Fountain {
     }
     if (this.surfaces.length) this.waterY = this.surfaces[0].mesh.position.y;
     this.waterMat.opacity = 0.84 * Math.min(1, fill * 3);
+    this.pondMat.opacity = 0.9 * Math.min(1, fill * 3);
     this.waterUniforms.uRipple.value = 0.22 + 0.5 * flow;
     this.dropUniforms.uFlow.value = flow;
     const on = flow > 0.001;

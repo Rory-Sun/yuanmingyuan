@@ -3,7 +3,9 @@ import { Pieces } from '../pieces.js';
 import { J } from './layout.js';
 import { createJzGround, createJzWater } from './ground.js';
 import { plantJz } from './plants.js';
-import { zhengda } from './zhengda.js';
+import { zhengda, ZD } from './zhengda.js';
+import { zdMaterials } from '../../materials/zdroom.js';
+import { ZD_FLOOR } from './zdroom.js';
 import { jiuzhou } from './jiuzhou.js';
 import { changchun } from './changchun.js';
 import { qinzheng } from './qinzheng.js';
@@ -14,6 +16,7 @@ import { makeSuhua } from './suhua.js';
 import { shared } from '../../core/shared.js';
 import { parkWallPart } from '../northwall.js';
 import { hillRocksPart } from '../hillrocks.js';
+import { shoreRocksPart } from '../shorerocks.js';
 
 /**
  * 中轴景区（正大光明、九州清晏）。第一次切过来时才搭：平时不占启动时间。
@@ -27,15 +30,16 @@ export async function buildJz({ textures, materials, mainGround, vegetation, fou
     T.t = n;
   };
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
+  zdMaterials(materials, [ZD.hall.x, ZD_FLOOR, ZD.hall.z]);
   const group = new THREE.Group();
   group.name = 'jz';
-  const builders = [zhengda, jiuzhou, changchun, qinzheng, houhu, dongtian, dagong, parkWallPart('jz', ['gate', 'ft']), hillRocksPart('jz', J.patch)];
+  const builders = [zhengda, jiuzhou, changchun, qinzheng, houhu, dongtian, dagong, parkWallPart('jz', ['gate', 'ft']), hillRocksPart('jz', J.patch), shoreRocksPart('jz', J)];
   const ground = createJzGround(group, textures, mainGround.uniforms, (g) => {
     for (const b of builders) b.pave?.(g);
   });
   lap('地面');
   T.地面细分 = ground.ms;
-  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true));
+  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true, ground.uniforms));
   hooks.ground?.(group); // 地面、水面的着色器先开始编译（和下面搭房子同时进行，见 app.js 的 ensureZone）
   // 每搭完一步让出一下主线程（hooks.breathe）：转场的黑幕、"正在搭建"几个字才有机会画出来，不靠浏览器另开线程做动画
   await hooks.breathe?.();
@@ -51,6 +55,9 @@ export async function buildJz({ textures, materials, mainGround, vegetation, fou
   T.各组 = bt;
   lap('搭建');
   const stats = pieces.build(group, materials);
+  // 正大光明殿里的陈设：自动算的包围球被几根通长的梁撑大了一倍，四五十米外还在白画。换成贴着屋子的（半对角线 19 米），
+  // 加上 cullInside 的 15 米，正好是门洞那层幕全黑的地方（见 zdroom.js 的 zdDusk）
+  pieces.inside[0].boundingSphere.set(new THREE.Vector3(ZD.hall.x, ZD_FLOOR + 3.1, ZD.hall.z - 1.5), 19.2);
   for (const b of builders) b.attach?.(group, ground);
   lap('合批');
   hooks.batches?.(group); // 剩下的着色器（荷塘之类）也先开始编译，和下面种树同时进行
@@ -62,7 +69,7 @@ export async function buildJz({ textures, materials, mainGround, vegetation, fou
   delete T.t;
   const lod = zoneLod(pieces, materials);
   // 倒影里也不画不到一米的小构件（和西洋楼那边一样）；勤政亲贤四周没有做出来的水面，整组都不进倒影
-  const small = pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5 || String(b.mesh.userData.region).startsWith('qz')).map((b) => b.mesh);
+  const small = pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5 || /^(qz|zdIn$)/.test(b.mesh.userData.region)).map((b) => b.mesh);
   return {
     group,
     ground,

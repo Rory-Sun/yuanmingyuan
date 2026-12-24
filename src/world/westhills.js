@@ -35,8 +35,9 @@ void main() {
   vT = aTint;
   vec4 mv = viewMatrix * vec4( position, 1.0 );
   gl_Position = projectionMatrix * mv;
-  // 山在镜头的远裁剪面（2600 米）以外：压到最远处，免得被裁掉。园子里的东西都画完了才轮到它（见下面的 renderOrder），只补还空着的像素
-  gl_Position.z = gl_Position.w;
+  // 山大多在镜头的远裁剪面（2600 米）以外：压到最远处，免得被裁掉。园子里的东西都画完了才轮到它（见下面的 renderOrder），只补还空着的像素。
+  // 万寿山就在园子西边，落在 2600 米以内的照真实的远近算：不然园子的地面铺到它背后，反把它盖住，只剩山顶的佛香阁悬着
+  gl_Position.z = aTint.r < -0.5 ? gl_Position.w : min( gl_Position.z, gl_Position.w );
 }`;
 
 const FRAG = /* glsl */ `
@@ -81,11 +82,17 @@ void main() {
   float opt = d * mix( 5.0e-5, 1.5e-4, low );
   vec3 k = 1.0 - exp( - opt * vec3( 0.86, 1.0, 1.18 ) );
   // 山脚和山前的平原：两公里外园子的地面已经全化进霾色（见 ground.js），这里接着同一个颜色
-  float plain = ( 1.0 - smoothstep( 6.0, 70.0, vW.y ) ) * smoothstep( 1250.0, 2300.0, d );
+  // 近的山（三四公里外的万寿山，高出平地才五十来米）只化掉山脚一截，不然整座山没了，山顶的佛香阁悬在雾上
+  float foot = smoothstep( 4.0, mix( 24.0, 70.0, smoothstep( 4500.0, 10000.0, d ) ), vW.y );
+  float plain = ( 1.0 - foot ) * smoothstep( 1250.0, 2300.0, d );
   k = mix( k, vec3( 1.0 ), plain );
+  // 平原铺到天边的那几度：雾色和它背后的天总差着一点，从高处朝着太阳看就是一条齐齐的硬边。越近地平线越透，化进天里
+  // 山脚底下已经垫着平原：山只管自己露出来的部分，两层半透的叠在一起会显出一道边
+  float far = vT.r < - 0.5 ? smoothstep( 0.0, 0.07, - ray.y / d ) : foot;
   float side = dot( dir, uAirSun.xz ) * 0.5 + 0.5;
-  vec3 fog = mix( uAirAnti, uAirGlow, side * side * side );
-  gl_FragColor = vec4( mix( col, fog * mix( vec3( 0.72, 0.9, 1.12 ), vec3( 1.0 ), k * k ), k ), 1.0 );
+  side *= side * side;
+  vec3 fog = mix( uAirAnti, uAirGlow, side );
+  gl_FragColor = vec4( mix( col, fog * mix( mix( vec3( 0.72, 0.9, 1.12 ), vec3( 0.86, 0.8, 0.7 ), side ), vec3( 1.0 ), k * k ), k ), far ); // 薄霾的颜色同 core/atmosphere.js
 }`;
 
 /** 一座层层收分的八角塔（或阁）：[底半径, 顶半径, 层数, 总高]，每层一圈挑檐 */
@@ -114,7 +121,8 @@ function tower(out, x, y, z, r0, r1, storeys, height, wall, eave) {
 export function createWestHills() {
   const bin = atob(data.slice(data.indexOf(',') + 1));
   const q = (R1 / R0) ** (1 / (NR - 1));
-  const H = (j, i) => (bin.charCodeAt(j * NA + i) / 255) ** 2 * HM;
+  const taper = (i) => THREE.MathUtils.smoothstep(Math.min(i, NA - 1 - i), 0, 26); // 表的两头（各约八度）收平：不然从高处看，山在那儿一刀切齐
+  const H = (j, i) => (bin.charCodeAt(j * NA + i) / 255) ** 2 * HM * taper(i);
   // 平地的高度：地球是弯的，越远越低（系数里扣掉了大气折射）
   const flat = (r) => -3 - (r * r * 0.87) / 12742000;
   const pos = [];
@@ -155,6 +163,7 @@ export function createWestHills() {
   const out = { pos, idx: [], tint: new Array(pos.length).fill(0) };
   const stone = [0.42, 0.38, 0.3];
   const tile = [0.09, 0.095, 0.1];
+  out.tint.fill(-1, n0 * 3); // 平原的记号
   tower(out, -5371, 82, 2295, 6.5, 4.2, 7, 47.5, stone, tile); // 玉峰塔
   tower(out, -3375, 44, 1585, 11.5, 8, 4, 41, [0.2, 0.09, 0.06], [0.24, 0.16, 0.04]); // 佛香阁
   const geo = new THREE.BufferGeometry();
@@ -186,6 +195,7 @@ export function createWestHills() {
     fragmentShader: FRAG,
     side: THREE.DoubleSide,
     depthWrite: false, // 自己从远往近排好了次序
+    blending: THREE.CustomBlending, // 只有天边的平原是半透的。不标 transparent：还得排在天空后面、树和水之前画（这种混合默认就是按 alpha 盖上去）
     uniforms: {
       uSunDir: shared.uSunDir,
       uSunColor: shared.uSunColor,

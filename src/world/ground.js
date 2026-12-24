@@ -313,6 +313,16 @@ float gWood = smoothstep( 0.36, 0.66, g3.b * 0.5 + g2.b * 0.3 + g1.b * 0.2 ) * s
 // 水底（只有带水面的那一片地用得上）：遮罩的 A 通道 = 0 的地方是湖床，一色的深泥
 // 外圈粗网格压到水面以下的部分也算（不然区块边上的水底露出一条草色的硬边）
 float gBed = max( max( uGWater, 0.0 ) * ( 1.0 - gm.a ) * gIn, abs( uGWater ) * ( 1.0 - smoothstep( -1.4, -0.9, vGW.y ) ) );
+// 岸坡：草长到离水一两尺的地方就断断续续，露出土；贴着水的一截常年湿着发黑；水底越深越暗
+float gBankK = 0.0;
+float gBankW = 0.0;
+if ( uGWater > 0.5 && gBed > 0.01 ) {
+  float gBn = vGW.y + ( g1.b - 0.5 ) * 0.36 + ( g2.b - 0.5 ) * 0.3;
+  gBankK = 1.0 - smoothstep( -0.34, -0.06, gBn );
+  gBankW = 1.0 - smoothstep( -0.5, -0.3, vGW.y + ( g1.b - 0.5 ) * 0.14 );
+  gBed = 1.0 - smoothstep( -1.55, -0.65, vGW.y );
+}
+vec3 gBankC = mix( vec3( 0.112, 0.094, 0.06 ), vec3( 0.178, 0.15, 0.098 ), g1.b * 0.6 + g0.b * 0.4 ) * ( 1.0 - 0.4 * gBankW );
 float gGraze = pow( 1.0 - abs( dot( normalize( vViewPosition ), viewMatrix[1].xyz ) ), 3.0 );
 float gLawnK = smoothstep( 0.6, 0.85, gm.g );
 float gYard = smoothstep( 0.2, 0.42, gm.g + ( g2.b - 0.5 ) * 0.3 * step( 0.02, gm.g ) ) * ( 1.0 - gLawnK );
@@ -351,7 +361,7 @@ if ( uGroundP < 0.99 ) {
   gRuin = mix( gRuin, gLcol, gLk );
 }
 gRuin = mix( gRuin, vec3( 0.13, 0.102, 0.047 ) * ( 0.6 + 0.8 * g1.b ), gWood );
-gRuin = mix( gRuin, vec3( 0.045, 0.05, 0.035 ), gBed );
+gRuin = mix( mix( gRuin, gBankC * 1.8, gBankK ), vec3( 0.045, 0.05, 0.035 ), gBed );
 }
 
 if ( gL > 0.0 ) {
@@ -544,7 +554,7 @@ if ( vGOut > 1.0 && uGroundP > 0.01 ) {
   gRest = mix( gRest, vec3( 0.2, 0.165, 0.112 ) * ( 0.8 + 0.4 * g1.a ), ( 1.0 - smoothstep( 1.7, 2.9 + 0.5 * gFpx, gRd ) ) * min( 1.0, 4.6 / ( gFpx + 3.4 ) ) );
 }
 
-gRest = mix( gRest, vec3( 0.04, 0.05, 0.036 ), gBed );
+gRest = mix( mix( gRest, gBankC * 1.35, gBankK ), vec3( 0.04, 0.05, 0.036 ), gBed );
 }
 diffuseColor.rgb = mix( gRuin, gRest, gL );
 float gPave = gPr * gL;

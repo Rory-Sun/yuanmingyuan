@@ -317,7 +317,7 @@ export function buildXianfa(pieces) {
     }
     // 河底和水面：盛时是会动的水面，今天是一池暗绿的静水
     const inner = [[x0 + 0.3, EZ - hw + 0.3], [x1 - CH - 0.1, EZ - hw + 0.3], [x1 - 0.3, EZ - hw + CH + 0.1], [x1 - 0.3, EZ + hw - CH - 0.1], [x1 - CH - 0.1, EZ + hw - 0.3], [x0 + 0.3, EZ + hw - 0.3]];
-    out.waters.push({ outline: inner, level: WATER, floor: 0.06 });
+    out.waters.push({ outline: inner, level: WATER, floor: 0.06, lake: true });
     const thirds = [x0 + 0.3, x0 + (x1 - x0) / 3, x0 + ((x1 - x0) * 2) / 3, x1 - 0.3];
     for (let j = 0; j < 3; j++) {
       const xa = thirds[j];

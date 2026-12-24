@@ -635,12 +635,19 @@ export function interiorKit(pieces, group, region) {
   const throne = (b, { x, y, z, ry = 0, cushion = YELLOW }) =>
     b.at({ x, y, z, ry }, (bb) => {
       // 地平：三级（晁俊秀信："带几级台阶的平台"）
-      bb.box(4.9, 0.14, 3.5, { ...base, z: 0.1, mat: 'inWood', plain: false });
-      bb.box(4.3, 0.14, 3.0, { ...base, y: 0.14, mat: 'inWood', plain: false });
-      bb.box(3.7, 0.14, 2.6, { ...base, y: 0.28, z: -0.1, mat: 'inWood', plain: false });
-      bb.box(4.916, 0.012, 3.516, { ...base, y: 0.124, z: 0.1, mat: 'inGold' });
-      bb.box(4.316, 0.012, 3.016, { ...base, y: 0.264, mat: 'inGold' });
-      bb.box(3.716, 0.012, 2.616, { ...base, y: 0.404, z: -0.1, mat: 'inGold' });
+      // 紫红漆：黑漆在背光的屋里只剩一条金线，看不出是台阶；踢面上描一道金卷草，上下各一道金边（漆色、花样是我定的）
+      [[4.9, 3.5, 0.1], [4.3, 3.0, 0], [3.7, 2.6, -0.1]].forEach(([w, d, oz], i) => {
+        const y0 = i * 0.14;
+        bb.box(w, 0.14, d, { ...base, y: y0, z: oz, mat: 'inWood', plain: false, tint: C(2.5, 1.35, 1.2) });
+        for (const yy of [0.004, 0.122]) bb.box(w + 0.016, 0.012, d + 0.016, { ...base, y: y0 + yy, z: oz, mat: 'inGold' });
+        // 一段一米上下，接着排：拉得太长卷草就扁了
+        const run = (len, put) => {
+          const n = Math.round(len / 1.05);
+          for (let k = 0; k < n; k++) put(((k + 0.5) / n - 0.5) * (len - 0.24), ((len - 0.24) / n) * 0.96);
+        };
+        run(w, (u, l) => bb.add(gScrollBand, { ...base, x: u, y: y0 + 0.07, z: oz + d / 2 + 0.008, sx: l, sy: 1.4, sz: 1, mat: 'inGold' }));
+        for (const s of [-1, 1]) run(d, (u, l) => bb.add(gScrollBand, { ...base, x: s * (w / 2 + 0.008), y: y0 + 0.07, z: oz + u, ry: (s * Math.PI) / 2, sx: l, sy: 1.4, sz: 1, mat: 'inGold' }));
+      });
       bb.add(gCarpet(0), { ...base, y: 0.425, z: -0.1, sx: 3.4, sz: 2.3, mat: 'inCarpet' });
       bb.add(gBlob, { ...shade, y: 0.43, z: -0.3, sx: 3.4, sz: 2.4 });
       const Y = 0.42;
@@ -1129,7 +1136,7 @@ export function interiorKit(pieces, group, region) {
         bb.add(gFinial, { ...base, x: s * 0.22, y: 2.28, s: 0.6, mat: 'inGold' });
       }
     });  return {
-    base, room, panel, roundStele, woodScreen, chandelier, tapestry, hanging, mirror, carpet, organ, stele, niche, C,
+    base, blob: gBlob, pad: gPad, bolster: gBolster, dial: gFace, dialGilt: gGilt, dialMarks: gMarks, vaseBody: gVase, room, panel, roundStele, woodScreen, chandelier, tapestry, hanging, mirror, carpet, organ, stele, niche, C,
     curio: under(curio, 1.2, 1.0),
     harpsichord: under(harpsichord, 3.0, 2.0),
     organClock: under(organClock, 2.0, 1.5),

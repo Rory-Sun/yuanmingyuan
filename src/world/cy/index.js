@@ -14,6 +14,7 @@ import { scenesCy } from './scenes.js';
 import { lotusCy } from './lotus.js';
 import { parkWallPart } from '../northwall.js';
 import { hillRocksPart } from '../hillrocks.js';
+import { shoreRocksPart } from '../shorerocks.js';
 import { edges } from './edges.js';
 import hillData from '../../assets/hills/cy.bin?inline';
 
@@ -30,7 +31,7 @@ export async function buildCy({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'cy';
-  const builders = [shoreCy, hanjing, haiyue, gate, scenesCy, lotusCy, edges, parkWallPart('cy', ['e', 'cs', 'ce']), hillRocksPart('cy', C.patch)];
+  const builders = [shoreCy, hanjing, haiyue, gate, scenesCy, lotusCy, edges, parkWallPart('cy', ['e', 'cs', 'ce']), hillRocksPart('cy', C.patch), shoreRocksPart('cy', C)];
   // 离长春园这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: 62.5, z: 460, hx: 477.5, hz: 350 }; // 西边到西墙外（x -415）
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
@@ -55,7 +56,7 @@ export async function buildCy({ textures, materials, mainGround, vegetation, fou
   });
   lap('地面');
   T.地面细分 = ground.ms;
-  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true), C);
+  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true, ground.uniforms), C);
   hooks.ground?.(group); // 地面、水面的着色器先开始编译（和下面搭房子同时进行，见 app.js 的 ensureZone）
   // 每搭完一步让出一下主线程（hooks.breathe）：转场的黑幕、"正在搭建"几个字才有机会画出来，不靠浏览器另开线程做动画
   await hooks.breathe?.();

@@ -64,8 +64,11 @@
       #side .bar { display: flex; gap: 6px; }
       #side button { padding: 7px 12px 7px 14px; border: 1px solid var(--line); border-radius: 2px; background: var(--ink); font-size: 13px; letter-spacing: 0.2em; text-align: right; white-space: nowrap; backdrop-filter: blur(6px); transition: border-color 0.25s, color 0.25s, background 0.25s; }
       #side button:hover, #side button.on, #side .pick[aria-expanded='true'] { border-color: var(--gold); color: var(--gold); background: rgba(30, 24, 12, 0.78); }
-      /* 进屋 / 出来：挂在三个小按钮底下（手机上在它们上面），看着能进的楼时才出现 */
-      #side #btn-enter { position: absolute; right: 0; top: calc(100% + 8px); padding: 8px 16px 8px 18px; border-color: var(--gold); color: var(--gold); opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s, background 0.25s; }
+      /* 进屋 / 出来、上楼 / 下楼：挂在三个小按钮底下（手机上在它们上面），看着能进的楼、站在有楼上楼下的屋里时才出现 */
+      #doors { position: absolute; right: 0; top: calc(100% + 8px); display: flex; gap: 6px; }
+      #side #doors .floor { display: none; padding: 8px 14px 8px 16px; }
+      #side #doors .floor.show { display: block; }
+      #side #btn-enter { padding: 8px 16px 8px 18px; border-color: var(--gold); color: var(--gold); opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s, background 0.25s; }
       #side #btn-enter.show { opacity: 1; visibility: visible; transition: opacity 0.25s, background 0.25s; }
       #side .pick i { display: inline-block; margin-left: 1px; font-style: normal; font-size: 9px; color: var(--gold); transition: transform 0.25s; }
       #side .pick[aria-expanded='true'] i { transform: rotate(180deg); }
@@ -145,7 +148,7 @@
         #side { top: auto; bottom: 198px; }
         #side button { padding: 6px 10px; font-size: 12px; }
         #side .pop { top: auto; bottom: calc(100% + 6px); transform: translateY(6px); }
-        #side #btn-enter { top: auto; bottom: calc(100% + 8px); }
+        #doors { top: auto; bottom: calc(100% + 8px); }
         #side .pop .list { max-height: 46vh; }
         #caption { font-size: 13px; }
         #hint, #note { display: none; }
@@ -206,7 +209,11 @@
         <button id="btn-walk" title="落到地上走着看，可以进屋（F 键）">步行</button>
         <button class="pick" data-pop="pop-set" aria-expanded="false" title="画质 · 声音 · 全屏">设置 <i>▼</i></button>
       </div>
-      <button id="btn-enter"></button>
+      <div id="doors">
+        <button id="btn-down" class="floor" title="到楼下去（Q 键）">下楼</button>
+        <button id="btn-up" class="floor" title="到楼上去（E 键）">上楼</button>
+        <button id="btn-enter"></button>
+      </div>
       <div class="pop" id="pop-zone"><div class="grid" id="zones"></div></div>
       <div class="pop" id="pop-views"><div class="list" id="views"></div></div>
       <div class="pop" id="pop-set">

@@ -28,7 +28,7 @@ const quad = (u0, v0, u1, v1) => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)
 
 Q.boxes.qcgm = { x0: -100, x1: 62, z0: 1292, z1: 1522 };
 Q.boxes.qcfc = { x0: -168, x1: 100, z0: 1096, z1: 1292 };
-Q.hills.push({ x: at(0, -127)[0], z: at(0, -127)[1], rx: 30, rz: 9, h: 4.6 });
+Q.hills.push({ x: at(0, -129.5)[0], z: at(0, -129.5)[1], rx: 30, rz: 9, h: 4.6 });
 QC_BOTH.push(quad(-34, -40, 46, 6), quad(-40, 6, 44, 92));
 QC_THEN.push(quad(-42, -118, 42, -40), quad(-97, -318, 108, -144));
 for (const s of [-1, 1]) for (const v of [-52, -64, -92]) QC_PINES.push(at(s * 30, v));
@@ -48,7 +48,11 @@ export const palace = {
     S.poly(quad(-36, 0, 36, 84)); // 宫门外到影壁
     S.poly(quad(-28, -300, 28, -150)); // 敷春堂中路
     R.poly(quad(-3, -300, 3, -150));
-    R.poly(quad(-3, -150, 3, -118));
+    // 出中和堂后门，从西头绕过寿山到内宫门（怎么绕是推定）
+    R.poly(quad(-35, -119.6, 3, -117));
+    R.poly(quad(-35, -142.6, -32.4, -117));
+    R.poly(quad(-35, -142.6, 3, -140));
+    R.poly(quad(-3, -150, 3, -140));
     for (const [u, v] of [[50, -178], [86, -178], [50, -250], [86, -250]]) S.poly(quad(u - 16, v - 8, u + 16, v + 21)); // 东路四处住所的院子
     R.blur(0);
     B.blur(1.5);

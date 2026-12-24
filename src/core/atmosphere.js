@@ -67,9 +67,13 @@ C.fog_fragment = /* glsl */ `
   float fOpt = fogDensity * fLen * mix( 0.08, 1.0, fMean );
   vec3 fogFactor = 1.0 - exp( - fOpt * fOpt * vec3( 0.9, 1.0, 1.14 ) );
   float fSide = dot( normalize( vFogRay.xz + vec2( 1e-4 ) ), uAirSun.xz ) * 0.5 + 0.5;
-  vec3 fogTint = mix( uAirAnti, uAirGlow, fSide * fSide * fSide );
-  // 雾还薄的那一段看到的是空气散射的蓝光，厚到把后面全盖住时才是地平线的颜色
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogTint * mix( vec3( 0.72, 0.9, 1.12 ), vec3( 1.0 ), fogFactor * fogFactor ), fogFactor );
+  fSide *= fSide * fSide;
+  vec3 fogTint = mix( uAirAnti, uAirGlow, fSide );
+  // 雾还薄的那一段看到的是空气散射的蓝光，厚到把后面全盖住时才是地平线的颜色。
+  // 朝着太阳看，薄霾是被太阳照亮的，偏暖不偏蓝；三四百米内的树还压得住它 —— 照背光那边一样浓，逆光的林子就糊成一片发灰的奶白
+  vec3 fThin = mix( vec3( 0.72, 0.9, 1.12 ), vec3( 0.86, 0.8, 0.7 ), fSide );
+  fogFactor *= mix( vec3( 1.0 ), 0.5 + 0.5 * fogFactor, fSide );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogTint * mix( fThin, vec3( 1.0 ), fogFactor * fogFactor ), fogFactor );
 #endif
 `;
 

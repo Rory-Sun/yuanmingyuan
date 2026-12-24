@@ -16,6 +16,7 @@ import { more } from './more.js';
 import hillData from '../../assets/hills/qc.bin?inline';
 import { parkWallPart } from '../northwall.js';
 import { hillRocksPart } from '../hillrocks.js';
+import { shoreRocksPart } from '../shorerocks.js';
 
 /**
  * 绮春园（万春园）：宫门和敷春堂一路、正觉寺、鉴碧亭、涵秋馆、凤麟洲、展诗应律、春泽斋、生冬室、庄严法界，西半的清夏斋、含晖楼、四宜书屋。
@@ -31,7 +32,7 @@ export async function buildQc({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'qc';
-  const builders = [shoreQc, palace, zhengjue, isles, mid, west, more, parkWallPart('qc', ['zj', 'qg']), hillRocksPart('qc', Q.patch)];
+  const builders = [shoreQc, palace, zhengjue, isles, mid, west, more, parkWallPart('qc', ['zj', 'qg']), hillRocksPart('qc', Q.patch), shoreRocksPart('qc', Q)];
   // 离这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
   const P = Q.patch;
   const BX = { x: (P.x0 + P.x1) / 2, z: (P.z0 + P.z1) / 2, hx: (P.x1 - P.x0) / 2, hz: (P.z1 - P.z0) / 2 };
@@ -57,7 +58,7 @@ export async function buildQc({ textures, materials, mainGround, vegetation, fou
   });
   lap('地面');
   T.地面细分 = ground.ms;
-  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true), Q);
+  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true, ground.uniforms), Q);
   hooks.ground?.(group); // 地面、水面的着色器先开始编译（和下面搭房子同时进行，见 app.js 的 ensureZone）
   // 每搭完一步让出一下主线程（hooks.breathe）：转场的黑幕、"正在搭建"几个字才有机会画出来
   await hooks.breathe?.();

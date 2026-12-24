@@ -213,8 +213,8 @@ export class Pieces {
     this.halls.push(box);
   }
 
-  /** 登记一种几何体（按 key 共享）。几何体会被移到自身包围盒中心，便于翻滚和散落。 */
-  geo(key, factory) {
+  /** 登记一种几何体（按 key 共享）。几何体会被移到自身包围盒中心，便于翻滚和散落。far：离镜头这么远以外不画 */
+  geo(key, factory, far = Infinity) {
     let ref = this.geos.get(key);
     if (ref) return ref;
     // 合并重复顶点并建立索引：程序生成的几何体每个三角形各占三个顶点，
@@ -235,7 +235,7 @@ export class Pieces {
     for (let i = 0; i < pos.count; i++) aH[i] = (pos.getY(i) + hy) / (2 * hy);
     g.setAttribute('aH', new THREE.BufferAttribute(aH, 1));
     g.computeBoundingSphere();
-    ref = { key, geometry: g, center, half, tris: triCount(g), ms: [Math.round(t1 - t0), Math.round(t2 - t1)] };
+    ref = { key, geometry: g, center, half, far, tris: triCount(g), ms: [Math.round(t1 - t0), Math.round(t2 - t1)] };
     this.geos.set(key, ref);
     return ref;
   }
@@ -512,7 +512,7 @@ export class Pieces {
     const sources = this.batches.map((b) => {
       const { ref, rest, n, mesh } = b;
       const { radius, center } = ref.geometry.boundingSphere;
-      const s = { mesh, data, first: b.first, n, up: 0, rad: new Float32Array(n), size: new Float32Array(n), scl: new Float32Array(n), lod: lod.get(ref.geometry), sphere: mesh.boundingSphere };
+      const s = { mesh, data, first: b.first, n, up: 0, rad: new Float32Array(n), size: new Float32Array(n), scl: new Float32Array(n), lod: lod.get(ref.geometry), sphere: mesh.boundingSphere, far: ref.far };
       for (let i = 0; i < n; i++) {
         const [x, y, z] = [Math.abs(rest[i * 10 + 7]), Math.abs(rest[i * 10 + 8]), Math.abs(rest[i * 10 + 9])];
         s.scl[i] = Math.max(x, y, z);

@@ -365,7 +365,7 @@ const SPOTS = [
     at: [-1377, 12, 1150],
     fly: { pos: [-1397, 4.6, 1186], tgt: [-1377, 5, 1150] },
     when: '雍正三年 · 1725',
-    then: '圆明园的正殿，皇帝在这里举行朝会、庆典、赐宴，翰林大考、会试复试也在这里考；殿内悬雍正帝手书"正大光明"匾。文献记它面阔七间、四面出廊、檐柱高一丈六尺（5.12 米），灰瓦卷棚歇山顶；殿前的月台长十二丈二尺、宽四丈二尺、高四尺，这几个数是照着做的。红柱、白台基、殿后寿山上的笋石和松，照的是《圆明园四十景图》。各间的宽窄、进深和台阶的位置是推定的；月台是乾隆中后期加建的，这里画的是有月台之后的样子。',
+    then: '圆明园的正殿，皇帝在这里举行朝会、庆典、赐宴，翰林大考、会试复试也在这里考；殿内悬雍正帝手书"正大光明"匾。文献记它面阔七间、四面出廊、檐柱高一丈六尺（5.12 米），灰瓦卷棚歇山顶；殿前的月台长十二丈二尺、宽四丈二尺、高四尺，这几个数是照着做的。红柱、白台基、殿后寿山上的笋石和松，照的是《圆明园四十景图》。各间的宽窄、进深和台阶的位置是推定的；月台是乾隆中后期加建的，这里画的是有月台之后的样子。殿里可以走进去看：宝座、雕木屏风、三道台阶、"福"字、羽扇、灰白相间的方砖地，照的是 1793 年英国使团的实测图、版画和文字，匾额对联的词句照《日下旧闻考》；天花怎么排、宝座的式样、《豳风图》的画面、墙前的长案、坐褥和鼓的样子没有记载，是推定的。',
     now: '殿址今天是一片草地，地面上没有留下立着的东西，只有殿后的寿山还在。',
   },
   {
@@ -1328,6 +1328,15 @@ export function createUI(api) {
     if (d) elEnter.textContent = d === 'out' ? '出来' : d === 'wait' ? '先复原，再进屋…' : `进屋 · ${d}`;
   };
 
+  // 上楼 / 下楼：站在有楼上、楼下的屋里时才出现
+  const elFloor = { up: $('btn-up'), down: $('btn-down') };
+  for (const dir of ['up', 'down']) {
+    elFloor[dir].addEventListener('click', () => {
+      closePops();
+      api.changeFloor(dir);
+    });
+  }
+
   const tmp = new THREE.Vector3();
   return {
     setWalk,
@@ -1345,6 +1354,8 @@ export function createUI(api) {
       showZone(api.zone());
       const door = api.door();
       showDoor(door);
+      const fl = api.floors();
+      for (const dir of ['up', 'down']) elFloor[dir].classList.toggle('show', !!fl?.[dir]);
 
       // 年代
       const reg = api.region();

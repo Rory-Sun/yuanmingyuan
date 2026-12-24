@@ -19,6 +19,7 @@ import { zaoyuan } from './zaoyuan.js';
 import hillData from '../../assets/hills/xb.bin?inline';
 import { parkWallPart } from '../northwall.js';
 import { hillRocksPart } from '../hillrocks.js';
+import { shoreRocksPart } from '../shorerocks.js';
 
 /**
  * 圆明园西部景区（后湖以西：万方安和、武陵春色、山高水长、月地云居、鸿慈永祜、汇芳书院、日天琳宇）。
@@ -34,7 +35,7 @@ export async function buildXb({ textures, materials, mainGround, vegetation, fou
   if (!shared.uPaintSu.value) shared.uPaintSu.value = makeSuhua(textures.paint?.anisotropy || 4);
   const group = new THREE.Group();
   group.name = 'xb';
-  const builders = [shoreXb, wanfang, anyou, ritian, yuedi, shangao, wuling, huifang, zibi, zaoyuan, parkWallPart('xb', ['zb', 'zy'], [-2140.4, -1617]), hillRocksPart('xb', X.patch, { track: X.track })];
+  const builders = [shoreXb, wanfang, anyou, ritian, yuedi, shangao, wuling, huifang, zibi, zaoyuan, parkWallPart('xb', ['zb', 'zy'], [-2140.4, -1617]), hillRocksPart('xb', X.patch, { track: X.track }), shoreRocksPart('xb', X)];
   // 离西部这一片多远：远处的地形从这里往外起伏，地面画成成片的林子
   const BX = { x: -1888, z: 594, hx: 268, hz: 638 }; // 北边到北墙外（z -44）
   const outside = (x, z) => Math.hypot(Math.max(0, Math.abs(x - BX.x) - BX.hx), Math.max(0, Math.abs(z - BX.z) - BX.hz));
@@ -60,7 +61,7 @@ export async function buildXb({ textures, materials, mainGround, vegetation, fou
   });
   lap('地面');
   T.地面细分 = ground.ms;
-  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true), X);
+  const water = createJzWater(group, fountain.makeWater(0x35463a, 0.9, true, ground.uniforms), X);
   hooks.ground?.(group); // 地面、水面的着色器先开始编译（和下面搭房子同时进行，见 app.js 的 ensureZone）
   // 每搭完一步让出一下主线程（hooks.breathe）：转场的黑幕、"正在搭建"几个字才有机会画出来，不靠浏览器另开线程做动画
   await hooks.breathe?.();

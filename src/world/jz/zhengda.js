@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { J } from './layout.js';
-import { hall, platform, yardWall } from './hall.js';
+import { hall, platform, rearAnnex, yardWall } from './hall.js';
+import { zhengdaRoom } from './zdroom.js';
 import { RNG } from '../../lib/rng.js';
 import { cliffGeometry, rockGeometry, spireGeometry } from '../../geo/rock.js';
 
@@ -12,6 +13,8 @@ import { cliffGeometry, rockGeometry, spireGeometry } from '../../geo/rock.js';
  *   文献：殿七间、四围廊、檐柱高一丈六尺（5.12 米）、灰瓦卷棚歇山；月台十二丈二尺 × 四丈二尺 × 高四尺；东西配殿各五楹；出入贤良门五间
  *   图像（《圆明园四十景图》"正大光明"）：红柱、白台基、灰瓦；配殿是硬山、白山墙；门两侧各一座矮些的五间房；虎皮石墙；门前一道弯河、红栏杆、石平桥
  *   推定：各殿的开间尺寸、进深、院子的长宽、河的走向和宽度、台阶的位置 —— 遗址今天是草地，地面上量不到
+ *   1793 年马戛尔尼使团的 Barrow 画过一张带比例尺的平面（Staunton 书的图册第 21 图）：殿内净空三十三米半 × 十二米八，和这里推定的正好对上；
+ *   图上后墙当中凸出去三间，宝座就在那儿 —— 照着接出去（顶子怎么接是推定）；正面七间全是隔扇（Staunton：可全开可全关），东西两山是实墙。室内见 zdroom.js
  */
 const X = J.x;
 export const ZD = {
@@ -109,6 +112,7 @@ export const zhengda = {
     pieces.phase('zdside-roof', 0.5, 0.8);
     pieces.phase('zdwall', 0.3, 0.7);
     pieces.phase('zdfill', 0.02, 0.2);
+    pieces.phase('zdin', 0.5, 0.86);
     const b = new Builder(pieces, { mat: 'stone', group: 'zd', fate: 'rise', region: 'zd', seed: 811 });
 
     // ---- 正大光明殿 ----
@@ -122,15 +126,18 @@ export const zhengda = {
         out: 1.3,
         roof: 'xieshan',
         ring: true,
-        doors: [1, 2, 3, 4, 5],
-        backDoors: [3],
+        doors: [0, 1, 2, 3, 4, 5, 6],
+        openMid: 3,
+        annex: { w0: 7.425, w1: 6.2 },
         dougong: true,
-        lattice: 2, // 正殿用菱花（等级最高的一种；推定）
+        lattice: 4, // 正殿用菱花（等级最高的一种；推定）
         over: 1.5,
         tile: 0.42,
         rows: 10,
-        stairs: [{ side: 'n', at: 0, w: 5 }, { side: 'e', at: 0, w: 3 }, { side: 'w', at: 0, w: 3 }],
+        stairs: [{ side: 'e', at: 0, w: 3 }, { side: 'w', at: 0, w: 3 }],
       });
+      rearAnnex(c, pieces, { xs: [-7.425, -2.625, 2.625, 7.425], z0: -r.D / 2, zWall: -r.D / 2 + 1.6, w1: 6.2, d: 3.2, ring: 1.6, colH: 5.12, plinth: 1.5, out: 1.3, over: 1.5, tile: 0.42, rows: 8, group: 'zd' });
+      zhengdaRoom(c, pieces);
       // 月台：殿前一座宽大的平台，比殿的台基矮一步
       const mw = 39;
       const md = 13.4;

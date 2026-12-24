@@ -138,7 +138,7 @@ class DrawList {
         !(s.noMirror && this === owner.mirror) &&
         (!sp || (ax * sp.center.x + ay * sp.center.y + az * sp.center.z + aw > -sp.radius && bx * sp.center.x + by * sp.center.y + bz * sp.center.z + bw > -sp.radius && gx * sp.center.x + gy * sp.center.y + gz * sp.center.z + gw > -sp.radius));
       if (on) {
-        const { data, first, n, rad, size, scl, up } = s;
+        const { data, first, n, rad, size, scl, up, far = Infinity } = s;
         for (let i = 0; i < n; i++) {
           const w = first + i * stride;
           if (life) {
@@ -152,7 +152,7 @@ class DrawList {
           const r = -rad[i];
           if (ax * x + ay * y + az * z + aw < r || bx * x + by * y + bz * z + bw < r || dx * x + dy * y + dz * z + dw < r || ex * x + ey * y + ez * z + ew < r || gx * x + gy * y + gz * z + gw < r) continue;
           const d = Math.max(0.1, Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz)) + r);
-          if (size[i] * k < minPx * d) continue;
+          if (d > far || size[i] * k < minPx * d) continue;
           let l = nl - 1;
           while (l > 0 && d < lim[l] * scl[i]) l--;
           const o = slots[l].first + cnt[l]++ * stride;
@@ -203,7 +203,7 @@ export class DrawLists {
   /**
    * parent 挂在哪个组底下。
    * sources：[{ mesh 材质、收不收影子照它, data 实例数据, first 从第几个数开始, n, rad 每个的包围球半径, size 每个最长的一边,
-   *            scl 每个的缩放, up 球心比原点高多少（乘缩放）, lod 各级几何体（见 lod.js）, sphere 整批的包围球（没有就不先筛） }]
+   *            scl 每个的缩放, up 球心比原点高多少（乘缩放）, lod 各级几何体（见 lod.js）, sphere 整批的包围球（没有就不先筛）, far 多远以外不画（没有就只看大小） }]
    * casters：只用来投影子的那些网格。bind(mesh, geo, 缓冲区, 起点)：把实例属性接上
    */
   constructor(parent, sources, casters, { stride, bind, life = false }) {

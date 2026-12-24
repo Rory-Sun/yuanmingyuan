@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import './core/atmosphere.js'; // 改的是 three.js 的着色器片段，要在任何材质编译之前
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Roam } from './core/roam.js';
-import { hallFov, hallNear, inHall } from './core/halls.js';
+import { floorsAt, hallFov, hallNear, inHall } from './core/halls.js';
+import { zdEye } from './materials/zdroom.js';
 // 整个应用。由 main.js 在首屏画出来之后载入
 import { Pipeline, QUALITY } from './core/pipeline.js';
 import { PlanarReflection } from './core/reflection.js';
@@ -218,6 +219,8 @@ pieces.onInsideShow = (region, c) => {
 
 // ---------- 这一帧要画的清单 ----------
 const zoneNow = () => ({ jz, fu, cy, xb, xn, sw, qc })[zone];
+/** 眼下这个景区里做了室内的那一套构件（没有就是 undefined） */
+const indoorPieces = () => (zone === 'xyl' ? pieces : zone === 'jz' ? jz?.pieces : undefined);
 const listsNow = () => [zone === 'xyl' ? pieces.lists : zoneNow()?.pieces.lists, vegetation.lists[zone]].filter(Boolean);
 /** 按这台相机把构件、树逐个挑一遍（见 core/drawlist.js）。倒影在晃，精简得可以早一些、小东西可以不画 */
 function arrange(cam, height, mirror = false) {
@@ -243,14 +246,16 @@ function zoneLod() {
 // 画一帧：池里有水之后先画水面的倒影，再画主画面
 function renderFrame(t, force = false) {
   for (const l of listsNow()) l.casters.visible = renderer.shadowMap.needsUpdate; // 只投影子的网格：要重画阴影的那一帧才露出来
-  const indoor = zone === 'xyl' ? pieces.cullInside(camera) * Math.max(0, progress * 5 - 4) : 0; // 1 = 镜头在屋里（遗址状态没有屋）
+  const indoor = (indoorPieces()?.cullInside(camera) ?? 0) * Math.max(0, progress * 5 - 4); // 1 = 镜头在屋里（遗址状态没有屋）
   westhills.userData.face(camera);
   zoneLod(); // 按距离显隐的小构件也在这里算：逐帧刷新被节流（后台标签页、截图）时，镜头瞬移后柱子和槅扇不能还停在上一个位置的显隐状态
   scene.fog.density = env.state.fogDensity * (zone === 'xyl' ? 1 : 0.55); // 中轴、福海隔着两三百米的湖面对望：雾再淡一档。随高度变薄在着色器里算（见 atmosphere.js）
   // 升到高空，画面里全是深色的林子和水，天出了画：像相机重新测光那样把曝光抬一点（抬多了，晒着的红墙发橘、青砖发白）
   const up = Math.min(1, Math.max(0, (camera.position.y - 60) / 240));
-  renderer.toneMappingExposure = env.state.exposure * (1 + 0.15 * up * up * (3 - 2 * up)) * (1 - 0.3 * indoor);
-  env.setIndoor(indoor);
+  renderer.toneMappingExposure = env.state.exposure * (1 + 0.15 * up * up * (3 - 2 * up)) * (1 + (zone === 'jz' ? 1 : -0.3) * indoor); // 西洋楼的屋子四面有窗，往下压；正大光明殿只有一面透光，人进去瞳孔要放大
+  env.setIndoor(indoor, zone === 'jz' ? -0.14 : 0.08);
+  zdEye.value = 0.45 + 0.55 * indoor;
+  if (pipeline.gtao) pipeline.gtao.blendIntensity = 0.92 - (zone === 'jz' ? 0.5 * indoor : 0); // 正大光明殿的明暗在材质里已经算过，再叠一层，摆件背后的墙上会起一圈噪点
   // 高空俯瞰时画面最重：离地三百米以上，环境光遮蔽到处都已收成零，整道工序省掉；湖面倒影只剩一点色块，隔帧数加倍
   if (pipeline.gtao) pipeline.gtao.enabled = camera.position.y < 300;
   reflection.every = pipeline.q.reflectEvery * (camera.position.y > 120 ? 2 : 1);
@@ -532,7 +537,7 @@ function ensureZone(key, label, build, hide) {
     z.stats.ms.等地面 = Math.round(performance.now() - tw);
     renderer.initTexture(z.ground.uniforms.uGMask.value); // 地面遮罩先交给显卡（等编译的这一会儿它在后台上传、做 mipmap）
     scene.add(z.group);
-    reflection.hide(z.water, z.ground.meadow);
+    reflection.hide(z.water, z.ground.meadow, ...(z.follow || []));
     z.pieces.noMirror([...z.small, ...(z.inland || [])]);
     z.setProgress(progress);
     zoneA.visible = false;
@@ -621,7 +626,7 @@ async function goView(id) {
 }
 
 // ---------- 进屋 / 出来 ----------
-// 做了室内的四座楼（见 core/halls.js）：黑一下就站到正厅里，再点一下回到进屋之前的地方。楼还没复原就先复原，播完自己进去
+// 做了室内的几座楼（见 core/halls.js）：黑一下就站到正厅里，再点一下回到进屋之前的地方。楼还没复原就先复原，播完自己进去
 let room = null; // 点按钮进来的：{ hall, back: 进屋之前的镜头 }
 let entering = null; // 等复原播完要进的那座楼
 async function behindCut(text, move) {
@@ -657,7 +662,7 @@ function toggleRoom() {
     });
     return;
   }
-  const hall = zone === 'xyl' && hallNear(camera, controls.target, pieces.rooms);
+  const hall = indoorPieces() && hallNear(camera, controls.target, indoorPieces().rooms);
   if (!hall) return;
   if (progress >= 1) goIn(hall);
   else {
@@ -669,13 +674,23 @@ function toggleRoom() {
 function door() {
   if (room) return 'out';
   if (entering) return 'wait';
-  if (zone !== 'xyl' || anim || director.tween) return null;
-  return hallNear(camera, controls.target, pieces.rooms)?.name ?? null;
+  if (!indoorPieces() || anim || director.tween) return null;
+  return hallNear(camera, controls.target, indoorPieces().rooms)?.name ?? null;
+}
+/** 上楼 / 下楼（键盘上是 E / Q；手机没有键盘，靠这两个按钮）：现在能不能上、能不能下 */
+const floors = () => (roam.walk && progress >= 1 && !anim ? floorsAt(camera, indoorPieces()?.halls ?? []) : null);
+function changeFloor(dir) {
+  const pos = !cutting && floors()?.[dir];
+  if (!pos) return;
+  const look = controls.target.clone().sub(camera.position);
+  behindCut('', () => roam.stand(pos, new THREE.Vector3(...pos).add(look).toArray()));
 }
 
 const ui = createUI({
   door,
   toggleRoom,
+  floors,
+  changeFloor,
   progress: () => progress,
   playing: () => (anim ? Math.sign(anim.to - anim.from) : 0),
   toggle() {
@@ -908,7 +923,7 @@ function step() {
   }
   director.update(dt, progress);
   roam.update(dt);
-  if (room && (!roam.walk || !inHall(room.hall, camera, pieces.rooms))) room = null; // 自己走出去、升空、飞走了
+  if (room && (!roam.walk || !indoorPieces() || !inHall(room.hall, camera, indoorPieces().rooms))) room = null; // 自己走出去、升空、飞走了
   const fov = room ? hallFov(room.hall, camera.aspect, FOV) : FOV;
   if (camera.fov !== fov) {
     camera.fov = cutting || Math.abs(camera.fov - fov) < 0.05 ? fov : camera.fov + (fov - camera.fov) * Math.min(1, dt * 4); // 黑幕后面直接换，自己走出门的慢慢收回来
