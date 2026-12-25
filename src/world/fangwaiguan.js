@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { Builder } from './pieces.js';
 import { interiorKit } from './interior.js';
 import { L } from './layout.js';
-import { flatShape, lathe, merge, sweep, xf } from '../geo/kit.js';
+import { extrudeOutline, flatShape, lathe, merge, sweep, xf } from '../geo/kit.js';
 import { corniceProfile, obelisk, urn } from '../geo/classical.js';
+import { galleryPanel, ironGate, lambrequin, pavilionPanel } from '../geo/infill.js';
 import { bracketRing, paintedBand, tiledRoof, withColor } from '../geo/roof.js';
 import { archGlassGeo, balustrade, carvedSurroundGeo, column, muntinGeo, pilasterGeo, yawOf } from './parts.js';
 
@@ -651,6 +652,13 @@ export function buildWestGardens(pieces) {
         g.translate(0, 0.5, 0);
         return g;
       });
+      // 四壁的彩色玻璃花格：竹条一件、玻璃一件，按开间的大小各做一份（拉伸的话圆窗会变扁）
+      const glazed = (bb, kind, w, h, tone, o) => {
+        const key = `zhu-${kind.name}-${w.toFixed(2)}-${tone}`;
+        const made = (part) => () => kind(w, h, tone)[part];
+        bb.add(G(key + '-bars', made('bars')), o);
+        bb.add(G(key + '-glass', made('glass')), { ...o, mat: 'glassColor' });
+      };
       const BASE = 0.35;
       const CH = 2.9;
       const pav = (px, pz, S, dbl, doors) =>
@@ -664,9 +672,12 @@ export function buildWestGardens(pieces) {
               for (let k = 0; k < 3; k++) {
                 const x = -h + (k + 0.5) * bay;
                 f.add(gCol, { x: -h + k * bay, y: BASE, z: -h, sy: CH });
-                if (k === 1 && doors.includes(side)) continue; // 门
+                if (k === 1 && doors.includes(side)) {
+                  f.add(G(`zhu-lambrequin-${S}`, () => lambrequin(bay - 0.2)), { x, y: BASE + CH - 0.26 - 0.62, z: -h }); // 门：上沿一块垂花板
+                  continue;
+                }
                 f.box(bay - 0.24, 0.62, 0.07, { x, y: BASE, z: -h });
-                f.add(gLat, { x, y: BASE + 0.66, z: -h, sx: bay - 0.24, sy: CH - 0.66 - 0.3 });
+                glazed(f, pavilionPanel, bay - 0.2, CH - 0.6 - 0.25, side % 2, { x, y: BASE + 0.6, z: -h });
               }
               f.box(S + 0.3, 0.26, 0.2, { y: BASE + CH - 0.26, z: -h });
             });
@@ -695,7 +706,7 @@ export function buildWestGardens(pieces) {
           for (let k = 0; k < n; k++) {
             const x = (k + 0.5) * bay;
             bb.box(bay - 0.24, 0.6, 0.07, { x, y: 0.3, z: 1.15 });
-            bb.add(gLat, { x, y: 0.94, z: 1.15, sx: bay - 0.24, sy: 1.6 });
+            glazed(bb, galleryPanel, bay - 0.2, 1.85, 0, { x, y: 0.88, z: 1.15 });
             bb.box(bay - 0.24, 0.07, 0.07, { x, y: 1.1, z: -1.15 });
             bb.add(gLatWide, { x, y: 0.34, z: -1.15, sx: bay - 0.24, sy: 0.72 });
           }
@@ -773,22 +784,26 @@ export function buildWestGardens(pieces) {
         b.at({ x: a[0], z: a[1], ry: yawOf(dx, dz) }, (bb) => fn(bb, len, (x, z) => [a[0] + (dx / len) * x - (dz / len) * z, a[1] + (dz / len) * x + (dx / len) * z]));
       };
       // 楼身
-      b.box(5.2, H1, WD - 0.1, { z: -WD / 2 - 0.05, mat: 'plaster', group: 'yql-wall' });
+      // 正中一间打通：东西两面各一扇铁花门，当中一条券顶的过道，隔着门看得见另一头的院子
+      const DW = 1.2; // 门洞的半宽
+      b.add(G('yql-passage', () => extrudeOutline([[-2.62, 0], [-DW, 0], ...Array.from({ length: 21 }, (_, i) => [-Math.cos((i / 20) * Math.PI) * DW, 4.4 - DW + Math.sin((i / 20) * Math.PI) * DW]), [DW, 0], [2.62, 0], [2.62, H1], [-2.62, H1]], WD)), { z: -WD / 2, mat: 'plaster', group: 'yql-wall' });
+      b.box(DW * 2, 0.05, WD, { z: -WD / 2, mat: 'stoneAshlarIn', plain: true, group: 'yql-wall', noShadow: true, tint: new THREE.Color(0.8, 0.56, 0.36) }); // 券顶底下照不到天：用不反天光的石头、往暖里调，不然一片蓝
       for (const s of [-1, 1]) b.box(8, H1, WD - 0.1, { x: s * 6.6, z: -WD / 2 - 0.05, mat: 'plaster', group: 'yql-wall' });
       b.add(G('yql-flat-roof', () => flatShape([...EP, [10.6, -WD], [-10.6, -WD]], 0)), { y: H1 + 0.01, mat: 'paving', group: 'yql-wall', order: 1 });
-      for (let i = 0; i < NSEG; i++) along(i, (bb, len) => bb.box(len + 0.04, H1, 0.6, { x: len / 2, z: -0.3, mat: 'plaster', group: 'yql-wall' }));
-      b.add(G('yql-plinth', () => sweep([[0, 0], [0.13, 0], [0.13, 0.62], [0.07, 0.72], [0, 0.8]], EP)), { mat: 'stone', group: 'yql-wall' });
+      for (let i = 0; i < NSEG; i++) if (i !== 4) along(i, (bb, len) => bb.box(len + 0.04, H1, 0.6, { x: len / 2, z: -0.3, mat: 'plaster', group: 'yql-wall' }));
+      const FOOT = [[0, 0], [0.13, 0], [0.13, 0.62], [0.07, 0.72], [0, 0.8]];
+      b.add(G('yql-plinth', () => merge([sweep(FOOT, [...EP.slice(0, 5), [-DW - 0.1, 0]]), sweep(FOOT, [[DW + 0.1, 0], ...EP.slice(5)])])), { mat: 'stone', group: 'yql-wall' }); // 到门洞两边为止
       const ENT = [[0, 0], [0.06, 0], [0.06, 0.16], [0.1, 0.16], [0.1, 0.36], [0.04, 0.38], [0.04, 0.68], [0.1, 0.73], [0.18, 0.82], [0.34, 0.92], [0.44, 1.0], [0.44, 1.1], [0, 1.1]];
       b.add(G('yql-entab', () => sweep(ENT, EP)), { y: H1 - 1.1, group: 'yql-wall', order: 0.96 });
       const gPil = G('yql-pilaster', () => pilasterGeo(0.56, 0.18, H1 - 1.1));
       for (let i = 1; i < NSEG - 1; i++) along(i, (bb, len) => [0.34, len - 0.34].forEach((x) => bb.add(gPil, { x, fate: 'pop' })));
       // 正门
       const gSur = G('yql-gate-sur', () => carvedSurroundGeo(2.4, 4.4, 0.36, 0.36));
-      const gGlass = G('yql-gate-glass', () => archGlassGeo(2.4, 4.4));
-      const gGrille = G('yql-gate-grille', () => muntinGeo(2.4, 4.4, 0.24, true));
+      const gIron = G('yql-gate-iron', () => ironGate(2.4, 4.4).iron);
+      const gGilt = G('yql-gate-gilt', () => ironGate(2.4, 4.4).gilt);
       const gate = (bb, x, z) => {
-        bb.add(gGlass, { x, z: z + 0.05, mat: 'glass', group: 'yql-wall' });
-        bb.add(gGrille, { x, z: z + 0.12, mat: 'gold', group: 'yql-top', fate: 'pop' });
+        bb.add(gIron, { x, z: z + 0.12, mat: 'iron', group: 'yql-top', fate: 'pop' });
+        bb.add(gGilt, { x, z: z + 0.125, mat: 'gold', group: 'yql-top', fate: 'pop' });
         bb.add(gSur, { x, z, mat: 'marbleRelief' });
       };
       along(4, (bb, len) => {

@@ -868,7 +868,8 @@ export function setupFountain(fountain, water, niche, hyt = null, gardens = null
     // 方外观、五竹亭、养雀笼一带的水面和小喷泉
     for (const w of gardens.waters) fountain.addSurface(w);
     for (const j of gardens.pool) {
-      if (j.small) fountain.jet(j.at[0], j.at[1], j.at[2], 0, j.v, 0, { n: 9, size: 0.15, spread: 0.1, land: j.land, ribbon: j.r, splash: 2 });
+      if (j.to) fountain.jetTo(j.at, j.to, j.e, { n: j.n || 16, size: 0.2, spread: 0.06, ribbon: j.r, ring: 0.5, splash: 3, land: W });
+      else if (j.small) fountain.jet(j.at[0], j.at[1], j.at[2], 0, j.v, 0, { n: 9, size: 0.15, spread: 0.1, land: j.land, ribbon: j.r, splash: 2 });
       else fountain.jet(j.at[0], j.at[1], j.at[2], 0, j.v, 0, { n: 30, size: 0.32, spread: 0.2, land: W, mist: 5, ribbon: j.r, ring: 0.9, splash: 4 });
     }
   }

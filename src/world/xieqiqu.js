@@ -8,6 +8,8 @@ import { tiledRoof } from '../geo/roof.js';
 import { archGlassGeo, balustrade, carvedSurroundGeo, column, muntinGeo, yawOf } from './parts.js';
 import { carvedFrieze, carvedPilaster } from '../geo/carved.js';
 import { mergeR, panel, plain } from '../geo/reliefgeo.js';
+import { crownSpout, jetVase, tazza } from '../geo/fountainware.js';
+import { FISH_MOUTH, GOOSE_MOUTH, RAM_MOUTH, fountainFish, fountainGoose, fountainRam } from '../geo/statues.js';
 import { RIM, arcWall, polyRoof, ringOf } from './fangwaiguan.js';
 
 /**
@@ -67,7 +69,6 @@ export function buildXieqiqu(pieces) {
     b.add(kind === 'ball' ? gBalls : gCone, { x, y: 0.72 * s, z, s, ...green });
   };
   const gUrn = G('xqq-urn', () => urn(1.0, 0.3));
-  const gUrnBig = G('xqq-urn-big', () => urn(1.7, 0.5));
   const gArchHead = G('xqq-arch-head', archHead);
   const mk = (w, h, door) => ({
     w,
@@ -444,32 +445,78 @@ export function buildXieqiqu(pieces) {
 
       // ---- 楼前月台、海棠式水池、临湖的栏杆（【铜版画·南面】）
       b.at({ region: 'xqqS' }, (bb) => {
-        const PZ = 21;
-        const PR = 6.2;
-        const lobe = (r, n = 96) => Array.from({ length: n }, (_, i) => {
-          const t = (i / n) * Math.PI * 2;
-          const k = r * (1 + 0.09 * Math.cos(4 * t));
-          return [Math.cos(t) * k, PZ + Math.sin(t) * k];
-        });
-        bb.add(G('xqq-pool-rim', () => sweep(RIM, lobe(PR).map(([x, z]) => [x, z - PZ]), { closed: true })), { z: PZ, mat: 'marble', group: 'xqq-base', fate: [0, 0], lostAs: 'rise' });
-        bb.add(G('xqq-pool-floor', () => flatShape(lobe(PR + 0.1).map(([x, z]) => [x, z - PZ]), 0.04)), { z: PZ, mat: 'paving', group: 'xqq-base', fate: 'rise', order: 0, noShadow: true, tint: floorTint });
-        out.waters.push({ outline: lobe(PR + 0.05, 64).map(([x, z]) => [Q.x + x, Q.z + z]), level: WATER, floor: 0.05 });
-        // 池心：一座三层的石雕水盘
-        bb.add(G('xqq-pool-centre', () => lathe([[0, 0], [1.3, 0], [1.3, 0.5], [0.5, 0.62], [0.36, 1.2], [1.5, 1.5], [1.56, 1.62], [0.4, 1.7], [0.3, 2.3], [0.95, 2.52], [1.0, 2.62], [0.24, 2.7], [0.2, 3.1], [0.5, 3.25], [0.52, 3.33], [0, 3.4]], 20)), { z: PZ, group: 'xqq-top', fate: 'pop' });
-        out.pool.push({ at: [Q.x, 3.4, Q.z + PZ], v: 8.5, r: 0.09 });
-        for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2 + 0.39;
-          out.pool.push({ at: [Q.x + Math.cos(a) * 3.9, WATER, Q.z + PZ + Math.sin(a) * 3.9], v: 5.2, r: 0.05 });
+        // 【铜版画·南面】一个又宽又浅的海棠式池子：两头是圆的，前沿正中往里凹进去一道弧、弧的两端各一个尖角，后沿微微往前鼓。
+        // 尺寸是按画上与主楼的比例估的（通宽约 24 米）；遗址上没有量过。以前这里是一个四瓣的小池、当中一座三层水盘，画上没有，2026 年 12 月 25 日照画重做了。
+        const HALF = [];
+        const smooth = (pts, n) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))).getPoints(n).map((p) => [p.x, p.z]);
+        for (let i = 0; i < 10; i++) HALF.push([i * 0.55, 15.2 - 0.5 * (i / 10) ** 2]);
+        HALF.push(...smooth([[5.5, 14.7], [7.7, 15.4], [9.9, 16.8], [11.5, 18.7], [12.05, 20.6], [11.6, 22.4], [10.3, 23.6], [8.6, 24.05]], 44));
+        HALF.push([7.4, 24.2], [6.2, 24.38], [5.2, 24.55], [3.9, 25.3]);
+        for (let i = 1; i < 14; i++) HALF.push([3.9 * (1 - i / 14), 22.9 + 2.4 * (1 - i / 14) ** 1.7]);
+        HALF.push([0, 22.9]);
+        const PC = 20; // 几何体的原点放在哪
+        const pool = [...HALF, ...HALF.slice(1, -1).reverse().map(([x, z]) => [-x, z])].map(([x, z]) => [x, z - PC]);
+        bb.add(G('xqq-pool-rim', () => sweep(RIM, pool, { closed: true })), { z: PC, mat: 'marble', group: 'xqq-base', fate: [0, 0], lostAs: 'rise' });
+        bb.add(G('xqq-pool-floor', () => flatShape(pool, 0.04)), { z: PC, mat: 'paving', group: 'xqq-base', fate: 'rise', order: 0, noShadow: true, tint: floorTint });
+        out.waters.push({ outline: pool.map(([x, z]) => [Q.x + x, Q.z + PC + z]), level: WATER, floor: 0.05 });
+        const pop = { group: 'xqq-top', fate: 'pop' };
+        const W3 = (x, y, z) => [Q.x + x, y, Q.z + z];
+        // 池心靠前：一条翻尾的大石鱼，嘴朝天，一股大水直冲起来
+        bb.box(1.3, 0.18, 2.1, { ...pop, y: 0.04, z: 20.3, mat: 'stone' });
+        bb.add(G('xqq-fish', fountainFish), { ...pop, y: 0.2, z: 20.3, mat: 'marbleFine' });
+        out.pool.push({ at: W3(0, 0.2 + FISH_MOUTH[1] - 0.06, 20.3 + FISH_MOUTH[0]), v: 9.6, r: 0.1 });
+        // 六只铜鹅伏在池沿的小座上，伸着脖子往池里喷水：两头各两只，前沿两只；[x, z, 朝着哪一点, 水落在哪]
+        const gGoose = G('xqq-goose', fountainGoose);
+        const gRam = G('xqq-ram', fountainRam);
+        const mouth = (x, y, z, ry, [mf, mh]) => W3(x + Math.sin(ry) * mf, y + mh, z + Math.cos(ry) * mf);
+        for (const s of [-1, 1]) {
+          for (const [x, z, tx, tz, lx, lz] of [[11.15, 23.35, 3.5, 17.5, 5.6, 19.2], [10.35, 16.6, 2.5, 19.5, 5.2, 18.6], [7.6, 24.4, 0.8, 21.4, 3.4, 22.2]]) {
+            const ry = Math.atan2(s * (tx - x), tz - z);
+            bb.box(0.62, 0.66, 1.05, { x: s * x, z, ry, group: 'xqq-order', fate: [0, 0.3] });
+            bb.box(0.74, 0.08, 1.17, { x: s * x, y: 0.66, z, ry, group: 'xqq-order', fate: [0, 0.2] });
+            bb.add(gGoose, { ...pop, x: s * x, y: 0.73, z, ry, mat: 'bronzeOld' });
+            out.pool.push({ at: mouth(s * x, 0.73, z, ry, GOOSE_MOUTH), to: W3(s * lx, WATER, lz), e: 0.62, r: 0.03, n: 18 });
+          }
+          // 后沿一排卧着的铜羊，一边四只，水从嘴里高高地射起来、落进池里
+          for (const x of [0.95, 2.6, 4.25, 5.85]) {
+            const z = 15.2 - 0.5 * (x / 5.5) ** 2 - 0.42;
+            const ry = s * x * 0.035;
+            bb.box(0.86, 0.6, 1.62, { x: s * x, z, ry, group: 'xqq-order', fate: [0, 0.3] });
+            bb.box(0.98, 0.08, 1.74, { x: s * x, y: 0.6, z, ry, group: 'xqq-order', fate: [0, 0.2] });
+            bb.add(gRam, { ...pop, x: s * x, y: 0.67, z, ry, mat: 'bronzeOld' });
+            out.pool.push({ at: mouth(s * x, 0.67, z, ry, RAM_MOUTH), to: W3(s * (x * 1.03 + 0.1), WATER, z + 3.0), e: 1.22, r: 0.028, n: 14 });
+          }
+          // 前沿两角的大喷水瓶
+          bb.box(1.16, 0.62, 1.16, { x: s * 5.2, z: 24.75, group: 'xqq-order', fate: [0.05, 0.3] });
+          bb.box(1.3, 0.12, 1.3, { x: s * 5.2, y: 0.62, z: 24.75, group: 'xqq-order', fate: [0, 0.2] });
+          bb.box(0.94, 0.14, 0.94, { x: s * 5.2, y: 0.74, z: 24.75, group: 'xqq-order', fate: [0, 0.2] });
+          bb.add(G('xqq-jet-vase', jetVase), { ...pop, x: s * 5.2, y: 0.88, z: 24.75 });
+          out.pool.push({ at: W3(s * 5.2, 3.7, 24.75), v: 3.4, r: 0.02, small: true, land: 2.6 });
+          // 池里靠后的高脚水盘
+          bb.add(G('xqq-tazza', tazza), { ...pop, x: s * 7.0, y: 0.04, z: 17.6 });
+          out.pool.push({ at: W3(s * 7.0, 1.28, 17.6), v: 3.2, r: 0.02, small: true, land: WATER });
+          // 水里五小丛叠石，石缝里冒着小水柱（画上是一簇簇尖尖的东西、当中一股白的，我读作叠石和小喷头）
+          for (const [x, z, k] of [[9.3, 21.0, 0], [6.7, 21.9, 1], [4.2, 23.2, 2], [2.8, 21.7, 1], [1.7, 19.2, 0]]) {
+            // 当中一块高的，四周六块矮的挤着它，歪着放
+            for (let i = 0; i < 7; i++) {
+              const a = i * 1.05 + k + x;
+              const h = i ? 0.3 + 0.17 * ((i * 5 + k) % 3) : 0.86;
+              const d = i ? 0.3 : 0.08;
+              const w = i ? 0.16 + 0.04 * ((i * 3 + k) % 3) : 0.21;
+              bb.add(rocks[(i + k) % 3], { ...pop, x: s * (x + Math.cos(a) * d), y: 0.02, z: z + Math.sin(a) * d * 0.85, ry: a * 2.1, rx: Math.sin(a) * 0.22, rz: -Math.cos(a) * 0.22 * s, sx: w, sy: h, sz: w * 0.9, mat: 'taihu', tint: new THREE.Color(1.25, 1.22, 1.12) });
+            }
+            out.pool.push({ at: W3(s * x, 0.62, z), v: 4, r: 0.022, small: true, land: WATER });
+          }
+          // 池外两侧各一个小圆池，在弧形游廊的圆心上
+          const [bx, bz] = [s * 13.6, 12.2];
+          const br = ringOf(1.55, 30);
+          bb.add(G('xqq-bell-rim', () => sweep(RIM.map(([o, y]) => [o * 0.7, y * 0.8]), br, { closed: true })), { x: bx, z: bz, mat: 'marble', group: 'xqq-base', fate: [0, 0], lostAs: 'rise' });
+          bb.add(G('xqq-bell-floor', () => flatShape(ringOf(1.6, 30), 0.04)), { x: bx, z: bz, mat: 'paving', group: 'xqq-base', fate: 'rise', order: 0, noShadow: true, tint: floorTint });
+          out.waters.push({ outline: ringOf(1.58, 30).map(([x, z]) => [Q.x + bx + x, Q.z + bz + z]), level: WATER, floor: 0.05 });
+          bb.add(G('xqq-crown-spout', crownSpout), { ...pop, x: bx, y: 0.04, z: bz });
+          out.pool.push({ at: W3(bx, 0.62, bz), v: 4.4, r: 0.03, small: true, land: WATER });
         }
-        // 池畔的高石瓶和盆栽
-        for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
-          const x = Math.cos(a) * (PR + 2.6);
-          const z = PZ + Math.sin(a) * (PR + 2.6);
-          bb.box(0.8, 1.0, 0.8, { x, z, group: 'xqq-order', fate: [0.1, 0.3] });
-          bb.add(gUrnBig, { x, y: 1.0, z, group: 'xqq-top', fate: 'pop' });
-        }
-        for (const s of [-1, 1]) for (const z of [10.5, 14, 28, 31.5]) potted(bb, s * 12.5, z > 20 ? z - 1 : z, 'cone', 1.2);
+        for (const s of [-1, 1]) for (const z of [27.4, 30.6]) potted(bb, s * 13.4, z, 'cone', 1.2);
         // 临湖：一道条石驳岸托着栏杆，正中向湖里凸出一个半圆
         const EZ = 33.5;
         const ER = 6;

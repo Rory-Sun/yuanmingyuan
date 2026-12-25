@@ -853,6 +853,22 @@ function peach(seed, far = false) {
   m.stick(V(0, -0.5, 0), V(fork.x * 0.4, 1.1, fork.z * 0.4), 0.42, 0.27, far ? 5 : 6);
   m.stick(V(fork.x * 0.4, 1.1, fork.z * 0.4), fork, 0.27, 0.24, far ? 5 : 6);
   const crown = V(fork.x, 6.6, fork.z);
+  const limb = (pts, r0, r1, n, sides) => {
+    const c = new THREE.CatmullRomCurve3(pts).getPoints(n);
+    const wob = [rng.range(0, 6.28), rng.range(0, 6.28)];
+    c.forEach((p, k) => { // 越往梢上越扭：山桃的枝没有笔直的
+      const w = 0.13 * Math.min(1, (k / n) * 1.6) * (k === n ? 0 : 1);
+      p.x += Math.sin(k * 1.35 + wob[0]) * w;
+      p.z += Math.cos(k * 1.1 + wob[1]) * w;
+    });
+    const r = (k) => r1 + (r0 - r1) * (1 - k / n) ** 1.35; // 上半截收得快
+    for (let k = 0; k < n; k++) m.stick(c[k], c[k + 1], r(k), r(k + 1), sides);
+    // 花贴着枝开：上半截隔一段一小簇，光杆不露在外头
+    for (let k = Math.ceil(n * 0.5); k < n; k++) {
+      const out = V(c[k].x - crown.x, 0.3, c[k].z - crown.z).normalize();
+      m.puff(c[k].clone().addScaledVector(out, 0.16).add(V(rng.gauss() * 0.1, rng.gauss() * 0.12, rng.gauss() * 0.1)), rng.range(0.95, 1.4), TILE.blossom, out, 0.9, rng);
+    }
+  };
   const nb = far ? 3 : 4;
   for (let i = 0; i < nb; i++) {
     const a = (i / nb) * Math.PI * 2 + rng.range(-0.4, 0.4);
@@ -862,21 +878,32 @@ function peach(seed, far = false) {
     const p2 = fork.clone().addScaledVector(dir, reach).add(V(rng.range(-0.3, 0.3), rng.range(4.6, 6.4), rng.range(-0.3, 0.3)));
     const q0 = fork.clone().lerp(p1, 0.5).add(V(dir.x * 0.25 + rng.range(-0.15, 0.15), -0.3, dir.z * 0.25 + rng.range(-0.15, 0.15)));
     const q1 = p1.clone().lerp(p2, 0.5).add(V(dir.x * 0.4 + rng.range(-0.25, 0.25), 0.3, dir.z * 0.4 + rng.range(-0.25, 0.25)));
-    m.stick(fork, q0, 0.18, 0.15, 5);
-    m.stick(q0, p1, 0.15, 0.12, 5);
-    m.stick(p1, q1, 0.12, 0.07, 4);
-    m.stick(q1, p2, 0.07, 0.03, 4);
+    if (far) {
+      m.stick(fork, q0, 0.18, 0.15, 5);
+      m.stick(q0, p1, 0.15, 0.12, 5);
+      m.stick(p1, q1, 0.12, 0.07, 4);
+      m.stick(q1, p2, 0.07, 0.03, 4);
+    } else {
+      // 近处：顺着这几个点走一条弯的曲线，分成小段画，不出折角
+      limb([fork.clone().add(V(0, -0.35, 0)), q0, p1, q1, p2], 0.19, 0.028, 11, 5);
+    }
     const tips = [p2];
     for (let k = 0; k < (far ? 1 : 2); k++) {
       const a2 = a + (k ? -1 : 1) * rng.range(0.6, 1.1);
       const e = p1.clone().add(V(Math.cos(a2) * rng.range(1.6, 2.4), rng.range(1.6, 3.4), Math.sin(a2) * rng.range(1.6, 2.4)));
-      m.stick(p1, e, 0.08, 0.025, 4);
+      if (far) m.stick(p1, e, 0.08, 0.025, 4);
+      else {
+        // 小枝先顺着大枝走一截，再岔出去往上翘
+        const run = p2.clone().sub(p1).multiplyScalar(0.16);
+        limb([p1.clone().addScaledVector(run, -0.35), p1.clone().add(run), p1.clone().lerp(e, 0.55).add(V(Math.cos(a2) * 0.22, -0.12, Math.sin(a2) * 0.22)), e], 0.085, 0.022, 7, 4);
+      }
       tips.push(e);
     }
     for (const tip of tips) {
       for (let j = 0; j < (far ? 3 : 4); j++) {
         const back = rng.range(0, 0.45); // 花沿着枝往回开，不只在梢头
         const c = tip.clone().lerp(p1, back).add(V(rng.gauss() * 0.6, rng.gauss() * 0.5 + 0.2, rng.gauss() * 0.6));
+        if (!j) c.copy(tip).add(V(0, 0.25, 0)); // 每根枝的梢头都要有一簇，不留光杆戳在花外面
         const out = c.clone().sub(crown);
         const n = V(out.x / 3.6, out.y / 3 + 0.4, out.z / 3.6).normalize();
         m.puff(c, rng.range(2.1, 2.8) * (far ? 1.25 : 1), TILE.blossom, n, 0.62 + 0.38 * Math.min(1, out.length() / 3.4), rng);

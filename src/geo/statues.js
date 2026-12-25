@@ -4,9 +4,16 @@ import hound0 from '../assets/hound0.bin?inline';
 import hound1 from '../assets/hound1.bin?inline';
 import hound2 from '../assets/hound2.bin?inline';
 import lionData from '../assets/lion.bin?inline';
-import zodiacBody0 from '../assets/zodiac_body_0.bin?inline';
-import zodiacBody1 from '../assets/zodiac_body_1.bin?inline';
-import zodiacBody2 from '../assets/zodiac_body_2.bin?inline';
+import gooseData from '../assets/fountain_goose.bin?inline';
+import ramData from '../assets/fountain_ram.bin?inline';
+import fishData from '../assets/fountain_fish.bin?inline';
+import rimDragonData from '../assets/fountain_dragon.bin?inline';
+import seat0 from '../assets/zodiac_seat_0.bin?inline';
+import seat1 from '../assets/zodiac_seat_1.bin?inline';
+import seat2 from '../assets/zodiac_seat_2.bin?inline';
+import seat3 from '../assets/zodiac_seat_3.bin?inline';
+import seat4 from '../assets/zodiac_seat_4.bin?inline';
+import seat5 from '../assets/zodiac_seat_5.bin?inline';
 import zodiac0 from '../assets/zodiac_0.bin?inline';
 import zodiac1 from '../assets/zodiac_1.bin?inline';
 import zodiac2 from '../assets/zodiac_2.bin?inline';
@@ -22,17 +29,22 @@ import zodiac11 from '../assets/zodiac_11.bin?inline';
 
 /**
  * 铜鹿、铜犬、吐水的狮首，和海晏堂的十二生肖。
- * 都是在 Blender 里雕塑出来的（tools/blender/make_statues.py、make_zodiac.py），导出成很紧凑的二进制，
+ * 都是在 Blender 里雕塑出来的（tools/blender/make_statues.py、make_zodiac.py、make_zodiac_seats.py、make_fountain.py），导出成很紧凑的二进制，
  * 构建时以 base64 内联进页面 —— 所以仍然是"一个 html 文件，双击就能看"。
  *
  * 数据格式（小端）：
  *   "YMY2" | 顶点数 u32 | 索引数 u32 | 包围盒最小角 3×f32 | 包围盒尺寸 3×f32
- *   （十二生肖的兽首和石身左右对称，只存 x ≥ 0 的半边，解码时镜像；正中缝上的顶点 x 量化后恰为 0）
+ *   （十二生肖的兽首和喷泉池的几件兽左右对称，只存 x ≥ 0 的半边，解码时镜像；正中缝上的顶点 x 量化后恰为 0）
  *   位置：每顶点 3×u16（在包围盒内归一化） | 法线：每顶点 3×i8 | 凹处：每顶点 u8 | 棱角：每顶点 u8 | 顶点数为奇数时补 1 字节 | 索引 u16
  * "凹处"和"棱角"是在 Blender 里对着形体算好的：铜绿长在凹处，鼓出来的棱被磨得发亮（见 materials/patch.js 的 bronze）。
  * 坐标已是 three.js 的习惯：y 朝上，鹿和犬头朝 +x、脚踩在 y = 0，狮首的脸朝 +z、原点在脸的正中。
  */
 function decode(dataUrl, mirror = false) {
+  const g = unzip(dataUrl, mirror);
+  g.userData.errs = [0, 0.014, 0.035, 0.08, 0.2, 0.5]; // 几千个三角形只有一人大小：十几米外就换精简的（见 core/lod.js）
+  return g;
+}
+function unzip(dataUrl, mirror) {
   const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -134,20 +146,47 @@ export const HOUND_MOUTH = [[1.1, 0.98], [1.12, 0.89], [1.06, 1.08]];
 /** 张口吐水的狮首，连鬃毛宽约 1.5 米 */
 export const lionMask = () => decode(lionData);
 
+/**
+ * 谐奇趣楼前水池的兽和海晏堂池沿上的鱼龙（tools/blender/make_fountain.py，依据和哪些是我定的写在那里）。
+ * 都左右对称、脸朝 +z、原点在底面；嘴的位置是 [向前, 离底面的高度]（米）
+ */
+export const fountainGoose = () => decode(gooseData, true);
+export const GOOSE_MOUTH = [1.22, 1.06];
+export const fountainRam = () => decode(ramData, true);
+export const RAM_MOUTH = [0.71, 0.76];
+export const fountainFish = () => decode(fishData, true);
+export const FISH_MOUTH = [1.05, 1.34];
+export const rimDragon = () => decode(rimDragonData, true);
+
 /** 十二生肖，按地支排：子鼠 丑牛 寅虎 卯兔 辰龙 巳蛇 午马 未羊 申猴 酉鸡 戌狗 亥猪 */
 export const ZODIAC = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
 const ZODIAC_HEADS = [zodiac0, zodiac1, zodiac2, zodiac3, zodiac4, zodiac5, zodiac6, zodiac7, zodiac8, zodiac9, zodiac10, zodiac11];
 
 /**
- * 生肖的人身：穿袍盘腿而坐的石像（tools/blender/make_zodiac.py），三种姿态 —— 0 袖手，1 抚膝，2 拱手（手里可以拿东西）。
- * 面朝 +z，坐在 y = 0 上，到领口高约 0.74 米（"与真人相仿"）。和兽首一样左右对称，只存了半边。
- * 铜版画《海晏堂西面》上十二尊的姿态各不相同，这里只做了三种轮着用。
+ * 生肖的人身：穿袍而坐的石像，六种坐姿（tools/blender/make_zodiac_seats.py，逐尊的依据写在那里）——
+ * 0 一膝支起、两手搭膝，1 盘腿、手举在胸前，2 两膝收拢、合掌，3 一腿垂下踏出来，4 披斗篷、一膝支起一腿垂下，5 一膝支起、另一腿往旁边撇。
+ * 面朝 +z，坐在 y = 0 上，到领口高约 0.74 米（"与真人相仿"）。支起的那条腿在 +x 一侧；flip 是左右镜像的一份。
  */
-export const zodiacBody = (pose = 0) => decode([zodiacBody0, zodiacBody1, zodiacBody2][pose], true);
-/** 第 i 尊（按地支）用哪种姿态。南岸坐的是 0 2 4 6 8 10，北岸是 1 3 5 7 9 11：相邻的两尊不重样 */
-export const zodiacPose = (i) => [0, 1, 1, 2, 0, 0, 1, 2, 2, 0, 0, 1][i];
-/** 手里拿的东西 —— 铜版画上看得清的三件：卯兔执一把打开的折扇，未羊斜执一根短棍，申猴扛一根长杖。其余的看不清，空着手 */
-export const ZODIAC_PROP = [null, null, null, 'fan', null, null, null, 'stick', 'staff', null, null, null];
+export function zodiacBody(pose, flip) {
+  const g = decode([seat0, seat1, seat2, seat3, seat4, seat5][pose]);
+  if (!flip) return g;
+  for (const name of ['position', 'normal']) {
+    const a = g.attributes[name];
+    for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i));
+  }
+  const idx = g.index.array;
+  for (let t = 0; t < idx.length; t += 3) [idx[t + 1], idx[t + 2]] = [idx[t + 2], idx[t + 1]];
+  return g;
+}
+/**
+ * 第 i 尊（按地支）的 [坐姿, 要不要镜像]，照铜版画《海晏堂西面》一尊一尊对的：多数是靠里（靠蚌壳）的一条腿支起来，两岸互为镜像；
+ * 猪是靠外的一条。虎那一尊的腿画上看不清，借用牛的坐姿
+ */
+export const ZODIAC_SEAT = [[1, true], [3, false], [3, true], [1, false], [4, true], [2, false], [0, true], [0, false], [5, true], [0, false], [3, false], [5, true]];
+/** 有一条腿要踏到低一级石台上的两种坐姿，身子往前挪多少（米） */
+export const SEAT_FORWARD = [0, 0, 0, 0.2, 0.2, 0];
+/** 手里拿的东西 [哪一件, 要不要镜像]，画上看得清的五件：子鼠、未羊、午马各一根短棍，卯兔一把打开的折扇，申猴扛一根长杖。其余的看不清，空着手 */
+export const ZODIAC_PROP = [['stick', true], null, null, ['fan', false], null, null, ['baton', true], ['baton', false], ['staff', false], null, null, null];
 /** 第 i 个生肖的铜兽首：与人身同一坐标，脖子插在石身的领口里。兽首左右对称，文件里只存了半边 */
 export const zodiacHead = (i) => decode(ZODIAC_HEADS[i], true);
 /** 各兽首口的位置：[向前, 离石座面的高度]（米）—— 水从这里喷出。make_zodiac.py 跑完会打印这一组数 */

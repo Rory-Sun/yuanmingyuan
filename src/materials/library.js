@@ -230,6 +230,14 @@ export function createMaterials() {
   M.bronze = patchSurface(new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.4, metalness: 1 }), {
     detailScale: 2.0, bump: 0.16, mottle: 0.2, weather: 0, topDirt: 0, streak: 0, bronze: { verdigris: 1.0, patina: 0.58 },
   });
+  // 池边的铜鹅、铜羊：同一种青铜，常年淋着水，包浆更深更暗
+  M.bronzeOld = patchSurface(new THREE.MeshStandardMaterial({ color: 0x6f4722, roughness: 0.52, metalness: 1 }), {
+    detailScale: 2.0, bump: 0.12, mottle: 0.25, weather: 0, topDirt: 0, streak: 0, bronze: { verdigris: 0.5, patina: 0.95 },
+  });
+  // 养雀笼大门的铁条：黑漆，有点反光
+  M.iron = patchSurface(new THREE.MeshStandardMaterial({ color: 0x1f1d1b, roughness: 0.5, metalness: 0.55 }), {
+    detailScale: 2.0, bump: 0.08, mottle: 0.2, weather: 0.3, topDirt: 0, streak: 0,
+  });
   // 十二生肖的兽首：精炼红铜，色深而润、不大生锈；毛发是一丝丝錾出来的（蛇和龙没有毛，用不带细纹的那个）。
   // 与上面的青铜是同一个着色器，只是参数不同，不多编译一份
   const zodiacBronze = (fur) =>
@@ -254,6 +262,10 @@ export function createMaterials() {
 
   M.glass = patchSurface(new THREE.MeshStandardMaterial({ color: 0x1b2a33, roughness: 0.08, metalness: 0.2 }), {
     detailScale: 0.4, bump: 0.0, mottle: 0.05, weather: 0.2, topDirt: 0, streak: 0,
+  });
+  // 五竹亭的彩色玻璃：一块块的颜色写在顶点色里（geo/infill.js）
+  M.glassColor = patchSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0.25, vertexColors: true, side: THREE.DoubleSide }), {
+    detailScale: 0.4, bump: 0.0, mottle: 0.05, weather: 0.1, topDirt: 0, streak: 0,
   });
   // 从屋里看出去的窗：一片透亮的天光（自己发光 —— 屋里晒不到太阳，靠它和吊灯上的烛火提亮）。只用在室内（world/interior.js）
   M.daylight = patchSurface(new THREE.MeshStandardMaterial({ color: 0xfff3da, emissive: 0xffeecb, emissiveIntensity: 1.5, roughness: 1 }), {

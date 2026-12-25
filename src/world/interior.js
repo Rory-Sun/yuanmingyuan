@@ -222,7 +222,7 @@ export function interiorKit(pieces, group, region) {
    * open：哪几面不砌内墙面（和隔壁一间连通），写成 'ew' 这样。drape：帘子的颜色（null 不挂）。
    * wall：墙的色调（浅色乘数，放大成织锦的颜色）；paper：直接给织锦的颜色
    */
-  const room = (b, { x0, x1, z0, z1, y, h, wall = C(1, 1, 1), paper = paperOf(wall), floor = 'wood', slab = 0.04, lights = [], dado = 0.95, ceil = true, open = '', drape = CRIMSON, sky = false, tongjing = false, tile = 1, bead = false }) => {
+  const room = (b, { x0, x1, z0, z1, y, h, wall = C(1, 1, 1), paper = paperOf(wall), floor = 'wood', slab = 0.04, lights = [], dado = 0.95, ceil = true, open = '', drape = CRIMSON, sky = false, tongjing = false, tile = 1, bead = false, nook = 0 }) => {
     const w = x1 - x0;
     const d = z1 - z0;
     const cx = (x0 + x1) / 2;
@@ -264,9 +264,9 @@ export function interiorKit(pieces, group, region) {
       if (sky) for (let i = 0; i < bx; i++) for (let j = 0; j < bz; j++) b.add(gSky, { ...base, x: x0 + ((i + 0.5) * w) / bx, y: top - 0.004, z: z0 + ((j + 0.5) * d) / bz, sx: w / bx - 0.2, sz: d / bz - 0.2, mat: 'inArt' });
       if (!tongjing) for (let i = 1; i < bx; i++) for (let j = 1; j < bz; j++) b.box(0.3, 0.05, 0.3, { ...base, x: x0 + (i * w) / bx, y: top - 0.19, z: z0 + (j * d) / bz, mat: 'inGold' });
     }
-    // 四面墙：每面都在自己的坐标里搭（原点在墙的左端脚下，+x 沿墙，+z 朝屋里）
-    const sides = { n: { x: x0, z: z0, ry: 0, len: w }, s: { x: x1, z: z1, ry: Math.PI, len: w }, w: { x: x0, z: z1, ry: Math.PI / 2, len: d }, e: { x: x1, z: z0, ry: -Math.PI / 2, len: d } };
-    const along = { n: (at) => at - x0, s: (at) => x1 - at, w: (at) => z1 - at, e: (at) => at - z0 };
+    // 四面墙：每面都在自己的坐标里搭（原点在墙的左端脚下，+x 沿墙，+z 朝屋里）。nook：正面往外凸出一截、比屋子窄的，正面那道墙两头各缩进多少
+    const sides = { n: { x: x0, z: z0, ry: 0, len: w }, s: { x: x1 - nook, z: z1, ry: Math.PI, len: w - 2 * nook }, w: { x: x0, z: z1, ry: Math.PI / 2, len: d }, e: { x: x1, z: z0, ry: -Math.PI / 2, len: d } };
+    const along = { n: (at) => at - x0, s: (at) => x1 - nook - at, w: (at) => z1 - at, e: (at) => at - z0 };
     for (const side of 'nswe') {
       if (open.includes(side)) continue;
       const S = sides[side];

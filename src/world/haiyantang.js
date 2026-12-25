@@ -3,19 +3,21 @@ import { Builder } from './pieces.js';
 import { L } from './layout.js';
 import { extrudeOutline, flatShape, lathe, merge, sweep, xf } from '../geo/kit.js';
 import { mirrorX, pierCap, shellFan, urn } from '../geo/classical.js';
-import { carvedCartouche, carvedFrieze, carvedPilaster } from '../geo/carved.js';
+import { carvedCartouche, carvedFrieze } from '../geo/carved.js';
 import { mergeR, panel as panelR, plain as plainR } from '../geo/reliefgeo.js';
 import { dragonFish } from '../geo/dragonfish.js';
+import { balconyConsole, bandedPilaster, bendAlong, blindField, blindFrame, bracketUrn, crestHead, doorLeaves, doorShield, doorSurround, gablePediment, kerbBoss, kerbScroll, lyrePendant, octPanel, scrollHood, sqSash, sqSurround } from '../geo/hytorder.js';
 import { interiorKit } from './interior.js';
 import { tiledRoof, withColor } from '../geo/roof.js';
-import { archGlassGeo, archSurroundGeo, balustrade, muntinGeo, pilasterGeo, yawOf } from './parts.js';
-import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP } from '../geo/statues.js';
+import { balustrade, column, pilasterGeo, yawOf } from './parts.js';
+import { rimDragon, zodiacBody, zodiacHead, SEAT_FORWARD, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP, ZODIAC_SEAT } from '../geo/statues.js';
 
 /**
  * 海晏堂（乾隆二十四年，1759）—— 西洋楼里最大的一座建筑，坐东朝西。
  *
  * 复原依据：铜版画《海晏堂西面》与通行的复原（含按原样重建的实物）：
- *   正楼上下两层、面阔十一间：正中三间凸出，两翼各三间退后、上层是敞廊，两端各有一座凸出的端亭，上覆琉璃瓦顶；
+ *   正楼上下两层、面阔十一间：正中三间凸出，两翼各两间退后，两端各有一座凸出的端亭、各两间，上覆琉璃瓦顶
+ *   （2026 年 12 月 25 日对着画数的；以前两翼做成三间一溜的敞廊、窗全是圆拱的，和画对不上，照画改过来了，见 geo/hytorder.js）；
  *   正门在二层，门外是月台，左右各一道大台阶贴着石台的背面"八"字张开、降到地面；
  *   月台正中往前凸出一块，正面的石壁上嵌一只大蚌壳，蚌壳底下是一堆叠石，水从蚌壳里涌出、淌过叠石落进池里；
  *   水池两侧的石台上，"八"字排开坐着十二生肖（两排直线，外端靠前） —— 兽首铜铸、人身石雕，盘腿坐在各自的小石座上 ——
@@ -215,7 +217,7 @@ export function buildHaiyantang(pieces, scene, materials) {
   const ENT = 1.5; // 檐部
   const TOP = F1 + F2 + ENT; // 檐口顶
   const CWH = 5.6; // 正中凸出部分的半宽（三间）
-  const EW = 6.2; // 端亭的宽
+  const EW = 8.4; // 端亭的宽（画上端亭比两翼还宽一点，原来的 6.2 米装不下两个窗和两对壁柱）
   const CZ = HD + 2.2; // 正中凸出部分的正面
   const EZ = HD + 2.6; // 端亭的正面
   const WATER = L.pool.water; // 与东院的水面同高（共用一张倒影）
@@ -285,7 +287,10 @@ export function buildHaiyantang(pieces, scene, materials) {
     }
     // 二层：砖墙抹灰
     for (let i = 0; i < N; i++) {
-      along(i, F1, (bb, len) => bb.box(len, F2 + ENT - 0.02, 0.5, { x: len / 2, z: -0.25, mat: 'plaster', group: 'hyt-wall', fate: 'rise' }));
+      // 侧面的几段让着正面：阳角处缩进去，不和正面的墙叠在一起；阴角处往里多伸一截 —— 两块墙只在一条线上碰着，会透出一道缝
+      const s = seg(i);
+      const [e0, e1] = s.kind !== 'side' ? [0, 0] : [i, (i + 1) % N].map((k) => (Math.abs(OUT[k][1] - HD) < 0.01 ? -0.3 : 0.48));
+      along(i, F1, (bb, len) => bb.box(len - e0 - e1, F2 + ENT - 0.02, 0.5, { x: (len + e0 - e1) / 2, z: -0.25, mat: 'plaster', plain: true, group: 'hyt-wall', fate: 'rise' }));
     }
     // 腰线、檐部：沿整圈外墙放样
     const BELT = [[0, 0], [0.22, 0], [0.22, 0.14], [0.14, 0.2], [0.14, 0.36], [0.2, 0.42], [0.2, 0.5], [0, 0.5]];
@@ -310,93 +315,106 @@ export function buildHaiyantang(pieces, scene, materials) {
       });
     }
 
-    // 壁柱：一层是粗壮的石墩（今天只有零星几根还立着），二层是刻着垂饰的壁柱
+    // 每段墙的分间：wins 是窗的位置，pairs 是成对壁柱的位置（都沿这段墙量）。正面、背面的窗对齐，都是十一间
+    const WIN = [0, 3.3, 7.85, 12.35, 17.25, 20.35]; // 离中轴多远
+    const PAIR = 0.36; // 一对壁柱，两根各离当中多远
+    const bays = (s, len) => {
+      if (s.kind === 'end') return { wins: [2.65, 5.75], pairs: [0.75, len - 0.75], head: 'ped' };
+      if (s.kind === 'wing') return { wins: [2.25, 6.75], pairs: [], head: 'hood' };
+      if (s.kind === 'centre') return { wins: [2.3, len - 2.3], pairs: [0.75, len - 0.75], head: 'crest' };
+      if (s.kind === 'back') {
+        const at = (l) => l.flatMap((x) => (x ? [-x, x] : [0])).map((x) => x + len / 2).sort((a, b) => a - b);
+        return { wins: at(WIN), pairs: at([1.65, 4.85, 15.35, x0 - 0.75]), hood: at(WIN.slice(2, 4)), head: 'crest' };
+      }
+      return len > 10 ? { wins: [], pairs: [0.75, 0.75 + (len - 1.5) / 3, len - 0.75 - (len - 1.5) / 3, len - 0.75], gable: true } : null; // 转折处两三米宽的窄面：素墙
+    };
+    // 壁柱：一层是粗壮的石墩（今天只有零星几根还立着），二层是成对的、带箍的壁柱（【铜版画】）
     const gPier1 = G('hyt-pier1', () => {
-      const shaft = new THREE.BoxGeometry(0.95, F1 - 0.5, 0.5);
+      const shaft = new THREE.BoxGeometry(1.2, F1 - 0.5, 0.5);
       shaft.translate(0, (F1 - 0.5) / 2, 0.25);
-      const base = new THREE.BoxGeometry(1.15, 0.5, 0.62);
+      const base = new THREE.BoxGeometry(1.36, 0.5, 0.62);
       base.translate(0, 0.25, 0.31);
-      const cap = new THREE.BoxGeometry(1.12, 0.3, 0.6);
+      const cap = new THREE.BoxGeometry(1.34, 0.3, 0.6);
       cap.translate(0, F1 - 0.65, 0.3);
       return merge([shaft, base, cap]);
     });
-    const gPil2 = G('hyt-pil2', () => carvedPilaster(0.78, 0.22, F2));
-    const pilX = (len, n) => Array.from({ length: n + 1 }, (_, k) => 0.5 + (k * (len - 1)) / n);
-    for (let i = 0; i < N; i++) {
-      const s = seg(i);
-      const n = s.kind === 'centre' ? 3 : s.kind === 'wing' ? 3 : s.kind === 'end' ? 2 : s.kind === 'back' ? 11 : 1;
-      along(i, 0, (bb, len) => {
-        if (len < 3) return; // 两三米宽的转折面上不立壁柱
-        for (const x of pilX(len, n)) {
-          bb.add(gPier1, { x, mat: 'stone', group: 'hyt-base', fate: s.kind === 'back' ? [0.08, 0.3] : [0.16, 0.36], lean: 0.02 });
-          bb.add(gPil2, { x, y: F1, mat: 'marbleRelief', fate: [0, 0.2] });
-        }
-      });
-    }
-
-    // 门窗：拱券洞口。一层是低矮的券洞，二层是高窗；两翼二层是敞廊（券洞里不镶玻璃，露出深色的廊子）
-    const LOGGIA_WALL = new THREE.Color(0.3, 0.27, 0.25);
-    const LOGGIA_DOOR = new THREE.Color(0.07, 0.06, 0.055);
-    const LOGGIA_TRIM = new THREE.Color(0.52, 0.5, 0.46);
-    const opening = (w, h, door) => ({
-      sur: G(`hyt-sur-${w}-${h}`, () => archSurroundGeo(w, h, 0.36, 0.36)),
-      glass: G(`hyt-glass-${w}-${h}`, () => archGlassGeo(w, h)),
-      mun: G(`hyt-mun-${w}-${h}-${door}`, () => muntinGeo(w, h, 0.48, door)),
-    });
-    const o1 = opening(2.0, 3.3, false);
-    const o2 = opening(2.2, 4.3, false);
-    const oDoor = opening(2.9, 5.0, true);
-    const put = (bb, o, x, y, { glazed = true, surFate = [0, 0.25], base = false } = {}) => {
-      if (glazed) {
-        bb.add(o.glass, { x, y, z: 0.06, mat: 'glass', group: base ? 'hyt-base' : 'hyt-wall', fate: 'rise' });
-        bb.add(o.mun, { x, y, z: 0.12, mat: 'marble', group: 'hyt-wall', fate: 'rise' });
-      } else {
-        // 敞廊的券洞：不镶玻璃。原先用一块深色玻璃代替，远看是六个黑窟窿；改成背阴的廊子后墙、当中一道通里屋的券门、脚下一条受光的地面
-        bb.add(o.glass, { x, y, z: 0.06, mat: 'marble', tint: LOGGIA_WALL, group: 'hyt-wall', fate: 'rise', noShadow: true });
-        bb.add(G('hyt-loggia-door', () => archGlassGeo(1.15, 3.0)), { x, y, z: 0.09, mat: 'marble', tint: LOGGIA_DOOR, group: 'hyt-wall', fate: 'rise', noShadow: true });
-        bb.add(G('hyt-loggia-doorsur', () => archSurroundGeo(1.15, 3.0, 0.14, 0.06)), { x, y, z: 0.09, mat: 'marble', tint: LOGGIA_TRIM, group: 'hyt-wall', fate: 'rise', noShadow: true });
-        bb.box(2.2, 0.05, 0.1, { x, y, z: 0.09, mat: 'marble', tint: LOGGIA_TRIM, plain: true, group: 'hyt-wall', fate: 'rise', noShadow: true });
-      }
-      bb.add(o.sur, { x, y, z: 0, mat: 'marble', fate: surFate });
+    const gPil2 = G('hyt-pil2', () => bandedPilaster(0.5, 0.2, F2));
+    // 门窗（【铜版画】全是方头的）
+    const W1 = [1.4, 3.0]; // 一层的窗
+    const W2 = [1.4, 4.0]; // 二层的窗
+    const DOOR = [2.4, 4.25];
+    const SILL1 = 0.75;
+    const SILL2 = 0.4;
+    const gGlass = Object.fromEntries([W1, W2].map(([w, h]) => [h, G(`hyt-glass-${h}`, () => new THREE.BoxGeometry(w, h, 0.05).translate(0, h / 2, 0))]));
+    const gSash = Object.fromEntries([W1, W2].map(([w, h]) => [h, G(`hyt-sash-${h}`, () => sqSash(w, h, { rows: h > 3.5 ? 12 : 9, skirt: h > 3.5 ? 0.62 : 0.4 }))]));
+    const gSur = Object.fromEntries([W1, W2].map(([w, h]) => [h, [false, true].map((apron) => G(`hyt-sur-${h}-${apron}`, () => sqSurround(w, h, { apron })))]));
+    const HEAD = { ped: G('hyt-ped', () => gablePediment(2.3)), hood: G('hyt-hood', () => scrollHood(1.4)), crest: G('hyt-crest', () => crestHead(1.86)) };
+    const win = (bb, [w, h], x, y, head, apron, ground) => {
+      bb.add(gGlass[h], { x, y, z: 0.05, mat: 'glass', group: ground ? 'hyt-base' : 'hyt-wall', fate: 'rise' });
+      bb.add(gSash[h], { x, y, z: 0.12, mat: 'marble', group: 'hyt-wall', fate: 'rise' });
+      bb.add(gSur[h][apron ? 1 : 0], { x, y, mat: 'marble', fate: [0, ground ? 0.45 : 0.25], gone: true }); // 整副的窗套不会囫囵个儿躺在遗址上
+      if (head) bb.add(HEAD[head], { x, y: y + h + 0.2, mat: head === 'ped' ? 'marble' : 'marbleRelief', group: 'hyt-top', fate: 'pop' });
     };
-    const gCrest = G('hyt-win-crest', () => merge([xf(shellFan(0.62, 0.26, 7), { y: 0.08 }), xf(urn(0.5, 0.17), { y: 0.7 })]));
     for (let i = 0; i < N; i++) {
       const s = seg(i);
-      if (s.kind === 'side') {
-        along(i, 0, (bb, len) => {
-          if (len < 3) return;
-          const xs = len > 10 ? [len * 0.25, len * 0.5, len * 0.75] : [len / 2];
-          for (const x of xs) {
-            put(bb, o1, x, 0.6, { surFate: [0, 0.45], base: true });
-            put(bb, o2, x, F1 + 0.9);
-          }
-        });
-        continue;
-      }
-      const n = s.kind === 'centre' ? 3 : s.kind === 'wing' ? 3 : s.kind === 'end' ? 2 : 11;
       along(i, 0, (bb, len) => {
-        for (let k = 0; k < n; k++) {
-          const x = 0.5 + ((k + 0.5) * (len - 1)) / n;
-          const mid = s.kind === 'centre' && k === 1;
-          if (!(s.kind === 'centre')) put(bb, o1, x, 0.6, { surFate: [0, 0.45], base: true });
-          if (mid) {
-            // 正门：在二层，门外就是月台
-            put(bb, oDoor, x, F1 + 0.05, { surFate: 'pop' });
-            bb.add(G('hyt-door-crest', () => merge([xf(shellFan(1.0, 0.36, 9), { y: 0.1 }), xf(urn(0.8, 0.26), { y: 1.05 })])), { x, y: F1 + 5.0 + 0.7, z: 0.3, group: 'hyt-top', fate: 'pop' });
-          } else {
-            put(bb, o2, x, F1 + 0.9, { glazed: s.kind !== 'wing' });
-            if (s.kind !== 'back') bb.add(gCrest, { x, y: F1 + 0.9 + 4.3 + 0.45, z: 0.28, group: 'hyt-top', fate: 'pop' });
+        const B = bays(s, len);
+        if (!B) return;
+        for (const x of B.pairs) {
+          bb.add(gPier1, { x, mat: 'stone', group: 'hyt-base', fate: s.kind === 'back' ? [0.08, 0.3] : [0.16, 0.36], lean: 0.02 });
+          for (const e of [-PAIR, PAIR]) bb.add(gPil2, { x: x + e, y: F1, mat: 'marbleRelief', fate: 'pop' }); // 贴在墙面上的薄件，背面是空的：不能躺在遗址地上
+        }
+        for (const x of B.wins) {
+          const hood = B.hood && B.hood.some((v) => Math.abs(v - x) < 0.01);
+          if (s.kind !== 'centre') win(bb, W1, x, SILL1, s.kind === 'back' ? 'crest' : null, false, true); // 正中的一层被月台挡着，不开窗
+          win(bb, W2, x, F1 + SILL2, hood ? 'hood' : B.head, s.kind === 'back', false);
+        }
+        const top = { group: 'hyt-top', fate: 'pop' };
+        if (s.kind === 'end') bb.add(G('hyt-lyre', () => lyrePendant(2.7)), { ...top, x: len / 2, y: F1 + 2.95, mat: 'marbleRelief' });
+        if (s.kind === 'wing') bb.add(G('hyt-bracket-urn', bracketUrn), { ...top, x: len / 2, y: F1 + 3.5 });
+        if (s.kind === 'back') for (const x of [-10.1, 10.1]) bb.add(G('hyt-lyre', () => lyrePendant(2.7)), { ...top, x: x + len / 2, y: F1 + 2.95, mat: 'marbleRelief' });
+        if (s.kind === 'centre') {
+          // 正门：在二层，门外就是月台。两旁各立一根圆柱，柱顶的檐部跟着凸出来一块，门头一块大盾形花匾顶到女儿墙的山花里
+          const x = len / 2;
+          const [dw, dh] = DOOR;
+          bb.add(G('hyt-door', () => doorLeaves(dw, dh)), { x, y: F1 + 0.03, z: 0.04, mat: 'marbleRelief', tint: new THREE.Color(0.3, 0.17, 0.1), group: 'hyt-wall', fate: 'rise' }); // 门是木头的，颜色是我定的
+          bb.add(G('hyt-door-sur', () => doorSurround(dw, dh)), { x, y: F1 + 0.03, mat: 'marbleRelief', fate: 'pop' });
+          bb.add(G('hyt-door-shield', () => doorShield(TOP - F1 - dh - 0.2, 0.62)), { ...top, x, y: F1 + dh + 0.4, mat: 'marbleRelief' });
+          for (const e of [-1, 1]) {
+            const cx = x + e * 1.98;
+            column(bb, { x: cx, y: F1, z: 0.52, r: 0.25, pedestal: 0.62, shaft: F2 - 0.62 - 0.4 - 0.7, capH: 0.7, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+            bb.box(0.74, ENT - 0.5, 0.86, { ...top, x: cx, y: F1 + F2, z: 0.45, mat: 'marble' });
+            bb.add(G('hyt-col-block', () => pierCap(0.74, 0.86, 0.5, 0.3)), { ...top, x: cx, y: F1 + F2 + ENT - 0.5, z: 0.45, mat: 'marble' });
           }
+        }
+        if (B.gable) {
+          // 山墙（两头）：不开窗。【铜版画·北面、南面】楼上一块双层的八角花匾，楼下一块削角的素面盲板。
+          // 画上山墙只有一间宽，花匾两旁紧挨着两对壁柱；我这座楼的进深比画上大，多出来的两边只留素墙
+          const x = len / 2;
+          bb.add(G('hyt-oct', () => octPanel(2.75, 5.1)), { x, y: F1 + F2 / 2 + 0.05, mat: 'marbleRelief', fate: 'pop' });
+          bb.add(G('hyt-blind-field', () => blindField(2.3, 3.7)), { x, y: 2.62, z: 0.012, mat: 'marble', tint: new THREE.Color(0.8, 0.79, 0.76), group: 'hyt-base', fate: 'rise' });
+          bb.add(G('hyt-blind', () => blindFrame(2.3, 3.7)), { x, y: 2.62, mat: 'marble', group: 'hyt-base', fate: 'pop' });
         }
       });
     }
 
-    // 两翼二层敞廊前的栏杆；一层与二层之间的小平台
-    for (const s of [-1, 1]) {
-      const xa = s * (CWH + 0.3);
-      const xb = s * (xe - 0.3);
-      b.box(Math.abs(xb - xa), 0.3, 1.9, { x: (xa + xb) / 2, y: F1 - 0.3, z: HD + 0.95, mat: 'stone', group: 'hyt-base', fate: 'rise' }); // 底下的墩子都塌了，十米长的廊板不会还架在半空，也不会整条躺在地上
-      balustrade(b, [[Math.min(xa, xb), HD + 1.7], [Math.max(xa, xb), HD + 1.7]], { y: F1, bay: 2.2, lod: true, group: 'hyt-top', fate: [0, 0.03] });
+    // 端亭前面二层的阳台（【铜版画】石台面、翻卷的托石、一圈栏杆，两角的墩子上各一只瓶。挑出多少是我定的）
+    {
+      const D = 1.35;
+      const gCon = G('hyt-balcony-console', () => balconyConsole(1.2, 1.25));
+      for (const s of [-1, 1]) {
+        const cx = s * (x0 - EW / 2);
+        const w = EW - 0.5;
+        b.at({ x: cx, z: EZ }, (bb) => {
+          bb.box(w, 0.2, D, { y: F1 - 0.24, z: D / 2, mat: 'marble', group: 'hyt-base', fate: 'rise' }); // 托石都塌了，石板不会还架在半空
+          bb.box(w + 0.16, 0.12, D + 0.08, { y: F1 - 0.04, z: D / 2 + 0.04, mat: 'marble', group: 'hyt-base', fate: 'rise' });
+          for (const x of [-w / 2 + 0.3, 0, w / 2 - 0.3]) bb.add(gCon, { x, y: F1 - 0.24, mat: 'marble', group: 'hyt-top', fate: 'pop' });
+          const e = w / 2 - 0.16;
+          balustrade(bb, [[-e, 0.1], [-e, D - 0.14], [e, D - 0.14], [e, 0.1]], { y: F1 + 0.08, h: 0.92, bay: 2.0, group: 'hyt-top', fate: [0, 0.03] });
+        });
+      }
+      // 月台背后、两翼墙前的空当：月台的边上补一道栏杆
+      for (const s of [-1, 1]) balustrade(b, [[s * (CWH + 0.5), CZ + 0.25], [s * 8.3, CZ + 0.25], [s * 8.3, CZ + 3.65]], { y: F1, bay: 1.7, group: 'hyt-top', fate: [0, 0.03] });
     }
 
     // =====================================================================  室内（构件见 interior.js）
@@ -411,11 +429,11 @@ export function buildHaiyantang(pieces, scene, materials) {
       const Z0 = -HD + 0.5;
       const ZW = HD - 0.5;
       const ls = (side, xs, w, h, sill) => xs.map((at) => ({ side, at, w, h, sill }));
-      const backX = Array.from({ length: 11 }, (_, k) => x0 - (0.5 + ((k + 0.5) * (W - 1)) / 11));
-      const sideZ = [0.25, 0.5, 0.75].map((t) => EZ - (EZ + HD) * t);
+      const backX = [...WIN.slice(1).reverse(), ...WIN.map((x) => -x)]; // 从南到北十一个窗；两头的山墙不开窗
+      const lit = (side, xs, [w, h], sill) => ls(side, xs, w, h, sill).map((l) => ({ ...l, arch: false }));
       const LOTUS = I.C(0.62, 0.42, 0.52); // 藕色：发灰的淡紫红（档案上写的就是藕色，不改成黄的）
       const YEL = I.C(0.6, 0.5, 0.29); // 旧金黄的缎子
-      I.room(b, { x0: -x0 + 0.9, x1: x0 - 0.9, z0: -HD + 0.9, z1: HD - 0.9, y: 0, h: F1 - 0.34, floor: 'stone', dado: 0, wall: I.C(1.0, 1.05, 1.05), drape: null, lights: [...ls('n', backX, 2.0, 3.3, 0.6), ...ls('e', sideZ.filter((z) => z < HD - 2), 2.0, 3.3, 0.6), ...ls('w', sideZ.filter((z) => z < HD - 2), 2.0, 3.3, 0.6)] });
+      I.room(b, { x0: -x0 + 0.9, x1: x0 - 0.9, z0: -HD + 0.9, z1: HD - 0.9, y: 0, h: F1 - 0.34, floor: 'stone', dado: 0, wall: I.C(1.0, 1.05, 1.05), drape: null, lights: lit('n', backX, W1, SILL1) });
       // "南楼下"：一层的南头（本地 +x 是南）。大挂屏挂在朝里的那面墙上
       I.woodScreen(b, { x: x0 - 6.5, y: 1.2, z: HD - 0.96, ry: Math.PI, w: 5.4, h: 2.7 }); // "大挂屏"：做大
       // 一层其余的陈设是我配的（档案只说海晏堂有钟表、西洋瓷花尊一类）：中间一路地毯，两头各一座落地钟，墙边几把椅子、几对烛台，窗间小几上摆钟表仪器
@@ -448,7 +466,7 @@ export function buildHaiyantang(pieces, scene, materials) {
         I.vase(b, { x: -SX + k * 1.9, y: 0, z: HD - 1.5, euro: true });
         I.chair(b, { x: -SX + k * 3.0, y: 0, z: HD - 1.5, ry: Math.PI });
       }
-      backX.forEach((x, k) => { if (k % 2 === 0 && k < 10) I.curio(b, { x: x - (backX[0] - backX[1]) / 2, y: 0, z: -HD + 1.6, kind: (k / 2) % 4 }); });
+      backX.forEach((x, k) => { if (k % 2 === 0 && k < 10) I.curio(b, { x: (x + backX[k + 1]) / 2, y: 0, z: -HD + 1.6, kind: (k / 2) % 4 }); });
       for (const x of [-16, -5.5, 5.5, 16]) I.chandelier(b, { x, y: F1 - 0.34, z: 0, s: 1.1, drop: 1.0 });
       for (const s of [-1, 1]) {
         I.table(b, { x: s * 9.5, y: 0, z: HD - 1.5, w: 2.6, d: 0.8, marble: true });
@@ -459,8 +477,8 @@ export function buildHaiyantang(pieces, scene, materials) {
       }
       // 二层正中三间：一直通到正门
       I.room(b, {
-        x0: -CWH, x1: CWH, z0: Z0, z1: CZ - 0.5, y: F1, h: HH, slab: 0.1, paper: YEL, open: 'ew', tongjing: true,
-        lights: [{ side: 's', at: 0, w: 2.9, h: 5.0, sill: 0.05 }, ...ls('s', [-3.4, 3.4], 2.2, 4.3, 0.9), ...ls('n', backX.filter((x) => Math.abs(x) < CWH && Math.abs(x) > 1), 2.2, 4.3, 0.9)],
+        x0: -CWH, x1: CWH, z0: Z0, z1: CZ - 0.5, y: F1, h: HH, slab: 0.1, paper: YEL, open: 'ew', tongjing: true, nook: 0.5,
+        lights: [...lit('s', [0], DOOR, 0.03), ...lit('s', [-3.3, 3.3], W2, SILL2), ...lit('n', backX.filter((x) => Math.abs(x) < CWH && Math.abs(x) > 1), W2, SILL2)],
       });
       I.throne(b, { x: 0, y: F1, z: Z0 + 2.3, cushion: LOTUS });
       I.carpet(b, { x: 0, y: F1, z: 3.4, w: 3.6, d: 7.6 });
@@ -468,10 +486,10 @@ export function buildHaiyantang(pieces, scene, materials) {
       for (const s of [-1, 1]) {
         const xa = s > 0 ? CWH : -x0 + 0.5;
         const xb = s > 0 ? x0 - 0.5 : -CWH;
-        const wingF = [0, 1, 2].map((k) => s * (CWH + 0.5 + ((k + 0.5) * (xe - CWH - 1)) / 3));
+        const wingF = WIN.slice(2, 4).map((x) => s * x);
         I.room(b, {
           x0: xa, x1: xb, z0: Z0, z1: ZW, y: F1, h: HH, slab: 0.1, paper: YEL, open: s > 0 ? 'w' : 'e',
-          lights: [...ls('n', backX.filter((x) => x * s > CWH), 2.2, 4.3, 0.9), ...ls('s', wingF, 2.2, 4.3, 0.9), ...(s > 0 ? [] : ls('w', sideZ.filter((z) => z < ZW - 1.2), 2.2, 4.3, 0.9))],
+          lights: [...lit('n', backX.filter((x) => x * s > CWH), W2, SILL2), ...lit('s', wingF, W2, SILL2)],
         });
         I.panel(b, { x: s * (CWH - 0.5), y: F1, z: s > 0 ? ZW : CZ - 0.5, ry: (-s * Math.PI) / 2, len: CZ - 0.5 - ZW, h: HH, paper: YEL });
         for (const x of [9.5, 15.5]) I.chandelier(b, { x: s * x, y: F1 + HH, z: 0, s: 1.5, drop: 1.5 });
@@ -485,11 +503,14 @@ export function buildHaiyantang(pieces, scene, materials) {
         }
         I.table(b, { x: s * 12, y: F1, z: 0.4, w: 2.6, d: 1.2, marble: true });
         for (const k of [-1, 1]) I.chair(b, { x: s * 12 + k * 1.9, y: F1, z: 0.4, ry: (-k * Math.PI) / 2, tint: LOTUS });
-        for (const k of [0, 1, 2]) I.curio(b, { x: s * (8 + k * 3.6), y: F1, z: ZW - 0.6, ry: Math.PI, kind: k + (s > 0 ? 0 : 1) });
+        for (const k of [0, 1, 2]) I.curio(b, { x: s * [10.1, 15, 19.4][k], y: F1, z: ZW - 0.6, ry: Math.PI, kind: k + (s > 0 ? 0 : 1) });
         for (const z of [-4.6, 4.6]) I.vase(b, { x: s * (s > 0 ? 17.2 : 21.4), y: F1, z, euro: true });
         I.vase(b, { x: s * (CWH - 1.2), y: F1, z: CZ - 1.2, euro: true });
         I.torchere(b, { x: s * 3.2, y: F1, z: Z0 + 1.0 });
       }
+      // 北翼的尽头：山墙不开窗，正中挂一面大镜子，底下一张条案（我配的）
+      I.mirror(b, { x: -x0 + 0.57, y: F1 + 1.1, z: 0, ry: Math.PI / 2, w: 1.7, h: 3.4 });
+      I.table(b, { x: -x0 + 1.1, y: F1, z: 0, ry: Math.PI / 2, w: 2.4, d: 0.8, marble: true });
       // 第二张宝座：南翼的尽头，朝北对着长厅
       I.throne(b, { x: x0 - 2.6, y: F1, z: 0, ry: -Math.PI / 2, cushion: LOTUS });
     }
@@ -510,9 +531,9 @@ export function buildHaiyantang(pieces, scene, materials) {
     const [wx0, wx1] = [4.0, 20.5];
     for (const s of [-1, 1]) roof('wing', { w: wx1 - wx0, d: H.d + 0.92, topW: wx1 - wx0 - 0.4, rise: 2.5, curl: 0, flare: 0, tile: 0.44, rows: 5, seed: 21 }, { x: (s * (wx0 + wx1)) / 2, y: EAVE - 0.02 }, LAY.slice(0, 2));
     for (const s of [-1, 1]) ridge('wing', 15, 0.34, { x: s * 11.4, y: EAVE + 2.58 });
-    // 端亭：四坡，顶上收成一道宽脊，脊的两头各一组贝壳涡卷，四条垂脊的半腰各立一个石墩、墩上一件雕饰（画上看不清是什么，用石瓶代替）
+    // 端亭：四坡，檐口平直、屋角不起翘（【铜版画】三张画都是这样；以前照中式做了起翘，檐角底下露出一块翻上去的檐底），顶上收成一道宽脊，脊的两头各一组贝壳涡卷，四条垂脊的半腰各立一个石墩、墩上一件雕饰（画上看不清是什么，用石瓶代替）
     const endD = H.d + 2.6;
-    const [ew, ed, er, erun] = [EW + 1.4, endD + 1.4, 2.7, 3.1]; // 檐口外包宽、深，屋面高，四面收进多少
+    const [ew, ed, er, erun] = [EW + 1.4, endD + 1.4, 3.3, 3.85]; // 檐口外包宽、深，屋面高，四面收进多少
     const gCrown = G('hyt-crown', () => {
       const curlUp = extrudeOutline([[0, 0], [0.62, 0], [0.86, 0.12], [1.0, 0.34], [0.96, 0.58], [0.8, 0.66], [0.66, 0.58], [0.66, 0.44], [0.78, 0.4], [0.8, 0.5], [0.86, 0.4], [0.78, 0.26], [0.58, 0.2], [0.3, 0.3], [0, 0.34]], 0.24, { bevel: 0.03 });
       return merge([xf(shellFan(0.5, 0.24, 7), { y: 0.36 }), xf(extrudeOutline([[-0.34, 0], [0.34, 0], [0.26, 0.4], [-0.26, 0.4]], 0.3, { bevel: 0.03 }), {}), curlUp, mirrorX(curlUp)]);
@@ -523,7 +544,7 @@ export function buildHaiyantang(pieces, scene, materials) {
     for (const s of [-1, 1]) {
       const cx = s * (W / 2 - EW / 2);
       const cz = (EZ - HD) / 2;
-      roof('end', { w: ed, d: ew, topW: ed - erun * 2, topD: ew - erun * 2, rise: er, tile: 0.44, rows: 6, seed: 23, beasts: false }, { x: cx, y: EAVE, z: cz, ry: Math.PI / 2 }, LAY);
+      roof('end', { w: ed, d: ew, topW: ed - erun * 2, topD: ew - erun * 2, rise: er, curl: 0, flare: 0, tile: 0.44, rows: 6, seed: 23, beasts: false }, { x: cx, y: EAVE, z: cz, ry: Math.PI / 2 }, LAY);
       // 宽脊：中间鼓起一道圆脊筒，两边往下收，不是一块平板
       b.add(G('hyt-end-ridge', () => {
         const h = (ew - erun * 2 + 0.24) / 2;
@@ -661,7 +682,7 @@ export function buildHaiyantang(pieces, scene, materials) {
       return merge([xf(fan, { y: 0.55 }), xf(scroll, { x: 1.35, y: 0.38 }), xf(mirrorX(scroll), { x: -1.35, y: 0.38 })]);
     });
     b.box(5.2, F1 + 1.1, 1.0, { ...front, y: 0, z: PZ1 + 0.1, mat: 'stone', fate: 'survive', lean: 0.006 });
-    b.add(G('hyt-shell-cap', () => pierCap(5.2, 1.0, 0.6, 0.2)), { ...front, y: F1 + 1.1, z: PZ1 + 0.1, fate: [0.3, 0.4] });
+    b.add(G('hyt-shell-cap', () => pierCap(5.2, 1.0, 0.6, 0.2)), { ...front, y: F1 + 1.1, z: PZ1 + 0.1, fate: [0, 0.4] });
     b.add(gShell, { ...front, y: 2.5, z: PZ1 + 0.75, s: 1.25, fate: 'survive', lean: 0.01 });
     b.add(gUrn, { ...front, y: F1 + 1.7, z: PZ1 + 0.1, group: 'hyt-top', fate: 'pop' });
     // 蚌壳底下是一堆叠石（铜版画《海晏堂西面》：蚌壳立在石壁前，脚下一座小石头垒成的山，一直堆到水里）。
@@ -744,7 +765,7 @@ export function buildHaiyantang(pieces, scene, materials) {
     const stairY = (t) => F1 * Math.min(1, Math.max(0, 1 - (t - T0) / (dLen - T0)));
     const wallH = (k) => stairY(k * segLen) + 0.75; // 挡墙随台阶逐级降低
     const capTop = (k) => wallH(k) + 0.22;
-    const gBodies = [0, 1, 2].map((k) => G(`zodiac-body-${k}`, () => zodiacBody(k)));
+    const gBodies = ZODIAC_SEAT.map(([seat, flip]) => G(`zodiac-seat-${seat}${flip ? '-m' : ''}`, () => zodiacBody(seat, flip)));
     const gHeads = ZODIAC.map((z, i) => G(`zodiac-head-${i}`, () => zodiacHead(i)));
 
     // 每一级跌落处的涡卷石：逗号形 —— 下端卷成一个圆头落在下一级的墙顶上，尾巴往上游甩上去、搭着上一级的边。
@@ -888,7 +909,7 @@ export function buildHaiyantang(pieces, scene, materials) {
     }
 
     // ---------- 十二生肖：蚌壳两侧各一排，直线，"八"字 ----------
-    // 依铜版画《海晏堂西面》：每排六尊，盘腿坐在各自的小石座上（两层叠涩的矮方座），石座一座挨一座排在一道长石台上，
+    // 依铜版画《海晏堂西面》：每排六尊，或盘腿、或支起一膝，坐在各自的小石座上（两层叠涩的矮方座），石座一座挨一座排在一道长石台上，
     // 石台与坐像差不多高，正面一尊一块方板、板心一个团窠；身子朝着水池、略向池心侧转，头扭向池前沿正中的水盆。
     // 排的走向和长度是在遗址的航拍图上量的（见上面"楼前的平面"）；石台的高矮、石座的样子是按画上与坐像的比例估的。
     // 画上石座一座挨一座；可遗址上的石台有十米多长，按真人大小的坐像（"与真人相仿"）排不满。
@@ -930,8 +951,8 @@ export function buildHaiyantang(pieces, scene, materials) {
       }
       return pts;
     })();
-    // 手里拿的东西（石雕，和人身是一体的）。画上看得清的三件：兔执一把打开的折扇，羊斜执一根短棍，猴扛一根长杖。
-    // 都是给"拱手"那种身子配的：两手在 (0, 0.5, 0.32)。东西歪向 +x 一侧；带 -m 的是左右镜像的一份（让开扭头的那一侧）
+    // 手里拿的东西（石雕，和人身是一体的），哪几尊拿着见 geo/statues.js 的 ZODIAC_PROP。
+    // 扇、短棍、长杖配两手抱在胸前的坐姿：手在 (0, 0.5, 0.32)，东西歪向 +x 一侧；横棍配两手搭在膝上的坐姿：手在 (0.2, 0.55, 0.37)
     const rod = (from, to, r, knob) => {
       const a = new THREE.Vector3(...from);
       const d = new THREE.Vector3(...to).sub(a);
@@ -967,8 +988,10 @@ export function buildHaiyantang(pieces, scene, materials) {
         return g;
       },
       stick: () => rod([-0.07, 0.4, 0.37], [0.2, 0.86, 0.25], 0.014, 0.024),
+      baton: () => rod([0.33, 0.53, 0.45], [-0.32, 0.62, 0.17], 0.015, 0.025),
       staff: () => rod([-0.13, 0.22, 0.42], [0.36, 1.5, 0.15], 0.017, 0.028),
     };
+    const TURN = 0.4; // 身子只跟着头转过去这么多
     const gProp = (name, flip) => G(`zodiac-prop-${name}${flip ? '-m' : ''}`, () => (flip ? mirrorX(propGeo[name]()) : propGeo[name]()));
     const gPanel = G('hyt-bench-panel', () => carvedCartouche(0.62));
     const gPanelW = G('hyt-bench-panel-w', () => carvedCartouche(0.9)); // 石台正面的板：比墩子上的大，摆的时候再横向拉长一些
@@ -1015,22 +1038,24 @@ export function buildHaiyantang(pieces, scene, materials) {
         const dB = [BASIN[0] - m0.x, BASIN[1] - m0.z];
         const phi = Math.atan2(dB[0] * ex[0] + dB[1] * ex[1], dB[0] * m0.nx + dB[1] * m0.nz);
         const yBody = BENCH_TOP + ZSEAT;
+        const [seat] = ZODIAC_SEAT[idx];
+        const fwd = SEAT_FORWARD[seat];
         frameAt(s, m0, (bb) => {
           const top = { mat: 'marble', group: 'hyt-top', fate: 'pop' };
           bb.box(ZGAP - 0.02, 0.07, 1.24, { ...top, y: BENCH_TOP, z: 0.08 });
           bb.box(ZGAP - 0.18, 0.07, 1.08, { ...top, y: BENCH_TOP + 0.07, z: 0.08 });
           bb.box(ZGAP - 0.06, 0.06, 1.2, { ...top, y: BENCH_TOP + 0.14, z: 0.08 });
           // 人身（石）：朝水池，略向水盆侧转；兽首（铜）：整个扭向水盆
-          bb.add(gBodies[zodiacPose(idx)], { y: yBody, ry: phi * 0.4, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
+          bb.add(gBodies[idx], { y: yBody, z: fwd, ry: phi * TURN, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
           // 龙（4）和蛇（5）身上是鳞不是毛：用不带毛发细纹的红铜
-          bb.add(gHeads[idx], { y: yBody, ry: phi, mat: idx === 4 || idx === 5 ? 'bronzeRed' : 'bronzeFur', group: 'hyt-bronze', fate: 'pop' });
+          bb.add(gHeads[idx], { y: yBody, z: fwd, ry: phi, mat: idx === 4 || idx === 5 ? 'bronzeRed' : 'bronzeFur', group: 'hyt-bronze', fate: 'pop' });
           const prop = ZODIAC_PROP[idx];
-          if (prop) bb.add(gProp(prop, phi > 0), { y: yBody, ry: phi * 0.4, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
+          if (prop) bb.add(gProp(...prop), { y: yBody, z: fwd, ry: phi * TURN, mat: 'marbleFine', group: 'hyt-top', fate: 'pop' });
         });
         // 水从口中射向水盆：十二道的落点在盆里错开一圈
         const [mf, mh] = ZODIAC_MOUTH[idx];
         const fx = Math.sin(phi) * mf;
-        const fz = Math.cos(phi) * mf;
+        const fz = fwd + Math.cos(phi) * mf;
         const ta = (idx / 12) * Math.PI * 2;
         jets.zodiac.push({
           slot: idx,
@@ -1103,10 +1128,10 @@ export function buildHaiyantang(pieces, scene, materials) {
         b.add(need('parterre-' + s), { ...green, x: s * (hx0 + hx1) / 2, z: (hz0 + hz1) / 2, ry: Math.PI / 2, s: 0.85 }); // 坛内的涡卷
         for (const [px, pz] of [[hx0 - 1.2, hz0 - 1.2], [hx1 + 1.2, hz0 - 1.2], [hx1 + 1.2, hz1 + 1.2], [hx0 - 1.2, hz1 + 1.2]]) potted(s * px, pz, 'cone');
         potted(s * (hx0 - 1.3), (hz0 + hz1) / 2, 'ball');
-        // 水池前沿外：一左一右各一盆塔形的，正中留给看水的人
+        // 水池前沿外：一左一右各一盆塔形的，让开池沿上的鱼龙
         {
-          const e = frontAt(0.62);
-          potted(s * e[0], e[1] + 2.4, 'cone');
+          const e = frontAt(0.98);
+          potted(s * (e[0] + 2.2), e[1] + 2.6, 'cone');
         }
       }
     }
@@ -1196,10 +1221,30 @@ export function buildHaiyantang(pieces, scene, materials) {
     }
     b.add(G('hyt-pool-floor', () => flatShape(pool, 0.04)), { ...front, mat: 'paving', fate: 'rise', order: 0, noShadow: true, tint: new THREE.Color(0.42, 0.5, 0.5) });
     waters.push({ outline: pool.map(([x, z]) => toWorld(x, z)), level: WATER, floor: 0.05 });
-    // 池沿正中、水盆脚下的一对涡卷。画上整道池沿都是卷草（已刻，见上），两边各卧一条鱼龙 —— 池沿上的这两条没有做（石台外端的鱼龙做了）
-    for (const s of [-1, 1]) {
-      const p = frontAt(s * 0.12);
-      b.add(gVolute[1], { ...front, x: p[0], y: 0.64, z: p[1] + 0.3, ry: s > 0 ? Math.PI : 0, s: 0.8, group: 'hyt-top', fate: [0, 0.3] });
+    // 池沿上的一整排石雕（【铜版画】）：正中一只瓜棱花瓶，两边各一条长卷草、一丛贝叶，再往外各卧一条鱼龙 —— 头朝正中、张着嘴，尾巴在外端卷成一个圈。
+    // 高矮是按画上与石台的比例估的；件是直着做的，再沿池沿弯过去
+    {
+      const at = (s) => (d) => {
+        const L0 = kerbTotal / 2;
+        const pt = (q) => {
+          const u = Math.max(0, Math.min(kerbTotal, L0 - s * q));
+          let k = 1;
+          while (k < kerbS.length - 1 && kerbS[k] < u) k++;
+          const f = (u - kerbS[k - 1]) / (kerbS[k] - kerbS[k - 1]);
+          return [0, 1].map((c) => kerbPath[k - 1][c] + (kerbPath[k][c] - kerbPath[k - 1][c]) * f);
+        };
+        const p = pt(d);
+        const [a, c] = [pt(d - 0.4), pt(d + 0.4)];
+        const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        const [tx, tz] = [(c[0] - a[0]) / l, (c[1] - a[1]) / l];
+        return { x: p[0] - s * tz * 0.285, z: p[1] + s * tx * 0.285, tx, tz }; // 石沿的中线在内口以外 0.285 米
+      };
+      const on = { ...front, y: 0.655, group: 'hyt-top', fate: 'pop' };
+      for (const s of [-1, 1]) {
+        b.add(G(`hyt-kerb-dragon-${s}`, () => bendAlong(rimDragon().scale(1.08, 1.08, 1.08), at(s), 7.35, -1)), { ...on, mat: 'marbleFine' });
+        b.add(G(`hyt-kerb-scroll-${s}`, () => bendAlong(kerbScroll().rotateY(-Math.PI / 2), at(s), 0, 1)), on);
+      }
+      b.add(G('hyt-kerb-boss', kerbBoss), { ...on, x: 0, z: POOL_TIP + 0.285 });
     }
     // 水盆：圈足、细腰上一道鼓节、大敞口的盆身，盆腹一圈莲瓣
     {

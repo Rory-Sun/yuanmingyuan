@@ -18,7 +18,6 @@ vec3 yWorn( vec3 u, vec3 sc, float seed, float loose, out vec3 n, out float edge
   float n1 = sin( q.x + 1.7 * sin( q.z * 0.7 ) ) * sin( q.y + 1.3 * sin( q.x * 0.8 ) ) * sin( q.z + 1.9 * sin( q.y * 0.6 ) );
   float n2 = sin( q.x * 2.3 + q.y * 1.9 + 1.0 ) * sin( q.z * 2.7 - q.y * 1.3 + 2.0 );
   float low = min( h.x, min( h.y, h.z ) );
-  float corner = step( 0.45, au.x ) * step( 0.45, au.y ) * step( 0.45, au.z );
   float luck = fract( sin( dot( sg, vec3( 3.1, 7.7, 5.3 ) ) + seed * 9.7 ) * 437.5 ); // 八个角各抽一签
   float chip = smoothstep( 0.22, 0.75, abs( n1 ) + n2 * 0.18 + loose * 0.08 );
   float r = max( 1e-4, uWeather * min( 0.02 + 0.012 * n2 + 0.16 * chip, 0.45 * low ) );
@@ -31,11 +30,17 @@ vec3 yWorn( vec3 u, vec3 sc, float seed, float loose, out vec3 n, out float edge
   p = sg * ( min( abs( p ), c ) + d * ( r / l ) );
   n = sg * d / l;
   edge = step( 1e-5, d.x ) + step( 1e-5, d.y ) + step( 1e-5, d.z ) > 1.5 ? 0.45 + 0.55 * chip : 0.0;
-  // 崩掉的角、不平的面、断得不齐的两头
-  p -= sg * min( h * 0.42, vec3( 0.3 ) ) * corner * uWeather * smoothstep( 0.62 - 0.17 * loose, 1.0, luck ) * vec3( 1.0, 0.75, 0.9 );
+  // 崩掉的角：斜着一刀切平，刀口外面的点都落到刀口上（只推角尖那一个点的话，角上会凹成一个尖坑）
+  vec3 L = max( vec3( 1e-4 ), min( h * 0.7, vec3( 0.42 ) ) * uWeather * smoothstep( 0.62 - 0.17 * loose, 1.0, luck ) * vec3( 1.0, 0.75, 0.9 ) );
+  float t = max( 0.0, 1.0 - dot( ( h - abs( p ) ) / L, vec3( 1.0 ) ) );
+  p -= sg * L * t / 3.0;
+  n = normalize( mix( n, sg * normalize( 1.0 / L ), 0.85 * step( 1e-4, t ) * step( 2e-4, L.x ) ) );
+  // 不平的面、断得不齐的两头。两头是整块石头按比例往里收，端面和它周围的棱一起走（只推端面的话，会陷下去成个敞口的盒子）
   p -= sg * step( 0.49, au ) * uWeather * min( 0.014, low * 0.06 ) * ( 0.5 + 0.5 * sin( q.x * 0.9 + 2.0 * sin( q.y * 0.7 + q.z * 0.5 ) ) );
   vec2 cut = ( vec2( fract( seed * 3.33 ), fract( seed * 6.17 ) ) - 0.5 ) * loose * uWeather;
-  p.x -= sg.x * step( 0.45, au.x ) * min( 0.5 * h.x, 0.3 ) * ( abs( cut.x ) + abs( cut.y ) + 2.0 * dot( cut, u.yz ) );
+  float bite = min( 0.5 * h.x, 0.3 );
+  p.x -= sg.x * min( 1.0, au.x / 0.36 ) * min( 0.6 * h.x, bite * ( abs( cut.x ) + abs( cut.y ) + 2.0 * dot( cut, u.yz ) ) );
+  n = normalize( n + abs( n.x ) * 2.0 * bite * vec3( 0.0, cut / sc.yz ) );
   return p;
 }
 `;

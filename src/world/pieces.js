@@ -257,11 +257,21 @@ export class Pieces {
     const center = bb.getCenter(new THREE.Vector3());
     const half = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
     g.translate(-center.x, -center.y, -center.z);
-    const pos = g.attributes.position;
-    const aH = new Float32Array(pos.count);
     const hy = Math.max(1e-4, half.y);
-    for (let i = 0; i < pos.count; i++) aH[i] = (pos.getY(i) + hy) / (2 * hy);
-    g.setAttribute('aH', new THREE.BufferAttribute(aH, 1));
+    const heights = (geo) => {
+      const pos = geo.attributes.position;
+      const aH = new Float32Array(pos.count);
+      for (let i = 0; i < pos.count; i++) aH[i] = (pos.getY(i) + hy) / (2 * hy);
+      geo.setAttribute('aH', new THREE.BufferAttribute(aH, 1));
+    };
+    heights(g);
+    const { lite } = g.userData; // 自带一份远处用的简版：{ geo, err 差多少米 }
+    if (lite) {
+      const l = weld(lite.geo);
+      l.translate(-center.x, -center.y, -center.z);
+      heights(l);
+      g.userData = { far: { geo: [l], errs: [0, lite.err] } };
+    }
     g.computeBoundingSphere();
     ref = { key, geometry: g, center, half, far, tris: triCount(g), ms: [Math.round(t1 - t0), Math.round(t2 - t1)] };
     this.geos.set(key, ref);
@@ -295,6 +305,7 @@ export class Pieces {
       ruin: opts.ruin || null, // 显式指定的遗址姿态 { x, y, z, rx, ry, rz }
       lean: opts.lean || 0, // 幸存构件的倾斜（弧度）
       sink: opts.sink || 0, // 幸存构件陷入土中的深度（米）
+      gone: !!opts.gone, // 今天的遗址上没有它，但抽签照抽：别的石头散落在哪儿不跟着变
       loose: !!opts.loose, // 今天散在地上的石头（同是 "rubble"，今天园里的平房、码头不算）
       dirt: opts.dirt, // 幸存构件的污损程度 0..1（不给则随机取 0–0.35）
       old: !!opts.old, // 幸存构件：一直露天留在原地，遗址态里要老旧得多（着色器里另有一档）
@@ -431,6 +442,7 @@ export class Pieces {
       return groups;
     };
     for (const list of batch().values()) for (const it of list) this._roll(it, rng, range[it.group]);
+    for (const it of this.items) if (it.gone) it.fate = 'pop';
     // 遗址上留着的条石换成能磨圆、崩角的那种（抽过签再换：各块散落在哪儿不受影响）
     for (const it of this.items) {
       const worn = (it.fate === 'survive' || it.fate === 'debris' || it.loose) && !it.inside && materials[it.mat]?.defines?.Y_LIVED && this.worn.get(it.ref);

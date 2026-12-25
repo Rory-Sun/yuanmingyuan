@@ -82,13 +82,14 @@ export function lodSets(list, errs) {
       sets.set(geo, { geo: [geo], errs: [0] });
       continue;
     }
-    const set = { geo: [geo, ...errs.slice(1).map(() => null)], errs };
+    const e = geo.userData.errs || errs; // 件小而密的（雕像、花格）自带一串更细的误差：离得不远就能换
+    const set = { geo: [geo, ...e.slice(1).map(() => null)], errs: e };
     sets.set(geo, set);
     jobs.push({
       weight: trisOf(geo) * count,
       make: () => {
         const u = unpack(geo);
-        return [{ kind: 'piece', ...u, errs: errs.slice(1) }, [u.index.buffer, ...u.attrs.map((x) => x.arr.buffer)]];
+        return [{ kind: 'piece', ...u, errs: e.slice(1) }, [u.index.buffer, ...u.attrs.map((x) => x.arr.buffer)]];
       },
       done: ({ out }) =>
         out.forEach((o, l) => {
