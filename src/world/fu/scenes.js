@@ -1,7 +1,9 @@
 import { eastX } from '../northwall.js';
 import * as THREE from 'three';
+import { extrudeOutline, merge } from '../../geo/kit.js';
 import { buildCompound, houseRect, polyPavilion, flatBridge, twoStorey } from '../jz/compound.js';
-import { hall } from '../jz/hall.js';
+import { hall, yardWall } from '../jz/hall.js';
+import { withMats } from '../xb/kit.js';
 import { TYPES } from '../jz/jiuzhou.js';
 
 /**
@@ -219,7 +221,7 @@ export const scenes = {
     // 湖边通东墙上几座门的路（走法推定）：明春门、隨墻門、蕊珠宫门
     R.line(-466, 325, eastX(330) + 5, 330, 3);
     R.line(-466, 230, eastX(225) + 4, 225, 2.2);
-    R.line(-461, -11, eastX(-12) + 4, -12, 2.2);
+    for (const [xa, za, xb, zb] of [[-474, 1, -474, 5], [-474, 5, -456, 5], [-456, 5, -456, -11], [-456, -11, eastX(-12) + 4, -12]]) R.line(xa, za, xb, zb, 2.2);
     R.blur(0);
   },
   build(pieces) {
@@ -232,41 +234,106 @@ export const scenes = {
     // ---- 望瀛洲：临岸的四方亭（端午看龙舟的地方），台基探进水里 ----
     const bw = SCENES[1].b;
     polyPavilion(bw, pieces, -973.5, 318, { sides: 4, r: 3.0, colH: 3.4, group: 'fszsyd', region: 'fuW', plinth: 1.0, y: -0.4 });
-    // ---- 夹镜鸣琴：东南出水口上一道虹桥（石拱桥），桥上起一座两层的阁 ----
+    // ---- 夹镜鸣琴：东南出水口上一道桥，桥上起一座两层的阁 ----
+    // 文字说"架虹橋一道，上構傑閣"；《四十景图》第三十五幅画的是条石砌的方桥台，当中一个平顶的方门洞过水（洞里画成浅色，分不清是洞壁还是透过去的水面，按石壁做），
+    // 两头各一溜石级上到台面，石级两边和台面四周是红栏杆。照画做；台子和门洞的宽窄、级数是照画面比例推定的
     const bs = SCENES[2].b;
     const L = 24;
-    const w = 5.2;
-    const top = 3.0;
-    const arch = pieces.geo('fu-archbridge', () => {
-      const sh = new THREE.Shape();
-      sh.moveTo(-L / 2, -2.2);
-      sh.lineTo(-L / 2, 0.05);
-      sh.lineTo(-3.6, top);
-      sh.lineTo(3.6, top);
-      sh.lineTo(L / 2, 0.05);
-      sh.lineTo(L / 2, -2.2);
-      sh.lineTo(3.6, -2.2);
-      sh.absarc(0, -2.2, 3.6, 0, Math.PI, false);
-      sh.lineTo(-L / 2, -2.2);
-      const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false, curveSegments: 16 });
-      g.translate(0, 0, -w / 2);
-      g.deleteAttribute('uv');
-      g.computeVertexNormals();
-      return g;
+    const top = 3.4; // 台面高
+    const BX = 3.6; // 桥台半宽（沿桥走的方向）
+    const BZ = 3.3; // 半深（顺水的方向）
+    const HO = 1.6; // 门洞半宽
+    const YO = 2.4; // 门洞顶
+    const BT = -2.2; // 砌到水底
+    const RW = 1.9; // 石级的半宽
+    const RUN = L / 2 - BX;
+    const NS = 22;
+    const ramp = pieces.geo('fu-gatebridge-steps', () => {
+      const pts = [[0, BT], [RUN, BT], [RUN, 0]];
+      for (let i = NS - 1; i >= 0; i--) {
+        const y = top * (1 - i / NS);
+        pts.push([((i + 1) / NS) * RUN, y - top / NS], [((i + 1) / NS) * RUN, y]);
+      }
+      pts.push([0, top]);
+      return extrudeOutline(pts.filter((p, i) => !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1e-6), RW * 2);
     });
     bs.at({ x: -548, z: 729, region: 'fuS' }, (c) => {
-      c.add(arch, { mat: 'marble', ...o });
-      const run = L / 2 - 3.6;
-      const ang = Math.atan2(top - 0.05, run);
-      const slope = Math.hypot(run, top - 0.05);
-      for (const s of [-1, 1]) for (const e of [-1, 1]) c.box(slope, 0.6, 0.22, { x: e * (3.6 + run / 2), y: (top + 0.05) / 2 - 0.05, z: s * (w / 2 - 0.11), rz: -e * ang, mat: 'marble', plain: true, ...o });
+      const s0 = { plain: true, ...o };
+      for (const s of [-1, 1]) {
+        c.box(BX - HO, top - BT - 0.24, BZ * 2, { x: (s * (BX + HO)) / 2, y: BT, mat: 'stoneAshlar', ...s0 });
+        // 洞里背光；贴着水面一道水渍
+        c.box(0.04, YO - BT, BZ * 2 - 0.4, { x: s * (HO - 0.02), y: BT, mat: 'stoneAshlarIn', tint: new THREE.Color(0.26, 0.26, 0.25), ...s0, noShadow: true });
+        c.box(0.05, 0.42, BZ * 2 - 0.36, { x: s * (HO - 0.02), y: -0.6, mat: 'stoneAshlarIn', tint: new THREE.Color(0.1, 0.115, 0.09), ...s0, noShadow: true });
+        c.add(ramp, { x: s * BX, ry: s > 0 ? 0 : Math.PI, mat: 'stoneAshlar', ...o });
+      }
+      c.box(HO * 2, top - YO - 0.24, BZ * 2, { y: YO, mat: 'stoneAshlar', ...s0 });
+      c.box(HO * 2 - 0.08, 0.04, BZ * 2 - 0.4, { y: YO - 0.04, mat: 'stoneAshlarIn', tint: new THREE.Color(0.16, 0.16, 0.15), ...s0, noShadow: true });
+      for (const s of [-1, 1]) c.box(HO * 2 + 0.9, 0.36, 0.2, { y: YO - 0.02, z: s * BZ, mat: 'stone', ...o }); // 门洞上的石过梁
+      c.box(BX * 2 + 0.24, 0.24, BZ * 2 + 0.24, { y: top - 0.24, mat: 'stone', ...o }); // 台面压沿
+      const wood = { mat: 'wood', plain: true, ...o };
+      // 一段红栏杆：从 (x0, y0) 到 (x1, y1)，顺着桥
+      const rail = (x0, y0, x1, y1, z) => {
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const rz = Math.atan2(y1 - y0, x1 - x0);
+        const mid = { x: (x0 + x1) / 2, z, rz, ...wood, noShadow: true };
+        for (const [h, t] of [[0.9, 0.09], [0.62, 0.05], [0.16, 0.07]]) c.box(len, t, t, { ...mid, y: (y0 + y1) / 2 + h });
+        const q = Math.max(1, Math.round(len / 1.5));
+        for (let k = 0; k <= q; k++) c.box(0.13, 1.08, 0.13, { x: x0 + ((x1 - x0) * k) / q, y: y0 + ((y1 - y0) * k) / q, z, ...wood });
+        const m = q * 4;
+        for (let k = 0; k < m; k++) if (k % 4) c.box(0.045, 0.48, 0.045, { x: x0 + ((x1 - x0) * k) / m, y: y0 + ((y1 - y0) * k) / m + 0.18, z, ...wood, noShadow: true });
+      };
+      for (const s of [-1, 1]) {
+        for (const e of [-1, 1]) {
+          // 石级两边一道斜的垂带，栏杆立在上面
+          const ang = Math.atan2(top, RUN);
+          c.box(Math.hypot(RUN, top), 0.26, 0.34, { x: e * (BX + RUN / 2), y: top / 2 - 0.12, z: s * (RW - 0.17), rz: -e * ang, mat: 'stone', ...s0 });
+          rail(e * BX, top + 0.12, e * (L / 2 - 0.1), 0.16, s * (RW - 0.17));
+        }
+        rail(-BX + 0.1, top, BX - 0.1, top, s * (BZ - 0.1));
+        for (const e of [-1, 1]) c.at({ x: s * (BX - 0.1), z: (e * (BZ + RW)) / 2 - e * 0.05, ry: Math.PI / 2 }, (q) => {
+          const w = BZ - RW - 0.1;
+          for (const [h, t] of [[0.9, 0.09], [0.62, 0.05], [0.16, 0.07]]) q.box(w, t, t, { y: top + h, ...wood, noShadow: true });
+          for (const k of [-1, 1]) q.box(0.13, 1.08, 0.13, { x: (k * w) / 2, y: top, ...wood });
+        });
+      }
     });
     polyPavilion(bs, pieces, -548, 729, { sides: 4, r: 3.2, colH: 3.6, group: 'fshszw', region: 'fuS', plinth: 0.2, y: top, stories: 2, upper: 0.8, walls: 'lattice' });
-    // 广育宫：东边山上的庙（画上山顶一座殿，门前两根旗杆）
+    // 广育宫：东边山上的庙（画上山顶一座殿，黄瓦、起正脊、红墙黄墙头，门前两根旗杆）。
+    // 山顶砌平的石台、北面上山的一溜石级是推定的：山顶比殿小，不砌台子殿角就悬空
+    const pole = pieces.geo('fs-pole', () => new THREE.CylinderGeometry(0.7, 1, 1, 10).translate(0, 0.5, 0).deleteAttribute('uv'));
+    const ball = pieces.geo('fs-ball', () => new THREE.SphereGeometry(1, 10, 8).deleteAttribute('uv'));
+    // 幡：上边贴着横杆，风吹着往一边卷，下头渐渐收窄；两面都看得见
+    const flag = pieces.geo('fs-flag', () => {
+      const g = new THREE.PlaneGeometry(0.75, 1.9, 5, 10);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const v = (0.95 - p.getY(i)) / 1.9; // 0 在横杆上，1 在下梢
+        const x = p.getX(i) * (1 - 0.15 * v);
+        const torn = v > 0.99 ? 0.16 * Math.sin(x * 23) : 0; // 下边吹破了，长短不齐
+        p.setXYZ(i, x - 0.55 * v * v, -1.8 * v - x * 0.2 + torn, 0.16 * Math.sin(v * 7 + x * 3) * v);
+      }
+      const back = g.clone();
+      const ix = back.index.array;
+      for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]];
+      return merge([g, back]).toNonIndexed();
+    });
     bs.at({ x: -516, z: 752, region: 'fuS' }, (c) => {
-      const y = pieces.groundY(-516, 752) - 0.3;
-      c.at({ y, ry: Math.PI }, (q) => hall(q, pieces, { ...TYPES.B, group: 'fshszw', plinth: 0.6, out: 0.7, rows: 5, tile: 0.46, paint: 'xuan', roofMat: 'tileYellow', ridgeMat: 'glazeGreen', stairs: [{ side: 's', at: 0, w: 3 }] }));
-      for (const s of [-1, 1]) c.box(0.3, 13, 0.3, { x: s * 4, y, z: -8, mat: 'wood', plain: true, ...o });
+      const y = 4.3;
+      const [w, zn, zs] = [7.6, -6.6, 5.6]; // 石台：半宽、北沿、南沿
+      c.box(w * 2, y - 0.2, zs - zn, { z: (zn + zs) / 2, mat: 'rubbleWall', plain: true, ...o });
+      c.box(w * 2 + 0.1, 0.2, zs - zn + 0.1, { y: y - 0.2, z: (zn + zs) / 2, mat: 'stone', plain: true, ...o });
+      for (let i = 0; i < 20; i++) c.box(3.2, y - (i + 1) * 0.2, 0.3, { z: zn - 0.15 - i * 0.28, mat: 'stone', plain: true, ...o });
+      for (const [xa, za, xb, zb] of [[-w + 0.3, zs - 0.3, w - 0.3, zs - 0.3], [-w + 0.3, zn + 0.3, -w + 0.3, zs - 0.3], [w - 0.3, zn + 0.3, w - 0.3, zs - 0.3]]) c.at({ y }, (q) => yardWall(q, pieces, xa, za, xb, zb, { ...o, h: 1.9, mat: 'redwall', capMat: 'tileYellow' }));
+      c.at({ y, ry: Math.PI }, (q) => withMats(q, { whitewash: 'redwall' }, () => hall(q, pieces, { ...TYPES.B, group: 'fshszw', plinth: 0.6, out: 0.7, rows: 5, tile: 0.46, paint: 'xuan', roofMat: 'tileYellow', ridgeMat: 'glazeYellow', zheng: true, stairs: [{ side: 's', at: 0, w: 3 }] })));
+      // 旗杆照画：顶上一颗圆球，上段斜挂一根横杆，横杆上一面长幡。脚下的夹杆石画上被松树挡着，是照通行的做法补的
+      for (const s of [-1, 1]) c.at({ x: s * 4, z: -9.5, ry: s * 0.2 }, (q) => {
+        q.add(pole, { sx: 0.13, sy: 13, sz: 0.13, mat: 'wood', ...o });
+        q.add(ball, { y: 13.1, s: 0.2, mat: 'wood', ...o });
+        q.add(pole, { x: 1.3, y: 10.5, rz: 1.36, sx: 0.05, sy: 3.4, sz: 0.05, mat: 'wood', ...o });
+        q.add(flag, { x: -0.7, y: 10.92, mat: 'felt', tint: new THREE.Color(0.42, 0.24, 0.05), ...o });
+        for (const e of [-1, 1]) q.box(0.3, 1.5, 0.62, { x: e * 0.3, y: 0, mat: 'stone', ...o });
+        q.box(1.3, 0.3, 1.1, { mat: 'stone', ...o });
+      });
     });
     // 今天：出水口上一座公园路的便桥（卫星影像上有）
     pieces.phase('fs-now', 0.02, 0.2);

@@ -155,7 +155,7 @@ const westhills = createWestHills();
 scene.add(westhills);
 const baseChildren = new Set(scene.children); // 天空、太阳这些两个景区共用的东西
 const ground = createGround(scene, textures);
-const pieces = new Pieces({ groundY: ground.groundY, seed: 20241 });
+const pieces = new Pieces({ groundY: ground.groundY, seed: 20241, settle: true });
 pieces.zone('default', { cx: 0, cz: 10, rx: 30, rz: 20 });
 const niche = buildDashuifa(pieces, scene, materials);
 buildTerrace(pieces);
@@ -186,6 +186,7 @@ stage('喷泉与植被');
 // 倒影里不画：天空（水面那里用环境贴图）、水面自己、贴在水面上的涟漪，
 // 以及栏杆瓶柱之类不到一米的小构件 —— 它们占了全场四分之一的三角形，在晃动的倒影里却根本分辨不出
 reflection.hide(env.sky, fountain.rings, vegetation.blades, ...fountain.surfaces.map((s) => s.mesh));
+reflection.watch(camera, ...fountain.surfaces.map((s) => s.mesh));
 pieces.noMirror(pieces.batches.filter((b) => Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z) < 0.5).map((b) => b.mesh));
 // 西洋楼这一片的所有东西收进一个组：镜头去了另一个景区（一公里多以外）时整个组不画
 const zoneA = new THREE.Group();
@@ -538,6 +539,7 @@ function ensureZone(key, label, build, hide) {
     renderer.initTexture(z.ground.uniforms.uGMask.value); // 地面遮罩先交给显卡（等编译的这一会儿它在后台上传、做 mipmap）
     scene.add(z.group);
     reflection.hide(z.water, z.ground.meadow, ...(z.follow || []));
+    reflection.watch(camera, z.water);
     z.pieces.noMirror([...z.small, ...(z.inland || [])]);
     z.setProgress(progress);
     zoneA.visible = false;

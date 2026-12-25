@@ -122,9 +122,9 @@ export function buildYuanyingguan(pieces) {
     // ---------- 正门两侧的葡萄纹巨柱（遗址上最著名的那两根） ----------
     const colZ = CD + 1.3;
     const colH = PH;
-    // 残柱下的基础石：今天它们立在这些石头上，复原后被台明盖住
+    // 残柱下的基础石：今天它们立在这些石头上（顶到柱脚），复原后被台明盖住
     for (const fx of [-2.85, 2.85, -1.95, 1.95, -CW + 0.45]) {
-      b.box(1.9, 1.3, 1.9, { x: fx, y: -1.3, z: fx === -CW + 0.45 ? CD + 0.1 : Math.abs(fx) > 2 ? colZ : CD + 0.2, mat: 'stone', group: 'yyg-base', fate: 'survive' });
+      b.box(1.9, 1.3 + ST - 0.012, 1.9, { x: fx, y: -1.3, z: fx === -CW + 0.45 ? CD + 0.1 : Math.abs(fx) > 2 ? colZ : CD + 0.2, mat: 'stone', group: 'yyg-base', fate: 'survive' });
     }
     column(b, { x: -2.85, y: ST, z: colZ, r: 0.44, pedestal: 0.9, shaft: colH - 0.9 - 0.4 - 0.8, capH: 0.8, grape: true, ...order, fate: 'survive', fates: { lean: 0.012 } });
     column(b, { x: 2.85, y: ST, z: colZ, r: 0.44, pedestal: 0.9, shaft: colH - 0.9 - 0.4 - 0.8, capH: 0.8, grape: true, ...order, fate: 'survive', fates: { cap: 'debris', lean: 0.02 } });

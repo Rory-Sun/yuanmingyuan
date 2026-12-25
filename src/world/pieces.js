@@ -156,26 +156,44 @@ function packGeometries(refs) {
   }
 }
 
-/** 一块崩裂的碎石：把多面体压成近似方块再随机凹凸，平面着色 */
+/** 一块崩裂的碎石：一块歪歪扭扭的条石，又被斜着劈掉几刀，棱磨得半圆 */
 function brokenStone(seed) {
-  const g = new THREE.IcosahedronGeometry(0.62, 1);
+  const rng = new RNG(seed);
+  // 每个断面：[朝外的方向, 离中心多远]。六个是原来的石面，歪一点；其余是断口
+  const cuts = [];
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) cuts.push([new THREE.Vector3().setComponent(a, s).add(new THREE.Vector3(rng.gauss(), rng.gauss(), rng.gauss()).multiplyScalar(0.13)).normalize(), rng.range(0.38, 0.5)]);
+  for (let k = 0; k < 6; k++) cuts.push([new THREE.Vector3(rng.gauss(), rng.gauss(), rng.gauss()).normalize(), rng.range(0.4, 0.56)]);
+  let g = new THREE.IcosahedronGeometry(1, 5);
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  g = weld(g);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const n = Math.sin(v.x * 7.1 + seed) * Math.sin(v.y * 5.3 + seed * 1.7) * Math.sin(v.z * 6.7 + seed * 0.3);
-    const box = Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z));
-    v.multiplyScalar((0.5 / Math.max(0.2, box)) * 0.62 + 0.38); // 向立方体靠拢
-    v.multiplyScalar(1 + n * 0.22);
+    v.fromBufferAttribute(p, i).normalize();
+    let sum = 0;
+    for (const [n, h] of cuts) sum += Math.max(0, v.dot(n) / h) ** 18; // 各断面取最近的一个，交界处抹圆
+    const w = Math.sin(v.x * 9.1 + seed) * Math.sin(v.y * 8.3 + seed * 1.7) * Math.sin(v.z * 10.7 + seed * 0.3);
+    v.multiplyScalar(sum ** (-1 / 18) * (1 + 0.035 * w));
     p.setXYZ(i, v.x, v.y, v.z);
   }
-  g.deleteAttribute('uv');
   g.computeVertexNormals();
   return g;
 }
 
+/** 旧条石用的单位方块：每面横竖各分几格（at 是格线的位置），靠边的格线留给磨圆的棱（形状在着色器里算，见 patch.js 的 yWorn） */
+function wornBox(at) {
+  const n = at.length - 1;
+  const g = new THREE.BoxGeometry(1, 1, 1, n, n, n).deleteAttribute('uv');
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count * 3; i++) p.array[i] = at[Math.round((p.array[i] + 0.5) * n)];
+  return g;
+}
+
 export class Pieces {
-  constructor({ groundY = () => 0, seed = 2024 } = {}) {
+  /** settle：遗址上悬空的石头落到实处（见 _settle） */
+  constructor({ groundY = () => 0, seed = 2024, settle = false } = {}) {
+    this.settle = settle;
     this.groundY = groundY;
     this.rng = new RNG(seed);
     this.geos = new Map();
@@ -190,6 +208,16 @@ export class Pieces {
     this.progress = -1;
     this.unitBox = this.geo('unit-box', () => chamferBox(1, 1, 1, 0.022));
     this.plainBox = this.geo('plain-box', () => new THREE.BoxGeometry(1, 1, 1).deleteAttribute('uv'));
+    // 遗址上留着的条石：近处换成能磨圆、崩角的网格，二十几米外换粗一档的，再远还是原来的方块
+    this.wornErr = [0, 0, 0];
+    const lite = this.geo('worn-lite', () => wornBox([-0.5, -0.36, 0.36, 0.5])).geometry;
+    this.worn = new Map(
+      [this.unitBox, this.plainBox].map((ref) => {
+        const w = this.geo(`worn-${ref.key}`, () => wornBox([-0.5, -0.4, -0.13, 0.13, 0.4, 0.5]));
+        w.geometry.userData.far = { geo: [lite.clone(), ref.geometry.clone()], errs: this.wornErr };
+        return [ref, w];
+      }),
+    );
   }
 
   /**
@@ -267,6 +295,7 @@ export class Pieces {
       ruin: opts.ruin || null, // 显式指定的遗址姿态 { x, y, z, rx, ry, rz }
       lean: opts.lean || 0, // 幸存构件的倾斜（弧度）
       sink: opts.sink || 0, // 幸存构件陷入土中的深度（米）
+      loose: !!opts.loose, // 今天散在地上的石头（同是 "rubble"，今天园里的平房、码头不算）
       dirt: opts.dirt, // 幸存构件的污损程度 0..1（不给则随机取 0–0.35）
       old: !!opts.old, // 幸存构件：一直露天留在原地，遗址态里要老旧得多（着色器里另有一档）
       tint: opts.tint || null,
@@ -290,7 +319,7 @@ export class Pieces {
       scl.set(min + (max - min) * (0.25 + 0.75 * big) * rng.range(0.6, 1), rng.range(0.22, 0.62) * (0.6 + big), rng.range(min, min + (max - min) * 0.6));
       this._scatter({ ref, zone }, pos, quat, scl, rng);
       m.compose(pos, quat, scl);
-      this.add(ref, rng.chance(0.3) ? 'marble' : mat, m, { fate: 'rubble', group, region });
+      this.add(ref, rng.chance(0.3) ? 'marble' : mat, m, { fate: 'rubble', loose: true, group, region });
     }
   }
 
@@ -314,7 +343,10 @@ export class Pieces {
     let upAxis = 0;
     if (ext[1] <= ext[0] && ext[1] <= ext[2]) upAxis = 1;
     else if (ext[2] <= ext[0] && ext[2] <= ext[1]) upAxis = 2;
-    if (rng.chance(0.07)) upAxis = rng.int(0, 2);
+    if (rng.chance(0.07)) {
+      const odd = rng.int(0, 2);
+      if (ext[odd] < 2 * ext[upAxis]) upAxis = odd; // 又薄又大的板子不会自己立着
+    }
     // 多数石块大致顺着建筑轴线摆放（遗址经过整理归位），少数随意
     const yaw = rng.chance(0.62) ? rng.int(0, 3) * (Math.PI / 2) + rng.gauss() * 0.16 : rng.range(0, Math.PI * 2);
     const tilt = rng.gauss() * 0.11;
@@ -325,13 +357,18 @@ export class Pieces {
     else _e.set(tilt + flip, yaw, tilt2, 'YXZ');
     quat.setFromEuler(_e);
     const halfUp = ext[upAxis];
+    // 顺着地势躺：在坡上、坎边上的大石板不能一头悬空
+    const e = Math.min(2.5, Math.max(...ext.filter((_, i) => i !== upAxis)));
+    const g = [this.groundY(x + e, z), this.groundY(x - e, z), this.groundY(x, z + e), this.groundY(x, z - e), this.groundY(x, z)];
+    const slope = (a, b) => Math.max(-0.7, Math.min(0.7, (b - a) / (2 * e)));
+    quat.premultiply(_q2.setFromUnitVectors(UP, _v.set(slope(g[0], g[1]), 1, slope(g[2], g[3])).normalize()));
     let pile = 0;
     for (const pl of zone.piles) {
       const d = Math.hypot(x - pl[0], z - pl[1]);
       if (d < pl[2]) pile = Math.max(pile, pl[3] * (1 - d / pl[2]) * rng.range(0.25, 1));
     }
     const sink = halfUp * rng.range(0.25, 1.1);
-    pos.set(x, this.groundY(x, z) + halfUp - sink + pile, z);
+    pos.set(x, g.reduce((a, b) => a + b) / 5 + halfUp - sink + pile, z);
   }
 
   /** 室内的批次：镜头离那座楼十几米以外就整批不画（外面的窗玻璃不透明，从外头本来也看不见屋里）。每帧调一次。返回镜头进屋的程度 0…1 */
@@ -384,12 +421,25 @@ export class Pieces {
     // 每处室内占的范围：判断镜头是不是在屋里
     this.rooms = {};
     for (const it of this.items) if (it.inside) (this.rooms[it.region] ||= new THREE.Box3()).expandByPoint(it.pos);
-    const groups = new Map();
+    const batch = () => {
+      const groups = new Map();
+      for (const it of this.items) {
+        const key = `${it.ref.key}|${it.mat}|${it.region}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(it);
+      }
+      return groups;
+    };
+    for (const list of batch().values()) for (const it of list) this._roll(it, rng, range[it.group]);
+    // 遗址上留着的条石换成能磨圆、崩角的那种（抽过签再换：各块散落在哪儿不受影响）
     for (const it of this.items) {
-      const key = `${it.ref.key}|${it.mat}|${it.region}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(it);
+      const worn = (it.fate === 'survive' || it.fate === 'debris' || it.loose) && !it.inside && materials[it.mat]?.defines?.Y_LIVED && this.worn.get(it.ref);
+      if (!worn) continue;
+      it.ref = worn;
+      it.fx[1] += it.fate === 'survive' ? 40 : 80;
     }
+    if (this.settle) this._settle();
+    const groups = batch();
     packGeometries(new Set(this.items.map((it) => it.ref)));
     let totalTris = 0;
     const counts = { survive: 0, debris: 0, rise: 0, pop: 0, rubble: 0 };
@@ -448,53 +498,16 @@ export class Pieces {
         arc: new Float32Array(n),
         lastU: new Float32Array(n).fill(-1),
       };
-      const color = new THREE.Color();
       for (let i = 0; i < n; i++) {
         const it = list[i];
-        const fate = FATE[it.fate] ?? FATE.rise;
         counts[it.fate] = (counts[it.fate] || 0) + 1;
-        b.fate[i] = fate;
+        b.fate[i] = FATE[it.fate] ?? FATE.rise;
         b.rest.set([it.pos.x, it.pos.y, it.pos.z, it.quat.x, it.quat.y, it.quat.z, it.quat.w, it.scl.x, it.scl.y, it.scl.z], i * 10);
-        // 遗址姿态
-        _p.copy(it.pos);
-        _q.copy(it.quat);
-        if (it.ruin) {
-          _p.set(it.ruin.x ?? it.pos.x, it.ruin.y ?? it.pos.y, it.ruin.z ?? it.pos.z);
-          _e.set(it.ruin.rx || 0, it.ruin.ry || 0, it.ruin.rz || 0, 'YXZ');
-          _q.setFromEuler(_e);
-          if (it.ruin.relative) _q.premultiply(it.quat);
-        } else if (fate === FATE.debris) {
-          this._scatter(it, _p, _q, it.scl, rng);
-        } else if (fate === FATE.survive) {
-          const wide = Math.max(it.ref.half.x * it.scl.x, it.ref.half.z * it.scl.z); // 整片的台基不能跟着小石块一样歪：一百米长的歪半度，边上就抬起半米，把上头的土盖住
-          const lean = it.lean || rng.gauss() * 0.006 * Math.min(1, 4 / wide);
-          _q2.setFromAxisAngle(_v.set(rng.range(-1, 1), 0, rng.range(-1, 1)).normalize(), lean);
-          _q.premultiply(_q2);
-          _p.y -= it.sink;
-        }
-        b.ruin.set([_p.x, _p.y, _p.z, _q.x, _q.y, _q.z, _q.w], i * 7);
-        b.arc[i] = 1.2 + 0.22 * Math.hypot(_p.x - it.pos.x, _p.z - it.pos.z) + rng.range(0, 1.2);
-
-        // 出场时间：组的时段内，自下而上，略带随机
-        const ph = this.phases[it.group] || this.phases.default;
-        const r = range[it.group];
-        const k = it.order !== undefined ? it.order : r.max - r.min > 0.01 ? (it.pos.y - r.min) / (r.max - r.min) : 0.5;
-        const span = ph[1] - ph[0];
-        const dur = fate === FATE.debris ? Math.min(span * 0.5, 0.11) : fate === FATE.rise ? Math.min(span * 0.45, 0.09) : Math.min(span * 0.4, 0.06);
-        const start = ph[0] + (span - dur) * Math.min(1, Math.max(0, k * 0.86 + rng.next() * 0.14));
-        b.t0[i] = start;
-        b.t1[i] = start + dur;
-
-        let dirt = fate === FATE.debris ? rng.range(0.45, 1) : fate === FATE.rubble ? rng.range(0.55, 1) : fate === FATE.survive ? rng.range(0, 0.35) : 0;
-        if (fate === FATE.survive && it.dirt !== undefined) dirt = it.dirt; // 随机数照取，免得后面的构件跟着变
-        // w：整数部分 = 保留的旧色（十分之几），小数部分 = 额外污损（留出一点余量，免得插值误差跨过整数）
-        fx.setXYZW(i, 0, 0, rng.next() * 10, Math.round((this.keep[it.group] || 0) * 10) + (it.old && fate === FATE.survive ? 20 : 0) + 0.001 + Math.min(1, dirt) * 0.99);
-        // 每块石头深浅略有不同：一色的白是塑料
-        const tv = 0.9 + rng.next() * 0.17;
-        color.setRGB(tv * (1 + rng.gauss() * 0.012), tv, tv * (1 - Math.abs(rng.gauss()) * 0.03));
-        if (it.inside) color.setRGB(1, 1, 1); // 室内：一面墙是许多贴片拼的，各有各的深浅就成了一格一格的色块
-        if (it.tint) color.multiply(it.tint);
-        color.toArray(data, first + i * INST + 16);
+        b.ruin.set(it.lie, i * 7);
+        b.arc[i] = it.arc;
+        [b.t0[i], b.t1[i]] = it.when;
+        fx.setXYZW(i, 0, 0, ...it.fx);
+        it.color.toArray(data, first + i * INST + 16);
       }
       totalTris += ref.tris * n;
       this.batches.push(b);
@@ -503,6 +516,88 @@ export class Pieces {
     this.stats = { pieces: this.items.length, batches: this.batches.length, tris: Math.round(totalTris), counts };
     this.items = null;
     return this.stats;
+  }
+
+  /**
+   * 遗址上的散石、残墙、残柱：底下没有东西托着的，落到地面或下面那块石头上。从低往高一块块来，下面的落了，上面的跟着落。
+   * 只比包围盒：要的是没有悬空的石头，不是力学。
+   */
+  _settle() {
+    const C = 4;
+    const cells = new Map();
+    const box = new THREE.Box3();
+    const list = this.items.filter((it) => (it.fate === 'survive' || it.fate === 'debris' || it.loose) && !/^maze/.test(it.region)).map((it) => {
+      const [x, y, z, ...q] = it.lie;
+      box.max.copy(it.ref.half);
+      box.min.copy(it.ref.half).negate();
+      box.applyMatrix4(_m.compose(_p.set(x, y, z), _q.set(...q), it.scl));
+      const near = [];
+      const o = { it, x0: box.min.x, x1: box.max.x, y0: box.min.y, y1: box.max.y, z0: box.min.z, z1: box.max.z, near };
+      for (let i = Math.floor(o.x0 / C); i <= Math.floor(o.x1 / C); i++) for (let j = Math.floor(o.z0 / C); j <= Math.floor(o.z1 / C); j++) {
+        const k = i + ',' + j;
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k).push(o);
+        near.push(cells.get(k));
+      }
+      return o;
+    }).sort((a, b) => a.y0 - b.y0);
+    for (const o of list) {
+      // 散石要当中一半压着东西才算放稳；还立在原位的，沾着边就算
+      const s = o.it.fate === 'survive' ? 0.05 : Math.min(o.x1 - o.x0, o.z1 - o.z0) * 0.25;
+      let top = this.groundY((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2);
+      for (const c of o.near) for (const q of c) {
+        if (q === o || q.y0 > o.y0 - 0.02 || q.y1 <= top || q.x0 > o.x1 - s || q.x1 < o.x0 + s || q.z0 > o.z1 - s || q.z1 < o.z0 + s) continue;
+        top = Math.min(q.y1, o.y0);
+      }
+      const gap = o.y0 - top;
+      if (gap < 0.12) continue;
+      const d = gap + 0.04; // 压进土里一点
+      o.it.lie[1] -= d;
+      o.y0 -= d;
+      o.y1 -= d;
+    }
+  }
+
+  /** 给一个构件抽签：遗址上怎么躺、什么时候出场、多脏、深浅。r 是它那一组的高度范围 */
+  _roll(it, rng, r) {
+    const fate = FATE[it.fate] ?? FATE.rise;
+    // 遗址姿态
+    _p.copy(it.pos);
+    _q.copy(it.quat);
+    if (it.ruin) {
+      _p.set(it.ruin.x ?? it.pos.x, it.ruin.y ?? it.pos.y, it.ruin.z ?? it.pos.z);
+      _e.set(it.ruin.rx || 0, it.ruin.ry || 0, it.ruin.rz || 0, 'YXZ');
+      _q.setFromEuler(_e);
+      if (it.ruin.relative) _q.premultiply(it.quat);
+    } else if (fate === FATE.debris) {
+      this._scatter(it, _p, _q, it.scl, rng);
+    } else if (fate === FATE.survive) {
+      const wide = Math.max(it.ref.half.x * it.scl.x, it.ref.half.z * it.scl.z); // 整片的台基不能跟着小石块一样歪：一百米长的歪半度，边上就抬起半米，把上头的土盖住
+      const lean = it.lean || rng.gauss() * 0.006 * Math.min(1, 4 / wide);
+      _q2.setFromAxisAngle(_v.set(rng.range(-1, 1), 0, rng.range(-1, 1)).normalize(), lean);
+      _q.premultiply(_q2);
+      _p.y -= it.sink;
+    }
+    it.lie = [_p.x, _p.y, _p.z, _q.x, _q.y, _q.z, _q.w];
+    it.arc = 1.2 + 0.22 * Math.hypot(_p.x - it.pos.x, _p.z - it.pos.z) + rng.range(0, 1.2);
+
+    // 出场时间：组的时段内，自下而上，略带随机
+    const ph = this.phases[it.group] || this.phases.default;
+    const k = it.order !== undefined ? it.order : r.max - r.min > 0.01 ? (it.pos.y - r.min) / (r.max - r.min) : 0.5;
+    const span = ph[1] - ph[0];
+    const dur = fate === FATE.debris ? Math.min(span * 0.5, 0.11) : fate === FATE.rise ? Math.min(span * 0.45, 0.09) : Math.min(span * 0.4, 0.06);
+    const start = ph[0] + (span - dur) * Math.min(1, Math.max(0, k * 0.86 + rng.next() * 0.14));
+    it.when = [start, start + dur];
+
+    let dirt = fate === FATE.debris ? rng.range(0.45, 1) : fate === FATE.rubble ? rng.range(0.55, 1) : fate === FATE.survive ? rng.range(0, 0.35) : 0;
+    if (fate === FATE.survive && it.dirt !== undefined) dirt = it.dirt; // 随机数照取，免得后面的构件跟着变
+    // [种子, w]。w 的整数部分 = 保留的旧色（十分之几），露天留在原地的加 20，旧条石立着的加 40、倒着的加 80；小数部分 = 额外污损（留出一点余量，免得插值误差跨过整数）
+    it.fx = [rng.next() * 10, Math.round((this.keep[it.group] || 0) * 10) + (it.old && fate === FATE.survive ? 20 : 0) + 0.001 + Math.min(1, dirt) * 0.99];
+    // 每块石头深浅略有不同：一色的白是塑料
+    const tv = 0.9 + rng.next() * 0.17;
+    it.color = new THREE.Color(tv * (1 + rng.gauss() * 0.012), tv, tv * (1 - Math.abs(rng.gauss()) * 0.03));
+    if (it.inside) it.color.setRGB(1, 1, 1); // 室内：一面墙是许多贴片拼的，各有各的深浅就成了一格一格的色块
+    if (it.tint) it.color.multiply(it.tint);
   }
 
   /** 各批整个儿只用来投影子；真正画的时候逐个挑（见 drawlist.js） */
@@ -543,6 +638,11 @@ export class Pieces {
     if (p === this.progress) return false;
     this.progress = p;
     let touched = false;
+    const errs = p < 0.8 ? [0.015, 0.045] : [1e-4, 1e-4]; // 复原到八成，风化就退尽了（app.js 的 uWeather）：条石又是方的，用不着细网格
+    if (this.wornErr[1] !== errs[0]) {
+      [this.wornErr[1], this.wornErr[2]] = errs;
+      touched = true;
+    }
     const data = this.inst.array;
     for (const b of this.batches) {
       let dirty = false;

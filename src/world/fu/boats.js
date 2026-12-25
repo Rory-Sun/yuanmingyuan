@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Builder } from '../pieces.js';
-import { latticePanel } from '../../geo/croof.js';
+import { latticeAt, latticePanel } from '../../geo/croof.js';
 import { merge } from '../../geo/kit.js';
 import { balustrade, LV } from '../jz/hall.js';
 import { F } from './layout.js';
@@ -301,7 +301,6 @@ function cabin(q, pieces, { bays, D, colH, roofMat, flat = false, o }) {
   const W = bays.reduce((a, c) => a + c, 0);
   q.box(W + 0.16, 0.1, D + 0.16, { mat: 'woodBare', ...p });
   const hw = colH - 0.75 - 0.18; // 窗顶到檐下的绿枋，不留缝
-  const hq = Math.max(0.5, Math.round(hw * 4) / 4);
   let x = -W / 2;
   for (let i = 0; i <= bays.length; i++) {
     for (const s of [-1, 1]) q.box(0.15, colH, 0.15, { x, y: 0.1, z: (s * D) / 2, mat: 'wood', ...p });
@@ -312,7 +311,7 @@ function cabin(q, pieces, { bays, D, colH, roofMat, flat = false, o }) {
     for (const s of [-1, 1]) {
       const z = (s * D) / 2;
       q.box(w, 0.65, 0.07, { x: xc, y: 0.1, z, mat: 'wood', ...p });
-      q.add(pieces.geo(`jz-lat-${n}-${hq}-1-1`, () => latticePanel(1, hq, n, 1, 1)), { x: xc, y: 0.75, z: z + s * 0.02, ry: s > 0 ? 0 : Math.PI, sx: w, sy: hw / hq, mat: 'lattice', ...o, noShadow: true });
+      q.add(pieces.geo('jz-lat', latticePanel), { x: xc, y: 0.75, z: z + s * 0.02, ry: s > 0 ? 0 : Math.PI, ...latticeAt(w, hw, n, 1, 1), mat: 'lattice', ...o, noShadow: true });
       q.box(w, hw, 0.03, { x: xc, y: 0.75, z: z - s * 0.03, mat: 'glass', ...p, noShadow: true });
     }
     x += bays[i];

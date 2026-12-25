@@ -10,11 +10,12 @@ import { taihuStone } from '../jz/jiuzhou.js';
  *   東偏為隨安室，西偏為日日平安報好音。東南度橋為東島，有亭為瀛海仙山；西北度橋為北島，正宇三楹」；南门额"镜中阁"。
  *   乾隆诗序："仿李思训画意，为仙山楼阁之状"；与岸不通桥，"往来祇藉舟相通"。
  *   北京旅游网（2024）："北面是两卷七间正殿，前出五间抱厦"，大岛"四周叠石成岸"，东小岛叠石和六角亭。
- * 【画】《四十景图》"蓬岛瑶台"：中岛一整座院子，南面临水一长排房子，正门偏西一道石阶下到水边；正殿在后，黄脊；
+ * 【画】《四十景图》"蓬岛瑶台"：中岛一整座院子，南面临水一长排房子，正门偏西一道石阶下到水边；正殿在后。
+ *   都是卷棚顶（没有正脊），琉璃瓦镶边：南面一排绿心黄边、当中的门黄心绿边，正殿绿心黄边、宽宽的黄脊，它前面的抱厦紫心绿边，东楼全绿；
  *   东头一座两层的楼；西边一座带红栏杆的露台，一道红栏曲桥通北岛；北岛上一座三间、一道白墙；东岛满是垂柳，山石上一座六角亭。
  * 【遗址】三座岛的轮廓、两道曲桥照卫星影像（见 layout.js）。今天中岛上是一片空的台地；东岛的六角亭、北岛的院子、两道曲桥是
  *   1985 年前后修的（百科一说），北岛那组是仿古建筑（2005 年管理处的说法）—— 这里让它们两个时代都在（"survive"）。
- * 【推定】每座房子的确切位置、开间、进深；正殿的绿琉璃黄脊（画上是灰绿的瓦、黄色的脊）；畅襟楼两层三间。
+ * 【推定】每座房子的确切位置、开间、进深；南面一排房子每边五间；畅襟楼两层三间；画上被树和前面的房子挡住的几座用灰瓦。
  */
 const X = -716; // 中岛院子的中线
 export const PD = {
@@ -22,15 +23,16 @@ export const PD = {
   yard: [-742, 424, -690, 474],
   houses: [
     // [类型, x, z, 朝向, 棂心, 另给的参数, 名字]
-    [{ bays: [3.0, 3.6, 3.0], deep: [2.4, 2.4], colH: 3.4, roof: 'xieshan', doors: [1], backDoors: [1], open: true }, X, 468.5, 's', 3, { roofMat: 'tileGreen', ridgeMat: 'glazeYellow' }, '镜中阁'],
-    [{ bays: [3.2, 3.4, 3.6, 3.8, 3.6, 3.4, 3.2], deep: [1.4, 5.8, 1.4], colH: 4.0, roof: 'xieshan', porch: 'sn', doors: [2, 3, 4], backDoors: [3], over: 1.3 }, X, 429.5, 's', 2, { plinth: 0.9, roofMat: 'tileGreen', ridgeMat: 'glazeYellow', rows: 7 }, '蓬岛瑶台'],
+    [{ bays: [3.0, 3.6, 3.0], deep: [2.4, 2.4], colH: 3.4, roof: 'xieshan', doors: [1], backDoors: [1], open: true }, X, 468.5, 's', 3, { roofMat: 'tileYellowGJ', ridgeMat: 'glazeGreen' }, '镜中阁'],
+    // 门两边临水的一排：各五间，窗朝水
+    ...[-1, 1].map((s) => [{ bays: [3.5, 3.5, 3.5, 3.5, 3.5], deep: [3.6], colH: 3.0, roof: 'xuanshan', doors: [], backDoors: [2] }, X + s * 15.4, 468.4, 's', 1, { roofMat: 'tileGreenJ', ridgeMat: 'glazeYellow', stairs: [{ side: 'n', at: 0, w: 2.4 }] }]),
+    [{ bays: [3.2, 3.4, 3.6, 3.8, 3.6, 3.4, 3.2], deep: [1.4, 5.8, 1.4], colH: 4.0, roof: 'xieshan', porch: 'sn', doors: [2, 3, 4], backDoors: [3], over: 1.3 }, X, 429.5, 's', 2, { plinth: 0.9, roofMat: 'tileGreenJ', ridgeMat: 'glazeYellow', rows: 7 }, '蓬岛瑶台'],
     ['D', -733.5, 452, 'e', 1, {}, '神洲三岛'],
     ['B', -737, 437, 'e', 0, { roof: 'xuanshan' }, '日日平安报好音'],
     ['B', -695, 437, 'w', 0, { roof: 'xuanshan' }, '随安室'],
   ],
-  // 院墙：南面贴着岸，门两边一段白墙（画上是一长排房子的后檐墙 —— 这里用墙加游廊）
-  walls: [[-741, 473, -721.5, 473], [-710.5, 473, -691, 473]],
-  lang: [[-740, 470, -722, 470], [-710, 470, -693, 470], [-740, 470, -740, 459]],
+  walls: [],
+  lang: [[-740, 466, -740, 459]],
 };
 
 export const penglai = {
@@ -47,9 +49,9 @@ export const penglai = {
     const g = 'pd';
     // 正殿前出五间抱厦（"两卷七间，前出五间抱厦"）：一座卷棚的敞厅贴在正殿前檐
     b.at({ x: X, z: 435.6, region: 'fuPd' }, (c) =>
-      hall(c, pieces, { group: g, bays: [3.2, 3.4, 3.8, 3.4, 3.2], deep: [3.4], colH: 3.6, plinth: 0.9, out: 0.6, roof: 'xuanshan', open: true, sideWalls: false, rows: 5, tile: 0.46, paint: 'su', roofMat: 'tileGreen', ridgeMat: 'glazeYellow', stairs: [{ side: 's', at: 0, w: 4.2 }] }));
+      hall(c, pieces, { group: g, bays: [3.2, 3.4, 3.8, 3.4, 3.2], deep: [3.4], colH: 3.6, plinth: 0.9, out: 0.6, roof: 'xuanshan', open: true, sideWalls: false, rows: 5, tile: 0.46, paint: 'su', roofMat: 'tilePurpleGJ', ridgeMat: 'glazeGreen', stairs: [{ side: 's', at: 0, w: 4.2 }] }));
     // 畅襟楼：殿前东，两层（乾隆诗"拾级上书楼"），面西
-    twoStorey(b, pieces, -698.5, 451, { group: g, region: 'fuPd', ry: -Math.PI / 2, bays: [3.0, 3.4, 3.0], deep: [1.2, 4.4, 1.2], lattice: 1, stairs: [{ side: 's', at: 0, w: 3.2 }] });
+    twoStorey(b, pieces, -698.5, 451, { group: g, region: 'fuPd', ry: -Math.PI / 2, bays: [3.0, 3.4, 3.0], deep: [1.2, 4.4, 1.2], lattice: 1, roofMat: 'tileGreen', ridgeMat: 'glazeGreen', allMat: true, stairs: [{ side: 's', at: 0, w: 3.2 }] });
     // 南面临水的石阶（画上在正门偏西）
     for (let i = 0; i < 6; i++) b.box(5, 0.9 - i * 0.18, 0.4, { x: -727, y: -0.55, z: 476.6 + i * 0.4, mat: 'stone', group: g + 'l', plain: true });
 
@@ -102,7 +104,9 @@ export const penglai = {
           const z = az + (bz - az) * t;
           // 叠石岸：大大小小的石头挨着码成一道，一半泡在水里
           const sc = rr.range(0.8, 1.9);
-          br.add(stones[k % 3], { x, y: -1.1 - rr.range(0, 0.6), z, sx: sc * rr.range(1.0, 1.6), sy: sc * rr.range(0.6, 1.0), sz: sc * rr.range(0.9, 1.3), ry: rr.range(0, 6.28), mat: 'taihu', group: 'pdrock', fate: 'survive' });
+          const put = [rr.range(0, 0.6), rr.range(1.0, 1.6), rr.range(0.6, 1.0), rr.range(0.9, 1.3), rr.range(0, 6.28)];
+          if (z > 470 && Math.abs(x + 727) < 3.6) continue; // 正门前下水的石阶
+          br.add(stones[k % 3], { x, y: -1.1 - put[0], z, sx: sc * put[1], sy: sc * put[2], sz: sc * put[3], ry: put[4], mat: 'taihu', group: 'pdrock', fate: 'survive' });
         }
       }
     };

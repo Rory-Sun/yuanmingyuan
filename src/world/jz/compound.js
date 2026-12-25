@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { extrudeOutline, lathe, merge } from '../../geo/kit.js';
-import { colBase, hall, yardWall, corridor, balustrade, paintedBeam } from './hall.js';
+import { colUnit, colBase, hall, yardWall, corridor, balustrade, paintedBeam } from './hall.js';
 import { TYPES, FACE, taihuStone } from './jiuzhou.js';
-import { latticePanel, pavilionRoof } from '../../geo/croof.js';
+import { latticeAt, latticePanel, pavilionRoof } from '../../geo/croof.js';
 
 /**
  * 一组院落：按一张表搭（房子、院墙、游廊、假山），中轴两侧的勤政亲贤、长春仙馆都用它。
@@ -81,17 +81,22 @@ export function twoStorey(b, pieces, x, z, { ry = 0, region, ...o }) {
   b.at({ x, z, ry, ...(region ? { region } : {}) }, (c) => storey(c, pieces, { n: 2, colH: 3.4, top: 'xieshan', plinth: 0.6, lattice: 1, stairs: [{ side: 's', at: 0, w: 4 }], ...o, level: 0 }));
 }
 
+const UP_OUT = 0.35; // 楼上的平坐比柱子宽出多少
 function storey(c, pieces, o) {
   const { group, bays, deep, lattice, colH, roofMat, top, n, level, plinth, stairs, upOpen } = o;
   const last = level === n - 1;
   const all = bays.map((_, i) => i);
+  // 上一层的开间、进深：两头和当中各收一点。upBays：另给（比如上下天光楼下五间、楼上三间）
+  const nb = level === 0 && o.upBays ? o.upBays : bays.map((w, i) => (i === 0 || i === bays.length - 1 ? Math.max(0.9, w - 0.2) : w));
+  const nd = deep.map((d, i) => (i === 0 || i === deep.length - 1 ? Math.max(0.8, d - 0.2) : Math.max(1.6, d - 0.8)));
+  const half = (a) => a.reduce((p, q) => p + q, 0) / 2 + UP_OUT - 0.05; // 上层的平坐罩住多大一块（往里让五厘米，边上不露缝）
   const base = level === 0
     ? { colH, plinth, doors: all.length > 2 ? all.slice(1, -1) : all, backDoors: [Math.floor(bays.length / 2)], stairs, ...(o.downOpen ? { open: true, sideWalls: false, doors: all, backDoors: all } : {}) }
-    : { colH: o.upColH ? o.upColH[level - 1] : colH - 0.3, plinth: 0.75, out: 0.35, doors: all, backDoors: all, ...(upOpen ? { open: true, sideWalls: false } : {}) };
+    : { colH: o.upColH ? o.upColH[level - 1] : colH - 0.3, plinth: 0.75, out: UP_OUT, doors: all, backDoors: all, ...(upOpen ? { open: true, sideWalls: false } : {}) };
   const r = hall(c, pieces, {
     group, bays, deep, roof: last ? top : 'xieshan', porch: 'sn', over: 1.2, rows: last ? 6 : 5, tile: 0.46, paint: o.paint || 'su', lattice,
     // 琉璃瓦的楼（roofMat）：腰檐也用同一种瓦；ridgeMat 给脊
-    ...(last ? { roofMat, zheng: o.zheng } : { rise: 1.5, shou: 2.4, ...(o.allMat && roofMat ? { roofMat } : {}) }),
+    ...(last ? { roofMat, zheng: o.zheng } : { rise: 1.5, shou: 2.4, under: [half(nb), half(nd)], ...(o.allMat && roofMat ? { roofMat } : {}) }),
     ...(o.ridgeMat ? { ridgeMat: o.ridgeMat } : {}),
     ...(o.fate ? { fate: o.fate } : {}), // 今天还立着的楼（正觉寺最上楼）
     ...base,
@@ -154,9 +159,6 @@ function storey(c, pieces, o) {
     });
   }
   if (last) return;
-  // upBays：上一层的开间另给（比如上下天光楼下五间、楼上三间）
-  const nb = level === 0 && o.upBays ? o.upBays : bays.map((w, i) => (i === 0 || i === bays.length - 1 ? Math.max(0.9, w - 0.2) : w));
-  const nd = deep.map((d, i) => (i === 0 || i === deep.length - 1 ? Math.max(0.8, d - 0.2) : Math.max(1.6, d - 0.8)));
   c.at({ y: r.eaveY - 0.05 }, (u) => storey(u, pieces, { ...o, bays: nb, deep: nd, level: level + 1 }));
 }
 
@@ -187,7 +189,7 @@ export function zigzagBridge(b, pts, { w = 2.2, y = 0.3, group, region } = {}) {
 export const SKIRT_TOP = 0.57;
 
 /**
- * 没有瓦垄的攒尖屋面：草亭的茅草顶、法慧寺琉璃塔的小檐用；一般的亭子用 croof.js 的 pavilionRoof（单位尺寸：角上半径 1、高 1，用的时候按实际半径、高缩放）。
+ * 没有瓦垄的攒尖屋面：草亭的茅草顶用；一般的亭子用 croof.js 的 pavilionRoof（单位尺寸：角上半径 1、高 1，用的时候按实际半径、高缩放）。
  * 每面一片曲面：屋面下凹，翼角起翘、往外探；uv 和殿座的瓦面一样（u：第几垄，v：沿坡往上的米数），着色器据此画出一块块瓦。
  * 屋面底下一层望板、檐口一圈封檐，四角的戗脊也在这一个几何体里（顶点色压暗、不画瓦）。
  * rTop = 0：攒尖到顶；rTop > 0：重檐的下檐，只做到 rTop 那一圈。
@@ -352,7 +354,7 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
   const o = { group, fate, ...(region ? { region } : {}) };
   const ro = { ...o, group: group + '-roof' };
   // 和殿座的柱子共用一份几何体（hall.js 里同名同形）
-  const gCol = pieces.geo('jz-col-unit', () => new THREE.CylinderGeometry(0.94, 1, 1, 14, 1, true).translate(0, 0.5, 0));
+  const gCol = colUnit(pieces);
   const base = pieces.geo(`jz-polybase-${sides}`, () => {
     const g = new THREE.CylinderGeometry(1, 1, 1, sides);
     g.translate(0, 0.5, 0);
@@ -372,7 +374,7 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
     let T = null;
     const G = (k) => pieces.geo(`${key}-${k[0]}`, () => (T ||= pavilionRoof({ sides, r: q, topR: skirt ? q * SKIRT_TOP : 0, rise: h / s, tile: q > 8 ? 0.38 : q > 5 ? 0.34 : 0.3, rows: skirt ? 4 : q > 8 ? 9 : 6, seed: sides + q }))[k]);
     c.add(G('tiles'), { y: y0, sx: s, sy: s, sz: s, mat: roofMat, ...ro });
-    c.add(G('ridges'), { y: y0, sx: s, sy: s, sz: s, mat: ridgeMat, ...ro });
+    if (sides < 12) c.add(G('ridges'), { y: y0, sx: s, sy: s, sz: s, mat: ridgeMat, ...ro }); // 圆顶没有戗脊
     c.add(G('soffit'), { y: y0, sx: s, sy: s, sz: s, mat: 'soffit', ...ro, noShadow: true });
   };
   const ball = baoding(pieces);
@@ -444,13 +446,11 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
               const kind = door ? 0 : 1;
               const ph = top - y1;
               const leaves = Math.max(2, Math.round(w / 1.15));
-              const hq = Math.max(0.5, Math.round(ph * 4) / 4);
-              const pg = pieces.geo(`jz-lat-${leaves}-${hq}-${kind}-1`, () => latticePanel(1, hq, leaves, kind, 1));
               if (!door) {
                 q.box(w, sill, 0.3, { x: u, y: yy, mat: s === 0 ? 'brick' : 'wood', plain: true, ...o });
                 q.box(w + 0.1, 0.07, 0.38, { x: u, y: yy + sill, mat: 'stone', plain: true, ...o, noShadow: true });
               } else q.box(w, 0.1, 0.16, { x: u, y: yy, mat: 'wood', plain: true, ...o });
-              q.add(pg, { x: u, y: yy + y1, z: 0.02, sx: w, sy: ph / hq, mat: 'lattice', ...o, noShadow: true });
+              q.add(pieces.geo('jz-lat', latticePanel), { x: u, y: yy + y1, z: 0.02, ...latticeAt(w, ph, leaves, kind, 1), mat: 'lattice', ...o, noShadow: true });
               q.box(w, ph, 0.04, { x: u, y: yy + y1, z: -0.06, mat: 'glass', plain: true, ...o, noShadow: true });
               q.box(sideW / wb - 0.2, 0.5, 0.14, { x: u, y: yy + top, mat: 'wood', plain: true, ...o, noShadow: true }); // 上槛与横披
             }
@@ -463,11 +463,11 @@ export function polyPavilion(b, pieces, x, z, { sides = 6, r = 2.2, colH = 3.0, 
           const a = Math.PI / 2 + (i / sides) * Math.PI * 2;
           const d = rr * 0.93 * Math.cos(Math.PI / sides) + 0.03;
           const [w, h] = [rr * 0.5, ch * 0.4];
-          const [leaves, hq, pat] = [Math.max(2, Math.round(w / 1.15)), Math.max(0.5, Math.round(h * 4) / 4), paint === 'xuan' ? 2 : 1];
+          const [leaves, pat] = [Math.max(2, Math.round(w / 1.15)), paint === 'xuan' ? 2 : 1];
           c.at({ x: Math.cos(a) * d, y: yy + ch * 0.3, z: Math.sin(a) * d, ry: -a + Math.PI / 2 }, (q) => {
             q.box(w + 0.2, h + 0.2, 0.05, { y: -0.1, mat: 'wood', plain: true, ...o, noShadow: true });
             q.box(w, h, 0.07, { mat: 'glass', plain: true, ...o, noShadow: true });
-            q.add(pieces.geo(`jz-lat-${leaves}-${hq}-1-${pat}`, () => latticePanel(1, hq, leaves, 1, pat)), { z: 0.045, sx: w, sy: h / hq, mat: 'lattice', ...o, noShadow: true });
+            q.add(pieces.geo('jz-lat', latticePanel), { z: 0.045, ...latticeAt(w, h, leaves, 1, pat), mat: 'lattice', ...o, noShadow: true });
           });
         }
       }

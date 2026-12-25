@@ -39,9 +39,11 @@ export function createMaterials() {
     detailScale: 0.8, bump: 0.4, mottle: 0.2, ageTint: [0.66, 0.64, 0.58], lived: livedStone,
   });
   // 整件的大构件（台阶的垂带）：划出错缝的石块
-  M.stoneAshlar = patchSurface(new THREE.MeshStandardMaterial({ color: 0xd4d0c4, roughness: 0.68 }), {
+  const ashlar = (roughness) => patchSurface(new THREE.MeshStandardMaterial({ color: 0xd4d0c4, roughness }), {
     detailScale: 0.8, bump: 0.4, mottle: 0.2, ageTint: [0.66, 0.64, 0.58], lived: livedStone, ashlar: [0.6, 1.5],
   });
+  M.stoneAshlar = ashlar(0.68);
+  M.stoneAshlarIn = ashlar(1); // 桥洞里的石壁：照不到天，斜着看也不该反出天光
 
   // 太湖石、笋石：青灰色，孔窍多、表面糙。不套"青白石"的成色（那会把它们复原成一色的白）
   M.taihu = patchSurface(new THREE.MeshStandardMaterial({ color: 0x7d7f79, roughness: 0.95 }), {
@@ -98,17 +100,19 @@ export function createMaterials() {
   };
   M.tileBlue = tiles(0x1a4080);
   M.tileYellow = tiles(0xd99a1a);
-  M.tileGreen = tiles(0x2f7a4c);
-  M.tileGreenJ = tiles(0x2f7a4c, 0xd99a1a);
+  M.tileGreen = tiles(0x27643f);
+  M.tileGreenJ = tiles(0x27643f, 0xd99a1a);
   M.tileBlueJ = tiles(0x1a4080, 0xd99a1a);
-  // 方壶胜境（《四十景图》）：黄心绿边、黄心蓝边、紫心黄边、紫心绿边
-  M.tileYellowGJ = tiles(0xd99a1a, 0x2f7a4c);
+  // 方壶胜境（《四十景图》）：黄心绿边、黄心蓝边、紫心黄边、紫心绿边、绿心紫边
+  M.tileYellowGJ = tiles(0xd99a1a, 0x27643f);
   M.tileYellowBJ = tiles(0xd99a1a, 0x1a4080);
   M.tilePurpleYJ = tiles(0x553a4c, 0xd99a1a);
-  M.tilePurpleGJ = tiles(0x553a4c, 0x2f7a4c);
+  M.tilePurpleGJ = tiles(0x553a4c, 0x27643f);
+  M.tileGreenPJ = tiles(0x27643f, 0x553a4c);
+  M.glazePurple = glaze(0x553a4c);
   M.glazeBlue = glaze(0x1a4080);
   M.glazeYellow = glaze(0xd99a1a);
-  M.glazeGreen = glaze(0x2f7a4c);
+  M.glazeGreen = glaze(0x27643f);
 
   // 园墙：红墙身、青灰瓦顶
   // 红土子刷的浆，不是油漆：发粉、发旧，新刷的一块深、旧的一块浅（新旧怎么分布是推定的）
@@ -397,7 +401,7 @@ export function createMaterials() {
     detailScale: 0.5, bump: 0.12, mottle: 0.5, weather: 0.25, topDirt: 0.05, streak: 0.3, ashlar: [0.19, 0.38],
   });
   M.paintBlue = glazePanel(0x24488a);
-  M.paintPurple = glazePanel(0x5a3768);
+  M.paintPurple = glazePanel(0x4a3350);
   M.felt = patchSurface(new THREE.MeshStandardMaterial({ color: 0xe6dfcd, roughness: 0.97 }), {
     detailScale: 1.2, bump: 0.15, mottle: 0.12, weather: 0.1, topDirt: 0.1, streak: 0.05,
   });

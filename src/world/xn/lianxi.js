@@ -1,5 +1,5 @@
 import { balustrade } from '../jz/hall.js';
-import { latticePanel } from '../../geo/croof.js';
+import { latticeAt, latticePanel } from '../../geo/croof.js';
 import { RNG } from '../../lib/rng.js';
 import { lotusField, riseSummer, sinkAutumn } from '../fu/lotus.js';
 import { N, grid, XN_THEN, XN_NOW } from './layout.js';
@@ -91,7 +91,7 @@ export const lianxi = {
           const open = (x, y, w, h, n, kind) => {
             q.box(w + 0.24, h + 0.12, 0.14, { x, y, z: 3.7, mat: 'wood', ...g, noShadow: true });
             q.box(w, h, 0.04, { x, y: y + 0.02, z: 3.76, mat: 'glass', ...g, noShadow: true });
-            q.add(pieces.geo(`xnlx-lat-${n}-${h}-${kind}`, () => latticePanel(1, h, n, kind, 1)), { x, y: y + 0.02, z: 3.79, sx: w, mat: 'lattice', group: 'xnlx', noShadow: true });
+            q.add(pieces.geo('jz-lat', latticePanel), { x, y: y + 0.02, z: 3.79, ...latticeAt(w, h, n, kind, 1), mat: 'lattice', group: 'xnlx', noShadow: true });
           };
           open(0, 0.4, 1.6, 2.3, 2, 0);
           for (const x of [-3.4, 3.4]) open(x, 1.5, 1.6, 1.3, 2, 1);

@@ -542,7 +542,7 @@ export function buildWestGardens(pieces) {
       const BZ0 = 4.9;
       const BZ1 = 12.1;
       for (let k = 0; k < 4; k++) b.box(4.3, 0.34, 1.78, { y: 0.5, z: BZ0 + 0.9 + k * 1.8, mat: 'stone', group: 'fwg-base', fate: 'survive', old: true, sink: 0.12, dirt: 0.8 });
-      for (const z of [6.4, 10.6]) b.box(4.3, 0.5, 0.6, { z, mat: 'stone', group: 'fwg-base', fate: 'survive', old: true, sink: 0.1 });
+      for (const z of [5.15, 6.7, 8.5, 10.3, 11.85]) b.box(4.3, 0.5, 0.5, { z, mat: 'stone', group: 'fwg-base', fate: 'survive', old: true, sink: 0.1 });
       for (const [z, d] of [[BZ0, -1], [BZ1, 1]]) {
         b.box(4.3, 0.56, 0.42, { z: z + d * 0.21, mat: 'stone', group: 'fwg-base', fate: [0.5, 0.2] });
         b.box(4.3, 0.28, 0.42, { z: z + d * 0.63, mat: 'stone', group: 'fwg-base', fate: [0.5, 0.2] });

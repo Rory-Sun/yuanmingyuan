@@ -512,7 +512,7 @@ export function rib(pts, k = 1) {
 }
 
 /**
- * 多角攒尖的屋面（四角、六角、八角亭）：瓦垄、勾头、檐底的椽子都和 chineseRoof 同一套，四角起翘，角上各一道脊。
+ * 多角攒尖的屋面（四角、六角、八角亭）：瓦垄、勾头、檐底的椽子都和 chineseRoof 同一套，四角起翘，角上各一道脊。十二边以上当成圆的：不起翘、没有角脊。
  * r 檐口角上的半径，rise 檐口到顶的高；topR > 0 是重檐的下檐，只做到 topR 那一圈。正面（一条边）朝南，原点在檐口正中。
  * 返回 { tiles, ridges, soffit }
  */
@@ -523,7 +523,8 @@ export function pavilionRoof({ sides, r, topR = 0, rise, tile = 0.3, rows = 6, l
   const hw = r * sn; // 檐口半边长
   const L = ap - topR * cs;
   const EXP = topR ? 1.12 : 1.4; // 下凹的程度
-  const soft = Math.sqrt(4 / sides); // 角越多，每个角翘得越少
+  const round = sides >= 12;
+  const soft = round ? 0 : Math.sqrt(4 / sides); // 角越多，每个角翘得越少
   const CURL = Math.min(0.5, 0.09 * r + 0.04) * soft;
   const FLARE = Math.min(0.28, 0.05 * r) * soft;
   const TILE_H = Math.min(0.085, tile * 0.24);
@@ -650,12 +651,12 @@ export function pavilionRoof({ sides, r, topR = 0, rise, tile = 0.3, rows = 6, l
       const d = (i / 8) * L;
       hip.push(V(surf(half(d), d), 0.1));
     }
-    ridgeParts.push(rib(hip, kR));
+    if (!round) ridgeParts.push(rib(hip, kR));
     if (topR) ridgeParts.push(rib([V(surf(-half(L - 0.12), L - 0.12), 0.16), V(surf(half(L - 0.12), L - 0.12), 0.16)], kR * 1.35)); // 围脊：站在上层墙根外头
   }
   const tiles = joinIndexed(parts);
-  const ridges = mergeIndexed(ridgeParts);
-  ridges.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ridges.attributes.position.count * 3).fill(1), 3));
+  const ridges = ridgeParts.length ? mergeIndexed(ridgeParts) : null; // 圆的攒尖顶没有脊
+  if (ridges) ridges.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ridges.attributes.position.count * 3).fill(1), 3));
   const soffit = new THREE.BufferGeometry();
   soffit.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
   soffit.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
@@ -664,19 +665,22 @@ export function pavilionRoof({ sides, r, topR = 0, rise, tile = 0.3, rows = 6, l
 }
 
 /**
- * 一面墙上的门窗：每个开间一块面片，着色器按 uv 画出隔扇（u：一格 = 一扇；v：米，自下而上）。
- * kind 0 = 隔扇门（下面是裙板），1 = 槛窗（v 加 10：整扇都是棂格）
+ * 一面墙上的门窗：每个开间一块面片，着色器按 uv 画出隔扇（见 patch.js 的 Y_LATTICE）。全园的门窗共用这一份单位大小的面片，
+ * 宽、高、式样由 latticeAt 记在各自的缩放里 —— 原来一种扇数、一种高度就是一份几何体，一片院子光门窗就要多画二三十次
  */
-export function latticePanel(w, h, leaves, kind = 0, pattern = 0) {
+export function latticePanel() {
   const g = new THREE.BufferGeometry();
-  const v0 = kind ? 10 : 0;
-  const u0 = pattern * 100; // 棂心式样记在 u 的百位上（见 patch.js 的 Y_LATTICE）
-  g.setAttribute('position', new THREE.Float32BufferAttribute([-w / 2, 0, 0, w / 2, 0, 0, w / 2, h, 0, -w / 2, h, 0], 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v0, u0 + leaves, v0, u0 + leaves, v0 + h, u0, v0 + h], 2));
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
   g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   return g;
 }
+/**
+ * 一扇扇门窗的缩放：w × h 米，leaves 几扇（1–9），kind 0 = 隔扇门（下面是裙板）、1 = 槛窗（整扇都是棂格），pattern 棂心的式样。
+ * 面片没有厚度，z 向怎么缩放都不改变形状，正好拿来记式样：千分之（扇数 + 10 × 门窗 + 100 × 棂心）
+ */
+export const latticeAt = (w, h, leaves, kind = 0, pattern = 0) => ({ sx: w, sy: h, sz: 0.001 * (leaves + 10 * kind + 100 * pattern) });
 
 /**
  * 歇山山花上贴金的绶带：当中一枚圆环，两边各一个活结、一长一短两条飘带，顺着山花往两角飘下去。

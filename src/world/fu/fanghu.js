@@ -1,30 +1,31 @@
 import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { baoding, buildCompound, polyPavilion, twoStorey } from '../jz/compound.js';
-import { latticePanel, pavilionRoof } from '../../geo/croof.js';
+import { latticeAt, latticePanel, pavilionRoof } from '../../geo/croof.js';
 import { qilinGeometry } from '../../geo/beast.js';
 import { dougongGeo } from '../../geo/roof.js';
 import { withMats } from '../xb/kit.js';
-import { LV, paintedBeam, roofOn } from '../jz/hall.js';
+import { colUnit, hall, LV, paintedBeam, roofOn, yardWall } from '../jz/hall.js';
 import { merge } from '../../geo/kit.js';
 
 /**
  * 方壶胜境：福海东北角一片湖湾的北岸，一组琉璃瓦顶的楼阁，前部三座重檐亭坐在高台上伸进水里（"山"字形）。
  * 【文】《日下旧闻考》卷八十二：方壶胜境楼宇"上下各五楹"，楼上额"宜春殿"；南面立坊座二座；北为哕鸾殿，再北为琼华楼；
  *   哕鸾殿东为蕊珠宫，宫南有船坞，宫后有龙王庙；西北为三潭印月。三座雅集（转引《方壶胜境地盘全图》）：东西配楼各三间，
- *   东北、西北配楼各三间，东西穿堂楼各五间，琼华楼五间。北京旅游网：中轴线依次是迎薰亭、宜春殿、哕鸾殿、琼华楼；
+ *   东北、西北配楼各三间，东西穿堂楼各五间，琼华楼五间（画上后台有两对三间的楼，哕鸾殿两旁一对、琼华楼两旁一对，
+ *   文字只提到一对，东北、西北配楼说的是哪一对不知道，两对都照画做了）。北京旅游网：中轴线依次是迎薰亭、宜春殿、哕鸾殿、琼华楼；
  *   三亭的匾是迎薰、集瑞、凝祥（中间一座是迎薰亭）。这里是贮藏佛像的地方（《地盘全图》图注：大小佛两千二百多尊）。
  * 【画】《四十景图》"方壶胜境"：水里三座亭各坐一座白石高台，中台最大，南面三道台阶下到水里；后面一道白石台，台上两层的
  *   红楼呈凹字形，正中一座重檐殿，两头折向水边；再后一层台上是最高的一组。琉璃瓦都是屋面一色、剪边和脊另一色：
- *   宜春殿黄心绿边，两头的配楼全黄，哕鸾殿紫褐心黄边，它两旁的配楼紫褐心绿边，最北一座（当作琼华楼）黄心蓝边；
+ *   宜春殿黄心绿边，两头的配楼全黄，哕鸾殿紫褐心黄边，它两旁的配楼紫褐心绿边，最北一座（当作琼华楼）黄心蓝边，
+ *   它两旁的一对绿心紫边；东边红墙里的一组（当作蕊珠宫）：正殿绿心黄边、左右配殿黄心绿边、南面一座黄瓦小门，墙头也是黄瓦；
  *   中亭全黄、方形、每面三间、四面敞着；两侧亭黄心蓝边、十字形平面、一圈门窗，上檐十字脊。画绢旧了，"紫褐"原来是紫还是黑拿不准，这里做紫。
  * 【遗址】三座亭基和北面的临池石岸今天还在（1998 年福海清淤时整理补砌），卫星影像上量得（±1 米）：
  *   中台 x -543…-511、z 66…80，北面一段窄台（-536…-517，60…67）接引桥上岸，南边三个小台（三道台阶）；
  *   东西两台中心约 (-492, 50)、(-568.5, 60.5)，各约 16 米见方，都缺着四角、边沿散着白石。北岸今天是树林，"古建基址今多有残存"。
  * 【画】东西两台一模一样：轮廓跟着十字形的亭子一级级折进去。残台缺角、大小都对得上，就照画做成多折角的十字，折几级、每级多宽是推定。
- * 【画】又：两座坊座立在中台石桥的南北两头，各是两根红柱、一间、石柱脚、挂蓝匾，不撑戗木；中台四角石座上各一只铜兽（兽的样子看不清，借用安佑宫石麒麟的形）；
- *   最北一座的西边还有一座绿心紫边的楼，《日下旧闻考》里对不上名字，没有做。
- * 【推定】陆上各座的位置、开间、高矮；牌坊的柱距和高矮；穿堂楼、蕊珠宫的瓦色（画上看不清）；十字亭各部分的尺寸；集瑞、凝祥谁东谁西（没找到，不标）。
+ * 【画】又：两座坊座立在中台石桥的南北两头，各是两根红柱、一间、石柱脚、挂蓝匾，不撑戗木；中台四角石座上各一只铜兽（兽的样子看不清，借用安佑宫石麒麟的形）。
+ * 【推定】陆上各座的位置、开间、高矮；牌坊的柱距和高矮；穿堂楼的瓦色（画上看不清）；蕊珠宫正殿两旁的耳房没有做；十字亭各部分的尺寸；集瑞、凝祥谁东谁西（没找到，不标）。
  */
 const X = -529; // 中轴
 const T1 = { x0: -584, x1: -478, z0: 1, z1: 38.5, y: 1.8 }; // 前台（临池）
@@ -41,6 +42,8 @@ const YB = glaze('tileYellowBJ', 'glazeBlue'); // 黄心蓝边
 const YY = glaze('tileYellow', 'glazeYellow');
 const PY = glaze('tilePurpleYJ', 'glazeYellow'); // 紫心黄边
 const PG = glaze('tilePurpleGJ', 'glazeGreen'); // 紫心绿边
+const GP = glaze('tileGreenPJ', 'glazePurple'); // 绿心紫边
+const GY = glaze('tileGreenJ', 'glazeYellow'); // 绿心黄边
 
 /** 残台顶上薄薄的一层土和草：out(cos, sin) 是台边在那个方向上有多远；边沿进进出出，越往边越薄，当中鼓起二三十厘米 */
 function soilPatch(out, seed) {
@@ -191,7 +194,7 @@ function crossPavilion(b, pieces, x, z, y) {
   const [H, OV] = [4.0, 0.95]; // 檐柱高、出檐
   const o = { group: 'fhp', region: 'fuFhW' };
   const ro = { ...o, mat: 'tileYellowBJ', ridgeMat: 'glazeBlue' };
-  const gCol = pieces.geo('jz-col-unit', () => new THREE.CylinderGeometry(0.94, 1, 1, 14, 1, true).translate(0, 0.5, 0));
+  const gCol = colUnit(pieces);
   const fang = (alt) => pieces.geo(`jz-pav-fang-${alt}`, () => paintedBeam(1, 0.4, 0.2, alt === 1));
   b.at({ x, y, z, ...o }, (c) => {
     // 一整块十字形的实心：台基、柱头以上到檐底
@@ -221,13 +224,12 @@ function crossPavilion(b, pieces, x, z, y) {
             const y1 = door ? 0.1 : 0.92;
             const ph = H - 0.46 - y1;
             const leaves = Math.max(1, Math.round(w / 0.62));
-            const hq = Math.max(0.5, Math.round(ph * 4) / 4);
             const kind = door ? 0 : 1;
             if (!door) {
               e.box(w, 0.85, 0.26, { x: u, mat: 'brick', plain: true, ...o });
               e.box(w + 0.06, 0.07, 0.34, { x: u, y: 0.85, mat: 'stone', plain: true, ...o, noShadow: true });
             } else e.box(w, 0.1, 0.16, { x: u, mat: 'wood', plain: true, ...o });
-            e.add(pieces.geo(`jz-lat-${leaves}-${hq}-${kind}-1`, () => latticePanel(1, hq, leaves, kind, 1)), { x: u, y: y1, z: 0.02, sx: w, sy: ph / hq, mat: 'lattice', ...o, noShadow: true });
+            e.add(pieces.geo('jz-lat', latticePanel), { x: u, y: y1, z: 0.02, ...latticeAt(w, ph, leaves, kind, 1), mat: 'lattice', ...o, noShadow: true });
             e.box(w, ph, 0.04, { x: u, y: y1, z: -0.06, mat: 'glass', plain: true, ...o, noShadow: true });
           }
         });
@@ -237,17 +239,17 @@ function crossPavilion(b, pieces, x, z, y) {
     const y0 = 0.5 + H - 0.1;
     const D = 1.95; // 上层的半宽
     let S = null;
-    const G = (k) => pieces.geo(`fh-cross-low-${k[0]}`, () => (S ||= pavilionRoof({ sides: 4, r: (A + OV) * Math.SQRT2, topR: D * Math.SQRT2, rise: 1.25, tile: 0.3, rows: 4 }))[k]);
+    const G = (k) => pieces.geo(`fh-cross-low-${k[0]}`, () => (S ||= pavilionRoof({ sides: 4, r: (A + OV) * Math.SQRT2, topR: D * Math.SQRT2, rise: 1.25, tile: 0.4, rows: 3 }))[k]);
     const og = { y: y0, group: 'fhp-roof', region: o.region };
     c.add(G('tiles'), { ...og, mat: ro.mat });
     c.add(G('ridges'), { ...og, mat: ro.ridgeMat });
     c.add(G('soffit'), { ...og, mat: 'soffit', noShadow: true });
-    for (const ry of [0, Math.PI / 2]) roofOn(c, pieces, { w: (T + OV) * 2, d: (W + OV) * 2, rise: 1.55, shou: 1.35, tile: 0.3, rows: 5 }, { ...ro, y: y0, ry, cross: true });
+    for (const ry of [0, Math.PI / 2]) roofOn(c, pieces, { w: (T + OV) * 2, d: (W + OV) * 2, rise: 1.55, shou: 1.35, tile: 0.4, rows: 4 }, { ...ro, y: y0, ry, cross: true });
     // 上层：一段红木的方身，檐下一圈彩画；十字脊
     const yU = y0 + 2.75;
     c.box(D * 2, yU - y0 - 0.5, D * 2, { y: y0 + 0.9, mat: 'wood', plain: true, ...o });
     for (let k = 0; k < 4; k++) c.at({ ry: (k * Math.PI) / 2 }, (q) => q.add(fang(k % 2), { y: yU - 0.3, z: D + 0.04, sx: D * 2 + 0.1, mat: 'caihuaSu', ...o, noShadow: true }));
-    for (const ry of [0, Math.PI / 2]) roofOn(c, pieces, { w: (D + OV) * 2, d: (D + OV) * 2, rise: 1.9, shou: 1.25, tile: 0.3, rows: 5 }, { ...ro, y: yU, ry, cross: true });
+    for (const ry of [0, Math.PI / 2]) roofOn(c, pieces, { w: (D + OV) * 2, d: (D + OV) * 2, rise: 1.9, shou: 1.25, tile: 0.4, rows: 4 }, { ...ro, y: yU, ry, cross: true });
     c.add(baoding(pieces), { y: yU + 1.95, mat: 'gold', group: 'fhp-roof', region: o.region });
   });
 }
@@ -353,7 +355,7 @@ export const fanghu = {
     const rr = bn.rng;
     for (const [cx, cz, top, n] of [[-527, 72, PLAT.top, 9], [-568.5, 60.5, PLAT.top + 0.4, 5], [-492, 50, PLAT.top + 0.4, 5]]) {
       for (let i = 0; i < n; i++) {
-        bn.box(rr.range(0.6, 1.4), rr.range(0.3, 0.6), rr.range(0.4, 0.9), { x: cx + rr.range(-6, 6), y: top - 0.05, z: cz + rr.range(-4, 4), ry: rr.range(0, 3.14), mat: 'marbleAshlar', ...on, region: 'fuFhW' });
+        bn.box(rr.range(0.6, 1.4), rr.range(0.3, 0.6), rr.range(0.4, 0.9), { x: cx + rr.range(-6, 6), y: top - 0.05, z: cz + rr.range(-4, 4), ry: rr.range(0, 3.14), mat: 'marbleAshlar', ...on, loose: true, region: 'fuFhW' });
       }
     }
 
@@ -380,14 +382,22 @@ export const fanghu = {
 
     // ---- 陆上：前台、后台的楼阁 ----
     const houses = [
-      // 东西配楼（三间，两层另搭）、牌坊、蕊珠宫、龙王庙、船坞、三潭印月
-      [{ bays: [3.2, 3.6, 3.2], deep: [1.3, 5.0, 1.3], colH: 3.8, roof: 'xieshan', porch: 'sn', doors: [1], backDoors: [1] }, -474, -12, 's', 2, { ...YB, plinth: 0.9 }, '蕊珠宫'],
+      // 龙王庙、船坞、三潭印月（楼阁、牌坊、蕊珠宫另搭）
       ['B', -474, -32, 's', 0, { roof: 'xuanshan', plinth: 0.6 }, '龙王庙'],
       [{ bays: [3.6, 3.8, 3.6], deep: [4.2, 4.2], colH: 3.4, roof: 'xuanshan', open: true, sideWalls: false, doors: [0, 1, 2], backDoors: [] }, -470, 44, 'w', 0, { plinth: 0.2, stairs: [] }, '船坞'],
       ['D', -593, -8, 'e', 1, { plinth: 0.8 }, '三潭印月'],
     ];
     const { b } = buildCompound(pieces, { name: 'fh', seed: 4303, houses, region: 'fuFhE', phase: [0.28, 0.66] });
     const o = { group: 'fh', region: 'fuFh' };
+    // 蕊珠宫：红墙一院，正殿、东西配殿、南面小门
+    b.at({ region: 'fuFhE' }, (c) => withMats(c, RED, () => {
+      const p = { group: 'fh', out: 0.8, rows: 5, tile: 0.46, paint: 'xuan', roof: 'xieshan', doors: [1] };
+      const [x, z0, z1, w] = [-474, -20.5, 0, 13.4]; // 中线、院子北墙、南墙、半宽
+      c.at({ x, z: -15.5 }, (q) => hall(q, pieces, { ...p, bays: [3.2, 3.6, 3.2], deep: [1.3, 5.0, 1.3], colH: 3.8, porch: 'sn', backDoors: [1], lattice: 2, ...GY, plinth: 0.9, stairs: [{ side: 's', at: 0, w: 3.2 }] }));
+      for (const s of [-1, 1]) c.at({ x: x + s * 9.4, z: -5.2, ry: (-s * Math.PI) / 2 }, (q) => hall(q, pieces, { ...p, bays: [2.6, 3.0, 2.6], deep: [1.2, 3.8], colH: 3.2, porch: 's', ...YG, plinth: 0.45, stairs: [{ side: 's', at: 0, w: 2.4 }] }));
+      c.at({ x, z: z1 }, (q) => hall(q, pieces, { ...p, bays: [3.2], deep: [2.4], colH: 3.0, doors: [0], backDoors: [0], over: 0.9, ...YY, plinth: 0.3, stairs: [{ side: 's', at: 0, w: 2.4 }] }));
+      for (const [xa, za, xb, zb] of [[-w, z0, w, z0], [w, z0, w, z1], [-w, z1, -w, z0], [-w, z1, -1.8, z1], [1.8, z1, w, z1]]) yardWall(c, pieces, x + xa, za, x + xb, zb, { group: 'fhl', h: 2.6, mat: 'redwall', capMat: 'tileYellow' });
+    }));
     // 方壶胜境楼：上下各五楹，楼上宜春殿（中轴，坐北朝南）
     b.at({ y: T1.y, region: 'fuFh' }, (c) => withMats(c, RED, () => {
       twoStorey(c, pieces, X, 22, { ...o, bays: [3.6, 3.8, 4.4, 3.8, 3.6], deep: [1.5, 6.4, 1.5], colH: 4.0, lattice: 2, ...YG, plinth: 0.6, stairs: [{ side: 's', at: 0, w: 5 }] });
@@ -404,8 +414,10 @@ export const fanghu = {
     b.at({ y: T2.y, region: 'fuFh' }, (c) => withMats(c, RED, () => {
       // 哕鸾殿：楼宇（两层五间），在中轴上
       twoStorey(c, pieces, X, -9, { ...o, bays: [3.6, 3.9, 4.6, 3.9, 3.6], deep: [1.6, 6.8, 1.6], colH: 4.2, lattice: 2, ...PY, plinth: 0.8, stairs: [{ side: 's', at: 0, w: 5 }] });
-      // 东北、西北配楼：各三间，两层
-      for (const s of [-1, 1]) twoStorey(c, pieces, X + s * 25, -11, { ...o, ry: s < 0 ? Math.PI / 2 : -Math.PI / 2, bays: [3.0, 3.4, 3.0], deep: [1.2, 4.6, 1.2], colH: 3.5, lattice: 1, ...PG, plinth: 0.45, stairs: [{ side: 's', at: 0, w: 3 }] });
+      // 哕鸾殿两旁、琼华楼两旁各一对配楼：各三间，两层；后一对和琼华楼并排朝南，檐挨着檐（照画）
+      const side = { ...o, bays: [3.0, 3.4, 3.0], deep: [1.2, 4.6, 1.2], colH: 3.5, lattice: 1, plinth: 0.45, stairs: [{ side: 's', at: 0, w: 3 }] };
+      for (const s of [-1, 1]) twoStorey(c, pieces, X + s * 25, -11, { ...side, ry: s < 0 ? Math.PI / 2 : -Math.PI / 2, ...PG });
+      for (const s of [-1, 1]) twoStorey(c, pieces, X + s * 16.8, -35, { ...side, ...GP });
       // 琼华楼：五间，两层，最北
       twoStorey(c, pieces, X, -35, { ...o, bays: [3.4, 3.6, 4.0, 3.6, 3.4], deep: [1.4, 6.0, 1.4], colH: 4.0, lattice: 1, ...YB, plinth: 0.6, stairs: [{ side: 's', at: 0, w: 4 }] });
     }));

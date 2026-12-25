@@ -85,7 +85,7 @@ export function buildTerrace(pieces) {
         bb.box(STAIR_W - 0.56, RISE + 0.02, TREAD + 0.03, { y: T.top - (k + 1) * RISE - 0.02, z: (k + 0.5) * TREAD, mat: 'paving', fate: [0.08, 0.08] });
       }
       for (const side of [-1, 1]) {
-        bb.add(gStringer, { x: side * (STAIR_W / 2 - 0.02), fate: [0.0, 0.25], mat: 'stoneAshlar' });
+        bb.add(gStringer, { x: side * (STAIR_W / 2 - 0.02), fate: 'rise', mat: 'stoneAshlar' }); // 九米长的垂带是一块块石头拼的，不会整条倒在地上
         // 台阶脚下的抱鼓墩与宝瓶
         bb.box(0.9, 1.35, 0.9, { x: side * (STAIR_W / 2 - 0.02), z: run + 1.3, fate: [0.1, 0.3], mat: 'stone' });
         bb.box(1.06, 0.14, 1.06, { x: side * (STAIR_W / 2 - 0.02), y: 1.35, z: run + 1.3, fate: 'pop', mat: 'marble' });

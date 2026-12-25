@@ -72,6 +72,11 @@ export function lodSets(list, errs) {
   const sets = new Map();
   for (const [geo, count] of list) {
     const a = geo.attributes;
+    const { far } = geo.userData; // 自带远处用的几份：{ geo: [由细到粗], errs }
+    if (far) {
+      sets.set(geo, { geo: [geo, ...far.geo], errs: far.errs });
+      continue;
+    }
     // 浮雕的图集坐标（aTile）一块一个样，不能取平均；whole：点名不要精简的
     if (!geo.index || !a.normal || a.aTile || geo.userData.whole || trisOf(geo) < 40) {
       sets.set(geo, { geo: [geo], errs: [0] });

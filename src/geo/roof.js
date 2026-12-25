@@ -19,7 +19,7 @@ import { DRIP, jointSkew, rib, tileRun } from './croof.js';
  *   rafters     true = 檐底跟着屋面往里往上走、檐口竖着一排椽头（中式殿宇）；缺省是往里往下收到墙面（西洋楼）
  * 返回 { tiles, hips, ridge, soffit }，分别挂不同材质。
  */
-export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare = null, sag = 0.13, tile = 0.34, rows = 9, lip = 0.11, seed = 1, orn = 1, rafters = false, soffitIn = 1.5 }) {
+export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare = null, sag = 0.13, tile = 0.34, rows = 9, lip = 0.11, seed = 1, orn = 1, rafters = false, soffitIn = 1.5, beasts: withBeasts = true }) {
   const hw = w / 2;
   const hd = d / 2;
   const tw = topW / 2;
@@ -179,7 +179,7 @@ export function tiledRoof({ w, d, topW = 0, topD = 0, rise, curl = null, flare =
       const curve = new THREE.CatmullRomCurve3(pts);
       hipParts.push(rib(curve.getPoints(12), 1.1 * orn));
       const len = curve.getLength();
-      const beasts = Math.min(5, Math.max(2, Math.floor(len / 1.3)));
+      const beasts = withBeasts ? Math.min(5, Math.max(2, Math.floor(len / 1.3))) : 0;
       for (let k = 0; k < beasts; k++) {
         const u = (0.55 + k * 0.5) / len;
         if (u > 0.5) break;

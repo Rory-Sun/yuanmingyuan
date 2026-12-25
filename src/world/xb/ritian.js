@@ -53,7 +53,7 @@ export const ritian = {
         [{ bays: [2.8, 3.2, 2.8], deep: [1.1, 4.6, 1.1], colH: 3.3 }, -12.5, 25, 's', 1, { two: true }],
         // 瑞应宫：晏安殿（后）、和感殿（中）、仁应殿（前），南面一座小门
         [DIAN, 50, -17, 's', 2], [DIAN, 50, -3, 's', 2], [DIAN, 51.5, 13, 's', 2],
-        [{ bays: [3.4], deep: [2.4], colH: 3.0, roof: 'xuanshan', doors: [0], backDoors: [0], open: true, plinth: 0.3 }, 51.5, 27, 's', 0],
+        [{ bays: [3.4], deep: [2.4], colH: 3.0, roof: 'xuanshan', doors: [0], backDoors: [0], open: true, plinth: 0.3, zheng: true }, 51.5, 27, 's', 0], // 画上只有这座门起正脊，三座殿都是卷棚
       ],
       // 穿堂：前后楼之间
       lang: [[-12.5, -9.6, -12.5, 1.6], [18, -9.6, 18, 1.6]],

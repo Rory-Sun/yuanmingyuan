@@ -7,7 +7,7 @@ import { carvedCartouche, carvedFrieze, carvedPilaster } from '../geo/carved.js'
 import { mergeR, panel as panelR, plain as plainR } from '../geo/reliefgeo.js';
 import { dragonFish } from '../geo/dragonfish.js';
 import { interiorKit } from './interior.js';
-import { bracketRing, paintedBand, tiledRoof } from '../geo/roof.js';
+import { tiledRoof, withColor } from '../geo/roof.js';
 import { archGlassGeo, archSurroundGeo, balustrade, muntinGeo, pilasterGeo, yawOf } from './parts.js';
 import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP } from '../geo/statues.js';
 
@@ -20,6 +20,8 @@ import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP }
  *   月台正中往前凸出一块，正面的石壁上嵌一只大蚌壳，蚌壳底下是一堆叠石，水从蚌壳里涌出、淌过叠石落进池里；
  *   水池两侧的石台上，"八"字排开坐着十二生肖（两排直线，外端靠前） —— 兽首铜铸、人身石雕，盘腿坐在各自的小石座上 ——
  *   按时辰轮流喷水，正午齐喷，水都射向池心的那只高脚大水盆（文字里叫"圆形喷水塔"）；
+ *   楼顶：画上瓦顶的檐口直接坐在石檐口上（2026 年 12 月 25 日对着画放大看过，以前照中式殿搭的一圈红墙、彩画、斗栱去掉了），
+ *   正中是一道石头女儿墙和涡卷山花，端亭顶上收成一道宽脊；瓦是蓝的、脊是黄的，画是单色的，颜色是推定的；背面也有一道石头女儿墙，照《海晏堂北面》：三块匾、没有大山花；
  *   楼后是"工"字形的蓄水楼，砖石高台上砌着包锡的水池"锡海"，西洋楼各处喷泉的水都从这里来。
  *   蓄水楼不贴着正楼：它在正楼以东隔着一个小院，位置照遗址上那座土台量的（见下面蓄水楼一节的说明）。
  * 现状依据：遗址上的大蚌壳石雕、水池和两排石台，一层的部分石墙石柱，蓄水楼的三合土高台。
@@ -39,11 +41,12 @@ import { zodiacBody, zodiacHead, zodiacPose, ZODIAC, ZODIAC_MOUTH, ZODIAC_PROP }
  * 整个形体收在 wx × wz × h 的方盒子以内 —— 盛时它被条石和台面严严实实包在里面，遗址上露出来的就是它。
  */
 function moundGeo(wx, wz, h, { slope = 2, seed = 1 } = {}) {
-  const nx = Math.max(8, Math.round(wx / 0.8));
-  const nz = Math.max(8, Math.round(wz / 0.8));
+  const nx = Math.max(8, Math.round(wx / 0.45));
+  const nz = Math.max(8, Math.round(wz / 0.45));
   const g = new THREE.PlaneGeometry(wx, wz, nx, nz);
   g.rotateX(-Math.PI / 2);
   const p = g.attributes.position;
+  const col = new Float32Array(p.count * 3);
   const n2 = (x, z) => Math.sin(x * 0.61 + seed) * Math.sin(z * 0.53 + seed * 1.7) * 0.5 + Math.sin(x * 1.37 - z * 1.11 + seed * 2.3) * 0.3 + Math.sin(x * 3.1 + z * 2.7 + seed * 0.4) * 0.2;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
@@ -55,8 +58,14 @@ function moundGeo(wx, wz, h, { slope = 2, seed = 1 } = {}) {
     const side = t * t * (3 - 2 * t);
     const gully = Math.max(0, n2(x * 2.2 - 3, z * 2.2 + 5)) * (1 - side) * side * 1.6; // 坡上的冲沟
     const top = 0.84 + 0.16 * n2(x, z); // 顶面的起伏
-    p.setY(i, Math.max(0, h * side * top * (1 - gully * 0.5)));
+    const clod = n2(x * 3.3 + 2, z * 3.1 - 7) * 0.16 + n2(x * 6.1, z * 5.7 + 3) * 0.07; // 土块、塌窝
+    p.setY(i, Math.max(0, h * side * top * (1 - gully * 0.5) + clod * Math.min(1, side * 3)));
+    // 和四周的地面一个颜色：坡上是干土，顶上长了草、枯了一半
+    const grass = Math.min(1, Math.max(0, (side - 0.72) * 3.6 + n2(x * 1.9, z * 1.7) * 0.5));
+    const k = 0.92 + 0.16 * n2(x * 4.3 - 1, z * 4.9 + 2);
+    [0.46, 0.49, 0.54].forEach((a, c) => (col[i * 3 + c] = (a + ([0.4, 0.46, 0.34][c] - a) * grass) * k));
   }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
   return g;
 }
@@ -67,7 +76,7 @@ function moundGeo(wx, wz, h, { slope = 2, seed = 1 } = {}) {
  * wx 要明显比 wz 长（顶面是往中线上收的）。R 四角的圆角；lift 每层最薄多少（最厚是它的两倍）；tone 层与层成色差多少；
  * shade 每层下沿压暗到多少；batter 收分。默认值是海晏堂那座大台子的；薄墙用小一些的 R 和 lift。
  */
-export function rammedMound(wx, wz, h, { seed = 1, R = 1.9, lift = 0.3, tone: toneVar = 0.4, shade = 0.8, batter = 0.6 } = {}) {
+export function rammedMound(wx, wz, h, { seed = 1, R = 1.9, lift = 0.3, tone: toneVar = 0.4, shade = 0.8, batter = 0.6, bulge = 1 } = {}) {
   const pos = [];
   const col = [];
   const idx = [];
@@ -116,7 +125,7 @@ export function rammedMound(wx, wz, h, { seed = 1, R = 1.9, lift = 0.3, tone: to
     const f = k / N;
     const gully = Math.max(0, n1(sd * 0.36, 3.0) - 0.22) * 1.5 * f * f; // 雨水从顶上冲下来的沟，越往上越深
     const slump = Math.max(0, n1(sd * 0.11, 11.0) - 0.3) * 1.2 * f; // 成片剥落的地方
-    return Math.min(R - 0.25, 0.08 + batter * f ** 1.6 + 0.1 * n1(sd * 0.5, k * 0.9) + 0.06 * n1(sd * 2.3, k * 3.1) + gully + slump + hash(k) * 0.1);
+    return Math.min(R - 0.25, 0.08 + batter * f ** 1.6 + (0.1 * n1(sd * 0.5, k * 0.9) + 0.06 * n1(sd * 2.3, k * 3.1) + hash(k) * 0.1) * bulge + gully * (1.6 - 0.6 * bulge) + slump * (2 - bulge));
   };
   const ring = (y, insetOf, c) => {
     const b0 = pos.length / 3;
@@ -141,7 +150,7 @@ export function rammedMound(wx, wz, h, { seed = 1, R = 1.9, lift = 0.3, tone: to
     const y0 = (i) => lifts[k] + wave(i, k);
     const y1 = last ? topY : (i) => lifts[k + 1] + wave(i, k + 1);
     const tone = 0.94 - toneVar / 2 + toneVar * hash(k + 40); // 每一层土的成色不一样
-    const groove = (0.03 + 0.07 * hash(k + 90)) * Math.min(1, lift / 0.3); // 层缝有深有浅，有的几乎看不出
+    const groove = (0.03 + 0.07 * hash(k + 90)) * Math.min(1, lift / 0.3) * bulge; // 层缝有深有浅，有的几乎看不出
     const streak = (i) => 0.9 + 0.12 * n1(base[i].s * 0.9, 5.0); // 顺着墙面往下淌的水痕
     const cTop = (i) => [tone * 1.04 * streak(i), tone * 1.02 * streak(i), tone * 0.97 * streak(i)];
     const cBot = (i) => [tone * shade * streak(i), tone * (shade - 0.02) * streak(i), tone * (shade - 0.06) * streak(i)];
@@ -153,7 +162,7 @@ export function rammedMound(wx, wz, h, { seed = 1, R = 1.9, lift = 0.3, tone: to
     if (!last) {
       const dust = [0.6, 0.58, 0.53];
       const c = ring(y1, (i) => insetAt(i, k) + 0.015, dust);
-      const d = ring(y1, (i) => insetAt(i, k + 1) + 0.03 + 0.07 * hash(k + 91), dust);
+      const d = ring(y1, (i) => insetAt(i, k + 1) + (0.03 + 0.07 * hash(k + 91)) * bulge, dust);
       strip(c, d);
     }
   }
@@ -286,10 +295,19 @@ export function buildHaiyantang(pieces, scene, materials) {
       [0.1, 0.95], [0.16, 1.02], [0.3, 1.14], [0.42, 1.22], [0.42, 1.33], [0.5, 1.4], [0.5, ENT], [0, ENT],
     ];
     b.add(G('hyt-entab', () => sweep(ENT_PROFILE, OUT, { closed: true })), { y: F1 + F2, mat: 'marble', group: 'hyt-wall', fate: 'rise', order: 0.95 });
+    // 檐壁：一排牛腿托着挑檐，牛腿之间凹进去、颜色深（两张铜版画上都是这样）
+    const gCorbel = G('hyt-corbel', () => {
+      const g = extrudeOutline([[0, 0.5], [0, 0], [0.07, 0], [0.13, 0.05], [0.12, 0.13], [0.09, 0.2], [0.12, 0.28], [0.22, 0.34], [0.3, 0.4], [0.3, 0.5]].reverse(), 0.24, { bevel: 0.02 });
+      return g.rotateY(-Math.PI / 2);
+    });
+    const FRIEZE = new THREE.Color(0.5, 0.48, 0.45);
     for (let i = 0; i < N; i++) {
-      along(i, F1 + F2 + 0.44, (bb, len) =>
-        bb.add(G(`hyt-frieze-${len.toFixed(2)}`, () => carvedFrieze(len - 0.12, 0.46)), { x: 0.06, z: 0.045, mat: 'marbleRelief', group: 'hyt-wall', fate: 'rise', order: 0.96 }),
-      );
+      along(i, F1 + F2 + 0.44, (bb, len) => {
+        const o = { group: 'hyt-wall', fate: 'rise', order: 0.96 };
+        bb.box(len - 0.04, 0.46, 0.02, { x: len / 2, z: 0.045, mat: 'marble', plain: true, tint: FRIEZE, noShadow: true, ...o });
+        const n = Math.max(1, Math.round((len - 0.5) / 1.25));
+        for (let k = 0; k <= n; k++) bb.add(gCorbel, { x: 0.25 + ((len - 0.5) * k) / n, y: 0.01, z: 0.04, mat: 'marble', noShadow: true, ...o });
+      });
     }
 
     // 壁柱：一层是粗壮的石墩（今天只有零星几根还立着），二层是刻着垂饰的壁柱
@@ -377,7 +395,7 @@ export function buildHaiyantang(pieces, scene, materials) {
     for (const s of [-1, 1]) {
       const xa = s * (CWH + 0.3);
       const xb = s * (xe - 0.3);
-      b.box(Math.abs(xb - xa), 0.3, 1.9, { x: (xa + xb) / 2, y: F1 - 0.3, z: HD + 0.95, mat: 'stone', group: 'hyt-base', fate: [0.2, 0.3] });
+      b.box(Math.abs(xb - xa), 0.3, 1.9, { x: (xa + xb) / 2, y: F1 - 0.3, z: HD + 0.95, mat: 'stone', group: 'hyt-base', fate: 'rise' }); // 底下的墩子都塌了，十米长的廊板不会还架在半空，也不会整条躺在地上
       balustrade(b, [[Math.min(xa, xb), HD + 1.7], [Math.max(xa, xb), HD + 1.7]], { y: F1, bay: 2.2, lod: true, group: 'hyt-top', fate: [0, 0.03] });
     }
 
@@ -476,70 +494,106 @@ export function buildHaiyantang(pieces, scene, materials) {
       I.throne(b, { x: x0 - 2.6, y: F1, z: 0, ry: -Math.PI / 2, cushion: LOTUS });
     }
     // =====================================================================  屋顶
+    // 照铜版画《海晏堂西面》《海晏堂北面》：瓦顶的檐口直接坐在石檐口上，当中没有墙；两翼前沿没有栏杆；正中前面立一道石头女儿墙，瓦顶从它后面露出一截
     const roofY = TOP;
-    // 女儿墙栏杆：两翼与背面的平顶
+    const EAVE = roofY + 0.17; // 檐口高：檐底正好搁在石檐口上
     b.box(W - 0.6, 0.22, H.d - 0.6, { y: roofY - 0.2, mat: 'stone', group: 'hyt-roof', fate: 'rise' });
-    for (const s of [-1, 1]) {
-      balustrade(b, [[s > 0 ? CWH + 0.4 : -xe + 0.4, HD - 0.4], [s > 0 ? xe - 0.4 : -CWH - 0.4, HD - 0.4]], { y: roofY, bay: 2.3, lod: true, group: 'hyt-roof', fate: [0, 0.02] });
-    }
-    balustrade(b, [[-xe + 0.4, -HD + 0.4], [xe - 0.4, -HD + 0.4]], { y: roofY, bay: 2.5, lod: true, group: 'hyt-roof', fate: [0, 0.02] });
-    // 两翼后半的坡顶（蓝琉璃）
-    const wingRoof = tiledRoof({ w: xe - CWH + 1.2, d: H.d - 3.2, topW: xe - CWH - 4.4, topD: 0, rise: 2.0, tile: 0.5, rows: 4, seed: 21 });
-    const gWingT = G('hyt-wing-tiles', () => wingRoof.tiles);
-    const gWingH = G('hyt-wing-hips', () => wingRoof.hips);
-    const gWingR = G('hyt-wing-ridge', () => wingRoof.ridge);
-    const gWingS = G('hyt-wing-soffit', () => wingRoof.soffit);
-    for (const s of [-1, 1]) {
-      b.at({ x: s * ((CWH + xe) / 2), y: roofY + 0.5, z: -0.9, group: 'hyt-roof' }, (bb) => {
-        bb.box(xe - CWH - 0.6, 0.5, H.d - 5, { y: -0.5, mat: 'wood', fate: 'rise' });
-        bb.add(gWingS, { mat: 'soffit', fate: 'rise' });
-        bb.add(gWingT, { mat: 'tileBlue', fate: 'rise', order: 0.8 });
-        bb.add(gWingH, { mat: 'glazeYellow', fate: 'rise', order: 0.9 });
-        if (wingRoof.ridge) bb.add(gWingR, { mat: 'glazeYellow', fate: 'rise', order: 1 });
-      });
-    }
-    // 端亭：再起一层矮墙，上覆庑殿顶
-    const endRoof = tiledRoof({ w: H.d + 2.6 + 2.4, d: EW + 2.6, topW: H.d + 2.6 - 6.4, topD: 0, rise: 3.0, tile: 0.48, rows: 5, seed: 23, soffitIn: 1.7 });
-    const QT = Math.PI / 2; // 屋脊顺着进深
-    const gEndT = G('hyt-end-tiles', () => endRoof.tiles);
-    const gEndH = G('hyt-end-hips', () => endRoof.hips);
-    const gEndS = G('hyt-end-soffit', () => endRoof.soffit);
+    const roof = (name, spec, at, rows) => {
+      let R = null;
+      const RR = () => (R ||= tiledRoof({ soffitIn: 1.3, ...spec }));
+      const o = { ...at, group: 'hyt-roof', fate: 'rise' };
+      for (const [k, mat, order] of rows) b.add(G(`hyt-${name}-${k}`, () => RR()[k]), { ...o, mat, order, ...(k === 'soffit' ? { tint: new THREE.Color(1.3, 1.3, 1.32) } : {}) });
+    };
+    const LAY = [['soffit', 'stone', 0], ['tiles', 'tileBlue', 0.1], ['hips', 'glazeYellow', 0.5]];
+    const ridge = (name, w, d, at) => b.add(G(`hyt-${name}-ridge`, () => withColor(new THREE.BoxGeometry(w, 0.42, d).toNonIndexed())), { ...at, mat: 'glazeYellow', group: 'hyt-roof', fate: 'rise', order: 1 });
+    // 两翼：前后两坡（蓝琉璃），瓦垄一直铺到两头，伸进端亭和正中的屋顶底下
+    const [wx0, wx1] = [4.0, 20.5];
+    for (const s of [-1, 1]) roof('wing', { w: wx1 - wx0, d: H.d + 0.92, topW: wx1 - wx0 - 0.4, rise: 2.5, curl: 0, flare: 0, tile: 0.44, rows: 5, seed: 21 }, { x: (s * (wx0 + wx1)) / 2, y: EAVE - 0.02 }, LAY.slice(0, 2));
+    for (const s of [-1, 1]) ridge('wing', 15, 0.34, { x: s * 11.4, y: EAVE + 2.58 });
+    // 端亭：四坡，顶上收成一道宽脊，脊的两头各一组贝壳涡卷，四条垂脊的半腰各立一个石墩、墩上一件雕饰（画上看不清是什么，用石瓶代替）
     const endD = H.d + 2.6;
-    for (const s of [-1, 1]) {
-      b.at({ x: s * (W / 2 - EW / 2), y: roofY, z: (EZ - HD) / 2, group: 'hyt-roof' }, (bb) => {
-        bb.box(EW - 0.5, 1.5, endD - 0.5, { mat: 'wood', fate: 'rise' });
-        bb.add(G('hyt-end-band', () => paintedBand(EW - 0.46, endD - 0.46, 0.42, 3.0)), { y: 1.05, mat: 'caihua', fate: 'rise', order: 0.5 });
-        bb.box(EW - 0.6, 0.9, endD - 0.6, { y: 1.5, mat: 'wood', fate: 'rise' }); // 斗栱背后的垫拱板，顶到檐底
-        bracketRing(bb, G, (EW - 0.5) / 2, (endD - 0.5) / 2, 1.47, 5, 11);
-        bb.add(gEndS, { y: 1.85, ry: QT, mat: 'soffit', fate: 'rise' });
-        bb.add(gEndT, { y: 1.85, ry: QT, mat: 'tileBlue', fate: 'rise', order: 0.8 });
-        bb.add(gEndH, { y: 1.85, ry: QT, mat: 'glazeYellow', fate: 'rise', order: 0.9 });
-        if (endRoof.ridge) bb.add(G('hyt-end-ridge', () => endRoof.ridge), { y: 1.85, ry: QT, mat: 'glazeYellow', fate: 'rise', order: 1 });
-      });
-    }
-    // 正中：矮墙之上一座重檐的方顶，正面是巴洛克式的山花
-    const midRoof = tiledRoof({ w: H.d + 2.2 + 2.6, d: CWH * 2 + 3.0, topW: H.d + 2.2 - 8.6, topD: 0, rise: 3.8, tile: 0.46, rows: 6, seed: 25, soffitIn: 1.9 });
-    const midD = H.d + 2.2;
-    b.at({ y: roofY, z: (CZ - HD) / 2, group: 'hyt-roof' }, (bb) => {
-      bb.box(CWH * 2 - 0.5, 2.0, midD - 0.5, { mat: 'wood', fate: 'rise' });
-      bb.add(G('hyt-mid-band', () => paintedBand(CWH * 2 - 0.46, midD - 0.46, 0.44, 3.2)), { y: 1.5, mat: 'caihua', fate: 'rise', order: 0.5 });
-      bb.box(CWH * 2 - 0.6, 0.85, midD - 0.6, { y: 2.0, mat: 'wood', fate: 'rise' });
-      bracketRing(bb, G, CWH - 0.25, midD / 2 - 0.25, 1.95, 9, 11);
-      bb.add(G('hyt-mid-soffit', () => midRoof.soffit), { y: 2.35, ry: QT, mat: 'soffit', fate: 'rise' });
-      bb.add(G('hyt-mid-tiles', () => midRoof.tiles), { y: 2.35, ry: QT, mat: 'tileBlue', fate: 'rise', order: 0.8 });
-      bb.add(G('hyt-mid-hips', () => midRoof.hips), { y: 2.35, ry: QT, mat: 'glazeYellow', fate: 'rise', order: 0.9 });
-      if (midRoof.ridge) bb.add(G('hyt-mid-ridge', () => midRoof.ridge), { y: 2.35, ry: QT, mat: 'glazeYellow', fate: 'rise', order: 1 });
+    const [ew, ed, er, erun] = [EW + 1.4, endD + 1.4, 2.7, 3.1]; // 檐口外包宽、深，屋面高，四面收进多少
+    const gCrown = G('hyt-crown', () => {
+      const curlUp = extrudeOutline([[0, 0], [0.62, 0], [0.86, 0.12], [1.0, 0.34], [0.96, 0.58], [0.8, 0.66], [0.66, 0.58], [0.66, 0.44], [0.78, 0.4], [0.8, 0.5], [0.86, 0.4], [0.78, 0.26], [0.58, 0.2], [0.3, 0.3], [0, 0.34]], 0.24, { bevel: 0.03 });
+      return merge([xf(shellFan(0.5, 0.24, 7), { y: 0.36 }), xf(extrudeOutline([[-0.34, 0], [0.34, 0], [0.26, 0.4], [-0.26, 0.4]], 0.3, { bevel: 0.03 }), {}), curlUp, mirrorX(curlUp)]);
     });
-    // 山花：正门上方破檐而出的石雕，中间一枚雕花的徽章
-    const gGable = G('hyt-gable', () => {
-      const pts = [[-3.4, 0], [3.4, 0], [3.4, 0.7], [2.6, 0.9], [2.2, 1.9], [1.4, 2.5], [0.9, 3.5], [0, 3.9], [-0.9, 3.5], [-1.4, 2.5], [-2.2, 1.9], [-2.6, 0.9], [-3.4, 0.7]];
-      return extrudeOutline(pts, 0.5, { bevel: 0.05 });
-    });
-    b.add(gGable, { y: roofY, z: CZ + 0.05, group: 'hyt-top', fate: 'pop' });
-    b.add(G('hyt-gable-cart', () => carvedCartouche(1.9)), { y: roofY + 0.7, z: CZ + 0.32, mat: 'marbleRelief', group: 'hyt-top', fate: 'pop' });
     const gUrn = G('urn-l', () => urn(1.05, 0.34));
-    for (const x of [-3.0, 3.0]) b.add(gUrn, { x, y: roofY + 0.9, z: CZ + 0.05, group: 'hyt-top', fate: 'pop' });
-    b.add(gUrn, { y: roofY + 3.9, z: CZ + 0.05, group: 'hyt-top', fate: 'pop' });
+    const top = { mat: 'marble', group: 'hyt-top', fate: 'pop' };
+    const post = G('hyt-roof-post', () => merge([xf(new THREE.BoxGeometry(0.5, 0.9, 0.5), { y: 0.05 }), xf(pierCap(0.5, 0.5, 0.16, 0.07), { y: 0.5 })]));
+    for (const s of [-1, 1]) {
+      const cx = s * (W / 2 - EW / 2);
+      const cz = (EZ - HD) / 2;
+      roof('end', { w: ed, d: ew, topW: ed - erun * 2, topD: ew - erun * 2, rise: er, tile: 0.44, rows: 6, seed: 23, beasts: false }, { x: cx, y: EAVE, z: cz, ry: Math.PI / 2 }, LAY);
+      // 宽脊：中间鼓起一道圆脊筒，两边往下收，不是一块平板
+      b.add(G('hyt-end-ridge', () => {
+        const h = (ew - erun * 2 + 0.24) / 2;
+        const roll = Array.from({ length: 9 }, (_, i) => [Math.cos((i / 8) * Math.PI) * 0.24, 0.24 + Math.sin((i / 8) * Math.PI) * 0.2]);
+        return withColor(extrudeOutline([[-h, -0.21], [h, -0.21], [h, 0.02], [h - 0.14, 0.1], [0.32, 0.2], ...roll, [-0.32, 0.2], [0.14 - h, 0.1], [-h, 0.02]], ed - erun * 2 + 0.24));
+      }), { x: cx, y: EAVE + er + 0.13, z: cz, mat: 'glazeYellow', group: 'hyt-roof', fate: 'rise', order: 1 });
+      for (const t of [-1, 1]) {
+        b.add(gCrown, { ...top, x: cx, y: EAVE + er + 0.32, z: cz + t * (ed / 2 - erun - 0.1), ry: t > 0 ? 0 : Math.PI });
+        for (const q of [-1, 1]) {
+          const at = { x: cx + q * (ew / 2 - 1.1), z: cz + t * (ed / 2 - 1.1) };
+          b.add(post, { ...top, ...at, y: EAVE + 0.62 });
+          b.add(gUrn, { ...top, ...at, y: EAVE + 1.28, s: 0.72 });
+        }
+      }
+    }
+    // 正中：前后两坡，正脊顺着面阔，比两翼高，脊的两头各立一只小瓶
+    const midZ = [-HD + 0.5, CZ - 0.5];
+    const mw = CWH * 2 - 3.6;
+    roof('mid', { w: CWH * 2 - 0.5, d: midZ[1] - midZ[0], topW: mw, rise: 4.2, curl: 0, flare: 0, tile: 0.46, rows: 7, seed: 25, beasts: false }, { y: EAVE, z: (midZ[0] + midZ[1]) / 2 }, LAY);
+    ridge('mid', mw + 0.3, 0.36, { y: EAVE + 4.3, z: (midZ[0] + midZ[1]) / 2 });
+    for (const s of [-1, 1]) {
+      b.add(post, { ...top, x: (s * mw) / 2, y: EAVE + 4.2, z: (midZ[0] + midZ[1]) / 2, sy: 0.8 });
+      b.add(gUrn, { ...top, x: (s * mw) / 2, y: EAVE + 4.72, z: (midZ[0] + midZ[1]) / 2, s: 0.6 });
+    }
+    // 正中的石头女儿墙：四个雕花的石墩、墩上各一只瓶；墩与墩之间一块花边匾、两旁两块小匾（画上画成深色，像盲窗），上头一道小弧额；
+    // 当中是涡卷山花，嵌一只上小下大的大雕花匾。背面也有一道，当中没有大山花，三块匾、三道小弧额（《海晏堂北面》右边画着）
+    for (const back of [false, true]) b.at({ y: roofY, z: back ? -HD : CZ, ry: back ? Math.PI : 0, ...top }, (c) => {
+      const HA = 1.2;
+      const wall = 0.44;
+      c.box(CWH * 2 - 0.3, HA, wall, { z: -0.2 });
+      if (back) c.box(CWH * 2 - 0.1, 0.62, 0.66, { z: 0.2, plain: true }); // 墙脚一道石台，把两翼伸进来的檐口挡住
+      c.add(G('hyt-attic-cap', () => pierCap(CWH * 2 - 0.3, wall, 0.24, 0.13)), { y: HA, z: -0.2 });
+      const gCart = G('hyt-attic-cart', () => carvedCartouche(0.72));
+      for (const x of back ? [-5.15, -1.72, 1.72, 5.15] : [-5.15, -2.35, 2.35, 5.15]) {
+        c.box(0.92, HA, 0.72, { x, z: -0.12 });
+        c.add(G('hyt-attic-post', () => pierCap(0.92, 0.72, 0.26, 0.15)), { x, y: HA, z: -0.12 });
+        c.add(gCart, { x, y: 0.2, z: 0.24, mat: 'marbleRelief' });
+        c.add(gUrn, { x, y: HA + 0.26, z: -0.12 });
+      }
+      // 花边匾：外框是一圈石线脚，里头凹进去、颜色深
+      const lobe = (w, h) => [[-w, -h * 0.7], [-w * 0.72, -h], [-w * 0.3, -h], [0, -h * 0.72], [w * 0.3, -h], [w * 0.72, -h], [w, -h * 0.7], [w, h * 0.5], [w * 0.74, h * 0.62], [w * 0.56, h], [-w * 0.56, h], [-w * 0.74, h * 0.62], [-w, h * 0.5]];
+      const oct = (w, h) => [[-w, -h * 0.7], [-w * 0.55, -h], [w * 0.55, -h], [w, -h * 0.7], [w, h * 0.7], [w * 0.55, h], [-w * 0.55, h], [-w, h * 0.7]];
+      const frame = (f, w, h, t) => merge([extrudeOutline(f(w + t, h + t), 0.12, { bevel: 0.02, holes: [f(w, h).reverse()] })]);
+      const gBig = G('hyt-attic-frame', () => frame(lobe, 0.46, 0.4, 0.08));
+      const gBigIn = G('hyt-attic-panel', () => extrudeOutline(lobe(0.47, 0.41), 0.04));
+      const gSm = G('hyt-attic-frame-s', () => frame(oct, 0.12, 0.29, 0.06));
+      const gSmIn = G('hyt-attic-panel-s', () => extrudeOutline(oct(0.13, 0.3), 0.04));
+      const dark = new THREE.Color(0.34, 0.33, 0.32);
+      const brow = G('hyt-attic-brow', () => {
+        const arc = (r, k) => Array.from({ length: 13 }, (_, i) => [-Math.cos((i / 12) * Math.PI) * r, Math.sin((i / 12) * Math.PI) * k]);
+        return merge([extrudeOutline([...arc(0.78, 0.44), ...arc(0.6, 0.28).reverse()], 0.5, { bevel: 0.03 }), extrudeOutline(arc(0.62, 0.3), 0.4), xf(shellFan(0.24, 0.12, 5), { y: 0.42, z: 0.05 })]);
+      });
+      for (const x of back ? [-3.43, 0, 3.43] : [-3.75, 3.75]) {
+        c.add(gBig, { x, y: 0.62, z: 0.05 });
+        c.add(gBigIn, { x, y: 0.62, z: 0.02, tint: dark });
+        for (const q of [-1, 1]) {
+          c.add(gSm, { x: x + q * 0.72, y: 0.62, z: 0.05 });
+          c.add(gSmIn, { x: x + q * 0.72, y: 0.62, z: 0.02, tint: dark });
+        }
+        c.add(brow, { x, y: HA + 0.22, z: -0.2 });
+      }
+      if (back) return;
+      // 涡卷山花
+      const curve = (pts, n) => new THREE.SplineCurve(pts.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(n).map((v) => [v.x, v.y]);
+      const half = [[1.9, 0], ...curve([[1.9, 1.3], [1.82, 1.56], [1.62, 1.68], [1.42, 1.62], [1.33, 1.46]], 9), ...curve([[1.3, 1.46], [1.16, 1.66], [1.02, 2.0], [0.84, 2.42], [0.62, 2.7], [0.36, 2.8]], 12)];
+      const whole = (d) => [...half.map(([x, y]) => [x - d, y ? y - d : 0]), ...half.map(([x, y]) => [-(x - d), y ? y - d : 0]).reverse()];
+      c.add(G('hyt-gable', () => merge([extrudeOutline(whole(0), 0.46, { bevel: 0.03 }), xf(extrudeOutline([...half, ...half.map(([x, y]) => [-x, y]).reverse(), ...whole(0.16).reverse()], 0.2, { bevel: 0.03 }), { z: 0.3 })])), { z: -0.14 });
+      c.add(G('hyt-gable-cart', () => carvedCartouche(1.55)), { y: 0.35, z: 0.1, sy: 1.18, mat: 'marbleRelief' });
+      c.add(gCrown, { y: 2.74, z: -0.1, s: 0.8 });
+    });
 
     // =====================================================================  楼前：月台、弧形的大台阶、蚌壳、十二生肖、水池
     const front = { mat: 'marble', group: 'hyt-front' };
@@ -578,8 +632,8 @@ export function buildHaiyantang(pieces, scene, materials) {
       return g;
     };
 
-    // 月台：石壁围着的夯土高台（石壁今天还在，台面的石板没了）
-    const core = new THREE.Mesh(moundGeo(PZB - PZ0 - 1.2, PHW * 2 - 1.2, F1 - 0.5, { slope: 1.6, seed: 3.1 }), materials.earth);
+    // 月台：石壁围着的夯土高台（石壁今天还在，台面的石板没了，土也塌矮了，只比残墙冒出一点）
+    const core = new THREE.Mesh(moundGeo(PZB - PZ0 - 1.2, PHW * 2 - 1.2, Math.min(3.2, F1 - 0.5), { slope: 3.4, seed: 3.1 }), materials.rammed);
     const cc = toWorld(0, (PZ0 + PZB) / 2);
     core.position.set(cc[0], 0, cc[1]);
     core.castShadow = core.receiveShadow = true;
@@ -620,7 +674,7 @@ export function buildHaiyantang(pieces, scene, materials) {
         const v = Math.sin(i * 127.1 + 31.7) * 43758.5453;
         return v - Math.floor(v);
       };
-      const tint = new THREE.Color(0.4, 0.4, 0.37);
+      const tint = new THREE.Color(0.66, 0.64, 0.58);
       // 石山的外形：贴着石壁的半个椭圆，正中最高（到蚌壳的底）；两边被两排石台的里端夹住，往前堆进水里
       const HALF = 2.5;
       const DEPTH = 3.0;
@@ -1321,7 +1375,9 @@ export function buildHaiyantang(pieces, scene, materials) {
     const resOutline = [[-BHW, RE1], [-BHW, RE0], [-SHW, RE0], [-SHW, RW1], [-BHW, RW1], [-BHW, RW0], [BHW, RW0], [BHW, RW1], [SHW, RW1], [SHW, RE0], [BHW, RE0], [BHW, RE1]];
     b.add(G('res-deck', () => prism(resOutline.map(([x, z]) => [x * 0.985, z + (z > (RW0 + RE1) / 2 ? -0.15 : 0.15)]), 0.3)), { y: TH - 0.3, mat: 'paving', group: 'hyt-tank', fate: 'rise', order: 0.95 });
     // 台子里面是三合土夯的实心。今天外包的砖石被拆走，锡海底下的那一段土台还在（实测高约 6.3 米），顶上后来铺了草
-    const mound = new THREE.Mesh(rammedMound(RW1 - RE0 - 0.8, 10.2, 6.3, { seed: 2.9 }), materials.rammed);
+    const mound = new THREE.Mesh(rammedMound(RW1 - RE0 - 0.8, 10.2, 6.3, { seed: 2.9, bulge: 0.4 }), materials.rammed);
+    // 今天土台脚下一圈塌下来的土，长了草（推定的；复原时没有）
+    b.add(G('res-talus', () => moundGeo(17, RW1 - RE0 + 6, 1.9, { slope: 4.4, seed: 5.3 })), { y: -0.06, z: (RW1 + RE0) / 2, mat: 'rammed', group: 'hyt-tank', fate: 'rubble', lean: 1e-6 });
     const mc = toWorld(0, (RW1 + RE0) / 2);
     mound.position.set(mc[0], 0, mc[1]);
     mound.castShadow = mound.receiveShadow = true;

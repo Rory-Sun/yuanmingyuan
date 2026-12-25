@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pavilionRoof } from '../../geo/croof.js';
+import { extrudeOutline, merge } from '../../geo/kit.js';
 import { Builder } from '../pieces.js';
-import { buildCompound, houseRect, polyPavilion, flatBridge, twoStorey, polyRoofGeometry, SKIRT_TOP } from '../jz/compound.js';
+import { buildCompound, houseRect, polyPavilion, flatBridge, twoStorey } from '../jz/compound.js';
 import { hall } from '../jz/hall.js';
 import { taihuStone } from '../jz/jiuzhou.js';
 import { CY_THEN, CY_BOTH, CY_PINES } from './yards.js';
@@ -285,8 +288,25 @@ function glazedPagoda(c, pieces, { group }) {
     g.deleteAttribute('uv');
     return g;
   });
-  const skirt = (n) => pieces.geo(`jz-polyskirt-${n}`, () => polyRoofGeometry(n, SKIRT_TOP));
-  const top = (n) => pieces.geo(`jz-polyroof2-${n}`, () => polyRoofGeometry(n, 0));
+  // 一层一圈的瓦檐：和亭子的屋面同一套瓦垄，各层大小不同，一层一份。脊并进瓦面里（uv 落在 -1：着色器不在脊上画瓦缝）
+  const eave = (i, n, R, topR, rise) => {
+    let T = null;
+    const make = () => {
+      if (T) return T;
+      T = pavilionRoof({ sides: n, r: R, topR, rise, tile: n === 4 ? 0.24 : 0.19, rows: topR ? 3 : 6, lip: 0.06, seed: 40 + i });
+      if (!T.ridges) return T;
+      const m = T.ridges.attributes.position.count;
+      T.ridges.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: m * 2 }, (_, k) => (k % 2 ? -1 : 0)), 2));
+      T.tiles = mergeGeometries([T.tiles, T.ridges], false);
+      return T;
+    };
+    return [pieces.geo(`cy-pagoda-eave-${i}`, () => make().tiles), pieces.geo(`cy-pagoda-soffit-${i}`, () => make().soffit)];
+  };
+  const roof = (i, n, R, topR, rise, y0) => {
+    const [t, s] = eave(i, n, R, topR, rise);
+    c.add(t, { y: y0, mat: 'tileYellow', ...ro });
+    c.add(s, { y: y0, mat: 'soffit', ...ro, noShadow: true });
+  };
   // 须弥座
   c.box(7.8, 0.5, 7.8, { mat: 'marble', ...o, plain: true });
   c.box(7.0, 0.7, 7.0, { y: 0.5, mat: 'marble', ...o, plain: true });
@@ -303,6 +323,13 @@ function glazedPagoda(c, pieces, { group }) {
     [16, 1.4, 0.85, 'paintPurple', 0.55],
     [16, 1.1, 0.85, 'paintGreen', 0.5],
   ];
+  const niche = pieces.geo('cy-pagoda-niche', () => {
+    const arch = (w, h) => [[-w, -h], [w, -h], ...Array.from({ length: 7 }, (_, k) => [Math.cos((k / 6) * Math.PI) * w, h * 0.45 + Math.sin((k / 6) * Math.PI) * w])];
+    const ring = extrudeOutline(arch(0.14, 0.2), 0.05, { holes: [arch(0.1, 0.16).reverse()] });
+    const body = extrudeOutline([[-0.08, -0.15], [0.08, -0.15], [0.07, -0.08], [0.045, 0.0], [-0.045, 0.0], [-0.07, -0.08]], 0.04);
+    const head = new THREE.SphereGeometry(0.036, 6, 4).translate(0, 0.045, 0.005);
+    return merge([ring, body, head]);
+  });
   tiers.forEach(([n, r, h, mat, ov], i) => {
     c.add(prism(n), { y, sx: r, sy: h, sz: r, mat, ...o });
     // 每面一个佛龛（暗色）带黄框
@@ -314,6 +341,23 @@ function glazedPagoda(c, pieces, { group }) {
         c.at({ x: Math.cos(a) * d, z: Math.sin(a) * d, ry: Math.PI / 2 - a }, (q) => {
           q.box(fw + 0.16, h * 0.62 + 0.16, 0.06, { y: y + h * 0.18 - 0.08, mat: 'paintYellow', ...o, plain: true, noShadow: true });
           q.box(fw, h * 0.62, 0.08, { y: y + h * 0.18, mat: 'paintPurple', ...o, plain: true, noShadow: true });
+          // 塔身一排排拱券形的黄琉璃小龛，里头坐一尊小佛（有几行几列、龛的样子都是推定的）
+          const nx = Math.max(2, Math.round(fw / 0.36));
+          const ny = Math.round((h * 0.62) / 0.5);
+          for (let u = 0; u < nx; u++) for (let v = 0; v < ny; v++) q.add(niche, { x: ((u + 0.5) / nx - 0.5) * fw, y: y + h * 0.18 + ((v + 0.5) / ny) * h * 0.62, z: 0.04, sx: Math.min(1, fw / nx / 0.36), mat: 'paintYellow', ...o, noShadow: true });
+        });
+      }
+    }
+    // 矮的几层：绕塔一圈佛龛（推定的）
+    if (h < 2) {
+      const fw = 2 * r * Math.sin(Math.PI / n);
+      const s = Math.min(1.4, (h - 0.32) / 0.56);
+      const m = Math.max(1, Math.floor(fw / (0.4 * s)));
+      for (let k = 0; k < n; k++) {
+        const a = Math.PI / 2 + (k / n) * Math.PI * 2;
+        const d = r * Math.cos(Math.PI / n);
+        c.at({ x: Math.cos(a) * d, z: Math.sin(a) * d, ry: Math.PI / 2 - a }, (q) => {
+          for (let u = 0; u < m; u++) q.add(niche, { x: ((u + 0.5) / m - 0.5) * fw * 0.94, y: y + (h - 0.32) / 2 - 0.03, s, mat: mat === 'paintYellow' ? 'paintGreen' : 'paintYellow', ...o, noShadow: true });
         });
       }
     }
@@ -329,7 +373,7 @@ function glazedPagoda(c, pieces, { group }) {
     if (i === tiers.length - 1) {
       // 顶上攒尖，宝顶
       const rh = R * 0.95;
-      c.add(top(n), { y, sx: R, sy: rh, sz: R, mat: 'tileYellow', ...ro });
+      roof(i, n, R, 0, rh, y);
       y += rh;
       const ball = pieces.geo('cy-ball', () => new THREE.SphereGeometry(0.5, 12, 9));
       const cone = pieces.geo('cy-cone', () => new THREE.ConeGeometry(0.5, 1, 12).translate(0, 0.5, 0));
@@ -339,8 +383,8 @@ function glazedPagoda(c, pieces, { group }) {
       c.add(ball, { y: y + 3.0, sx: 0.5, sy: 0.6, sz: 0.5, mat: 'gold', ...ro, noShadow: true });
       return;
     }
-    const hs = R * (1 - SKIRT_TOP) * Math.cos(Math.PI / n) * 0.55;
-    c.add(skirt(n), { y: y - 0.05, sx: R, sy: hs, sz: R, mat: 'tileYellow', ...ro });
+    const hs = R * 0.43 * Math.cos(Math.PI / n) * 0.55; // 檐的坡高
+    roof(i, n, R, tiers[i + 1][1] - 0.03, hs, y - 0.05); // 瓦面一直铺到上一层塔身的墙根
     y += hs - 0.1;
   });
 }

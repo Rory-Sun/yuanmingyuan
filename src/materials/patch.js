@@ -4,6 +4,42 @@ import { RELIEF_GRAD_K, RELIEF_SIZE } from './relief.js';
 
 export { shared };
 
+/**
+ * 旧条石：遗址上的石块不是刀切出来的盒子 —— 棱磨圆了，崩掉几个角，面也不平。u 是单位方块上的点（见 pieces.js 的 wornBox），
+ * 返回离石块中心几米；n 是那里的法线，edge 在棱角上是 1、面上是 0。每块按自己的种子崩得不一样。
+ * 磨损多少跟着 uWeather 走：复原以后是 0，又是一块方正的新石头。loose：倒在地上的，两头也断得不齐
+ */
+const WORN = /* glsl */ `
+vec3 yWorn( vec3 u, vec3 sc, float seed, float loose, out vec3 n, out float edge ) {
+  vec3 h = 0.5 * sc;
+  vec3 au = abs( u );
+  vec3 sg = sign( u );
+  vec3 q = u * sc * vec3( 5.3, 6.1, 4.7 ) + seed * vec3( 13.7, 7.3, 19.1 );
+  float n1 = sin( q.x + 1.7 * sin( q.z * 0.7 ) ) * sin( q.y + 1.3 * sin( q.x * 0.8 ) ) * sin( q.z + 1.9 * sin( q.y * 0.6 ) );
+  float n2 = sin( q.x * 2.3 + q.y * 1.9 + 1.0 ) * sin( q.z * 2.7 - q.y * 1.3 + 2.0 );
+  float low = min( h.x, min( h.y, h.z ) );
+  float corner = step( 0.45, au.x ) * step( 0.45, au.y ) * step( 0.45, au.z );
+  float luck = fract( sin( dot( sg, vec3( 3.1, 7.7, 5.3 ) ) + seed * 9.7 ) * 437.5 ); // 八个角各抽一签
+  float chip = smoothstep( 0.22, 0.75, abs( n1 ) + n2 * 0.18 + loose * 0.08 );
+  float r = max( 1e-4, uWeather * min( 0.02 + 0.012 * n2 + 0.16 * chip, 0.45 * low ) );
+  vec3 p = u * sc;
+  // 靠边的那一圈点挪到圆角开始的地方，圆角才只占窄窄一条
+  p = mix( p, sg * ( h - r ), step( 0.35, au ) * step( au, vec3( 0.45 ) ) );
+  vec3 c = h - r;
+  vec3 d = max( abs( p ) - c, 0.0 );
+  float l = max( length( d ), 1e-6 );
+  p = sg * ( min( abs( p ), c ) + d * ( r / l ) );
+  n = sg * d / l;
+  edge = step( 1e-5, d.x ) + step( 1e-5, d.y ) + step( 1e-5, d.z ) > 1.5 ? 0.45 + 0.55 * chip : 0.0;
+  // 崩掉的角、不平的面、断得不齐的两头
+  p -= sg * min( h * 0.42, vec3( 0.3 ) ) * corner * uWeather * smoothstep( 0.62 - 0.17 * loose, 1.0, luck ) * vec3( 1.0, 0.75, 0.9 );
+  p -= sg * step( 0.49, au ) * uWeather * min( 0.014, low * 0.06 ) * ( 0.5 + 0.5 * sin( q.x * 0.9 + 2.0 * sin( q.y * 0.7 + q.z * 0.5 ) ) );
+  vec2 cut = ( vec2( fract( seed * 3.33 ), fract( seed * 6.17 ) ) - 0.5 ) * loose * uWeather;
+  p.x -= sg.x * step( 0.45, au.x ) * min( 0.5 * h.x, 0.3 ) * ( abs( cut.x ) + abs( cut.y ) + 2.0 * dot( cut, u.yz ) );
+  return p;
+}
+`;
+
 const VERT_PARS = /* glsl */ `
 attribute vec4 aFx; // x: 流光强度  y: 隐藏量(0=完全显现)  z: 随机种子  w: 额外污损(倒地的石头更脏)
 attribute float aH; // 构件自身高度归一化 0..1，用于"自下而上显现"
@@ -13,6 +49,11 @@ varying vec3 vYWorldNrm;
 varying vec3 vYWorldPos;
 varying vec4 vYFx;
 varying float vYH;
+#ifdef Y_LIVED
+uniform float uWeather;
+varying float vYEdge; // 旧条石的棱角
+${WORN}
+#endif
 #ifdef Y_UV
 varying vec2 vYUv2; // 屋瓦、檐底、彩画用的 uv
 #endif
@@ -27,19 +68,36 @@ varying vec2 vYUv;
 #endif
 `;
 
-const VERT_MAIN = /* glsl */ `
-vYFx = aFx;
-vYH = aH;
+// 排在算法线之前：旧条石的形状要先算出来
+const VERT_SHAPE = /* glsl */ `
 vec3 ySc = vec3( 1.0 );
-vec3 yNw = normal;
-vec4 yWp = vec4( position, 1.0 );
+vec3 yPos = position;
+vec3 yNrm = normal;
 #ifdef USE_INSTANCING
   ySc = vec3( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ), length( instanceMatrix[2].xyz ) );
-  yWp = instanceMatrix * yWp;
-  yNw = mat3( instanceMatrix ) * ( normal / ( ySc * ySc ) );
 #endif
-vYLocalPos = position * ySc + aFx.z * vec3( 13.7, 7.3, 19.1 );
-vYLocalNrm = normalize( normal / ySc );
+#ifdef Y_LIVED
+vYEdge = 0.0;
+if ( aFx.w > 39.9 ) {
+  yPos = yWorn( position, ySc, aFx.z, step( 79.9, aFx.w ), yNrm, vYEdge ) / ySc;
+  yNrm *= ySc;
+  objectNormal = yNrm;
+}
+#endif
+`;
+
+const VERT_MAIN = /* glsl */ `
+transformed = yPos;
+vYFx = aFx;
+vYH = aH;
+vec3 yNw = yNrm;
+vec4 yWp = vec4( yPos, 1.0 );
+#ifdef USE_INSTANCING
+  yWp = instanceMatrix * yWp;
+  yNw = mat3( instanceMatrix ) * ( yNrm / ( ySc * ySc ) );
+#endif
+vYLocalPos = yPos * ySc + aFx.z * vec3( 13.7, 7.3, 19.1 );
+vYLocalNrm = normalize( yNrm / ySc );
 vYWorldNrm = normalize( mat3( modelMatrix ) * yNw );
 vYWorldPos = ( modelMatrix * yWp ).xyz;
 #ifdef Y_BRONZE
@@ -47,6 +105,11 @@ vYWorldPos = ( modelMatrix * yWp ).xyz;
 #endif
 #ifdef Y_UV
   vYUv2 = uv;
+#endif
+#ifdef Y_LATTICE
+  // 门窗：式样记在 z 向的缩放里（见 croof.js 的 latticeAt）。换算成 u：一格一扇、百位是棂心；v：米，槛窗加 10。高取到四分之一米，横棂的格数才整
+  float yLc = floor( ySc.z * 1000.0 + 0.5 );
+  vYUv2 = vec2( floor( yLc / 100.0 ) * 100.0 + uv.x * mod( yLc, 10.0 ), mod( floor( yLc / 10.0 ), 10.0 ) * 10.0 + uv.y * max( 0.5, floor( ySc.y * 4.0 + 0.5 ) * 0.25 ) );
 #endif
 #ifdef Y_RELIEF
   vYTile = aTile;
@@ -68,6 +131,9 @@ varying vec3 vYWorldNrm;
 varying vec3 vYWorldPos;
 varying vec4 vYFx;
 varying float vYH;
+#ifdef Y_LIVED
+varying float vYEdge;
+#endif
 #ifdef Y_LEAFY
 uniform sampler2D uHedgeTex; // 满铺的小叶，可无缝平铺：R 明暗  GB 叶面朝向
 uniform float uYLeaf;        // 每米平铺几次
@@ -181,7 +247,7 @@ yGrad = yGrad * 2.0 - vec3( yW.y + yW.z, yW.x + yW.z, yW.x + yW.y );
 
 float yUp = clamp( vYWorldNrm.y, 0.0, 1.0 );
 // aFx.w 的整数部分：这件构件在乾隆四十八年已经立了多少年（十分之几的风化）；小数部分：倒地石头的额外污损
-float yFl = floor( vYFx.w );
+float yFl = mod( floor( vYFx.w ), 40.0 ); // 加了 40、80 的是旧条石（见 yWorn）
 float yOld = step( 19.5, yFl ); // 加了 20：一直留在原地、露天一百多年的石头（遗址上的池沿之类）
 float yKeep = ( yFl - 20.0 * yOld ) * 0.1;
 float yDirt = clamp( ( fract( vYFx.w ) - 0.001 ) / 0.99, 0.0, 1.0 );
@@ -238,6 +304,17 @@ if ( yOld > 0.5 ) {
   yAged = mix( yAged, vec3( 0.2, 0.15, 0.1 ), smoothstep( 0.3, 0.0, vYLocalPos.y + ( yDet.b - 0.5 ) * 0.2 ) * 0.75 );
   yAged = mix( yAged, vec3( 0.1, 0.12, 0.05 ), yUp * smoothstep( 0.35, 0.6, yMac * 0.5 + yDet.b * 0.5 ) * 0.6 );
 }
+#ifdef Y_LIVED
+if ( vYFx.w > 39.9 ) {
+  // 野地里的条石一块一个样：有的还白，有的整块发灰发黑；面上一片片黑垢；碰掉的棱角露出里头浅色的石头
+  float wS = fract( vYFx.z * 5.91 );
+  float wT = fract( vYFx.z * 2.73 );
+  yAged *= mix( 0.62, 1.14, wS ) * mix( vec3( 0.93, 0.98, 1.04 ), vec3( 1.05, 0.99, 0.88 ), wT );
+  float wC = yPatN * 0.55 + yMac * 0.2 + yDet.b * 0.25;
+  yAged = mix( yAged, yBase * vec3( 0.17, 0.166, 0.152 ), smoothstep( 0.6 - 0.14 * wT, 0.72 - 0.1 * wT, wC ) * 0.72 );
+  yAged = mix( yAged, yBase * vec3( 0.66, 0.63, 0.56 ), vYEdge * smoothstep( 0.35, 0.62, yDet.b * 0.7 + yMac * 0.3 ) * 0.55 );
+}
+#endif
 // 刚落成的石头也不是一块白塑料：石料自己有云纹和色差，用了几年就有雨痕、墙脚的潮气、顶面的浮尘
 vec3 yFresh = yBase;
 #ifdef Y_LIVED
@@ -577,6 +654,9 @@ roughnessFactor = clamp( roughnessFactor + yAge * uYWeatherP.w + ( yDet.b - 0.5 
 const FRAG_NORMAL = /* glsl */ `
 {
   vec2 yDH = vec2( dot( yGrad, dFdx( vYLocalPos ) ), dot( yGrad, dFdy( vYLocalPos ) ) ) * uYDetail.z * ( 1.0 + yAge * 1.4 );
+#ifdef Y_LIVED
+  yDH *= 1.0 - 0.85 * clamp( vYEdge * 1.6, 0.0, 1.0 ); // 磨圆的棱只有窄窄一条，坑洼的纹理在上面会拉成一串黑道
+#endif
   normal = yPerturb( - vViewPosition, normal, yDH, faceDirection );
 }
 #ifdef Y_RICE
@@ -697,6 +777,7 @@ export function patchSurface(mat, opts = {}) {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${VERT_SHAPE}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
@@ -706,7 +787,7 @@ export function patchSurface(mat, opts = {}) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
   };
-  mat.customProgramCacheKey = () => 'ymy-surface-4' + (o.wall ? '-wall' : '') + (o.rice ? '-rice' : '') + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.rock ? '-rock' : '') + (o.scales ? '-scales' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '') + (o.tileEdge ? '-edge' : '');
+  mat.customProgramCacheKey = () => 'ymy-surface-5' + (o.wall ? '-wall' : '') + (o.rice ? '-rice' : '') + (o.relief > 0 ? '-relief' : '') + (o.leafy > 0 ? '-leafy' : '') + (o.lived ? '-lived' : '') + (o.ashlar ? '-ashlar' : '') + (o.rock ? '-rock' : '') + (o.scales ? '-scales' : '') + (o.bronze ? '-bronze' : '') + (o.uvMode ? '-' + o.uvMode : '') + (o.tileEdge ? '-edge' : '');
   return mat;
 }
 
@@ -716,13 +797,27 @@ export function getRevealDepthMaterial() {
   if (revealDepth) return revealDepth;
   revealDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   revealDepth.onBeforeCompile = (shader) => {
+    shader.uniforms.uWeather = shared.uWeather;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aFx;\nattribute float aH;\nvarying float vYHide;\nvarying float vYH;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvYHide = aFx.y;\nvYH = aH;');
+      .replace('#include <common>', `#include <common>\nattribute vec4 aFx;\nattribute float aH;\nvarying float vYHide;\nvarying float vYH;\nuniform float uWeather;\n${WORN}`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vYHide = aFx.y;
+vYH = aH;
+#ifdef USE_INSTANCING
+if ( aFx.w > 39.9 ) {
+  vec3 yS = vec3( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ), length( instanceMatrix[2].xyz ) );
+  vec3 yN;
+  float yE;
+  transformed = yWorn( position, yS, aFx.z, step( 79.9, aFx.w ), yN, yE ) / yS;
+}
+#endif`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vYHide;\nvarying float vYH;')
       .replace('void main() {', 'void main() {\n  if ( vYHide > 0.001 && vYH > ( 1.0 - vYHide ) * 1.12 - 0.06 ) discard;');
   };
-  revealDepth.customProgramCacheKey = () => 'ymy-reveal-depth';
+  revealDepth.customProgramCacheKey = () => 'ymy-reveal-depth-2';
   return revealDepth;
 }

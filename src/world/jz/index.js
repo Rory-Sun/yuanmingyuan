@@ -99,10 +99,11 @@ export function zoneLod(pieces, materials) {
     const m = b.mesh.material;
     const h = Math.max(b.ref.half.x, b.ref.half.y, b.ref.half.z);
     const k = b.ref.key;
-    const r = m === materials.lattice ? 140
+    const r = k === 'cy-pagoda-niche' ? 220
+      : m === materials.lattice ? 140
       : m === materials.dougongC ? 130
       : m === materials.gold || m === materials.dougong || h < 0.35 ? 90
-      : m === materials.soffit || k.startsWith('jz-chuidai') ? 120
+      : m === materials.soffit ? 120
       : m === materials.caihua || m === materials.caihuaSu ? 180
       : k === 'jz-colbase-unit' ? 150
       : m === materials.taihu ? 200
