@@ -5,24 +5,24 @@ import { L } from './layout.js';
 import { extrudeOutline, flatShape, lathe, merge, sweep } from '../geo/kit.js';
 import { corniceProfile, urn } from '../geo/classical.js';
 import { tiledRoof } from '../geo/roof.js';
-import { archGlassGeo, balustrade, carvedSurroundGeo, column, muntinGeo, yawOf } from './parts.js';
+import { archGlassGeo, balustrade, carvedSurroundGeo, muntinGeo, yawOf } from './parts.js';
 import { carvedFrieze, carvedPilaster } from '../geo/carved.js';
 import { mergeR, panel, plain } from '../geo/reliefgeo.js';
 import { crownSpout, jetVase, tazza } from '../geo/fountainware.js';
 import { FISH_MOUTH, GOOSE_MOUTH, RAM_MOUTH, fountainFish, fountainGoose, fountainRam } from '../geo/statues.js';
 import { RIM, arcWall, polyRoof, ringOf } from './fangwaiguan.js';
+import { buildMaze } from './maze.js';
 
 /**
  * 最西头一院：谐奇趣（乾隆十六年，西洋楼里最早的一座）和它北面的黄花阵（万花阵）。
  *
  * 依据分三等，代码里逐处注明：
  *   【遗址】卫星图上量的（±1 米）：谐奇趣残石场的范围和中轴、楼北圆池的位置和大小、南面的湖；
- *           黄花阵今天立着的那座迷宫（1987–89 年在原基础上重建）的四至、阵心圆台和亭子的位置、
- *           阵墙的大格局（南北两头是东西向的长墙、当中围着亭子是几圈八角、两侧是南北向的折返墙、墙距约 2.5 米）。
- *   【铜版画】《谐奇趣南面》《谐奇趣北面》《花园正面》《花园门北面》：楼几间几层、屋顶和台阶的式样、
- *           两翼弧形游廊接八角楼、楼前的水池和临湖的栏杆、花园门、阵心的亭子、四角的圆花架。
- *   【推定】我按比例和对称补的：所有高度和进深、瓦的颜色、八角楼离主楼多远、湖岸的走向、
- *           阵墙每一段的确切位置（只照大格局排，没有逐段照描）、花园门那道墙和墙后的小河在哪里。
+ *           黄花阵另见 maze.js。
+ *   【铜版画】《谐奇趣南面》《谐奇趣北面》：楼几间几层、屋顶和台阶的式样、
+ *           两翼弧形游廊接八角楼、楼前的水池和临湖的栏杆。水池北边不是直线：两头的圆角到铜鹅那里收成一个尖，
+ *           一道弯贴到台阶脚下，当中顺着台阶平台的圆墙往前鼓。
+ *   【推定】我按比例和对称补的：所有高度和进深、瓦的颜色、八角楼离主楼多远、湖岸的走向。
  */
 
 /** 券洞上方的一块墙：下边挖去半圆。单位宽 1（−0.5…0.5），高 0.72，用时横向缩放 */
@@ -62,6 +62,7 @@ export function buildXieqiqu(pieces) {
   pieces.phase('xqq-rubble', 0.01, 0.15);
   pieces.phase('maze', 0.3, 0.6);
   pieces.phase('maze-top', 0.6, 0.85);
+  pieces.phase('maze-now', 0.45, 0.62);
 
   const green = { mat: 'hedge', group: 'garden', fate: 'rise' };
   const potted = (b, x, z, kind = 'cone', s = 1) => {
@@ -445,12 +446,15 @@ export function buildXieqiqu(pieces) {
 
       // ---- 楼前月台、海棠式水池、临湖的栏杆（【铜版画·南面】）
       b.at({ region: 'xqqS' }, (bb) => {
-        // 【铜版画·南面】一个又宽又浅的海棠式池子：两头是圆的，前沿正中往里凹进去一道弧、弧的两端各一个尖角，后沿微微往前鼓。
+        // 【铜版画·南面】一个又宽又浅的海棠式池子：两头是圆的，前沿正中往里凹进去一道弧、弧的两端各一个尖角。
+        // 北边（2026 年 12 月 28 日放大原图重看）不是直的：两头的圆角转到铜鹅那里收成一个尖，再一道弯往楼那边鼓出去，贴到台阶脚下；
+        // 当中一段顺着台阶平台的圆墙，微微往前鼓。
         // 尺寸是按画上与主楼的比例估的（通宽约 24 米）；遗址上没有量过。以前这里是一个四瓣的小池、当中一座三层水盘，画上没有，2026 年 12 月 25 日照画重做了。
         const HALF = [];
         const smooth = (pts, n) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))).getPoints(n).map((p) => [p.x, p.z]);
         for (let i = 0; i < 10; i++) HALF.push([i * 0.55, 15.2 - 0.5 * (i / 10) ** 2]);
-        HALF.push(...smooth([[5.5, 14.7], [7.7, 15.4], [9.9, 16.8], [11.5, 18.7], [12.05, 20.6], [11.6, 22.4], [10.3, 23.6], [8.6, 24.05]], 44));
+        HALF.push(...smooth([[5.5, 14.7], [6.9, 14.5], [8.1, 14.85], [8.95, 15.8], [9.45, 17.1]], 18).slice(0, -1));
+        HALF.push(...smooth([[9.45, 17.1], [10.5, 16.95], [11.5, 17.95], [12.05, 20.0], [11.65, 22.3], [10.3, 23.6], [8.6, 24.05]], 38));
         HALF.push([7.4, 24.2], [6.2, 24.38], [5.2, 24.55], [3.9, 25.3]);
         for (let i = 1; i < 14; i++) HALF.push([3.9 * (1 - i / 14), 22.9 + 2.4 * (1 - i / 14) ** 1.7]);
         HALF.push([0, 22.9]);
@@ -470,7 +474,7 @@ export function buildXieqiqu(pieces) {
         const gRam = G('xqq-ram', fountainRam);
         const mouth = (x, y, z, ry, [mf, mh]) => W3(x + Math.sin(ry) * mf, y + mh, z + Math.cos(ry) * mf);
         for (const s of [-1, 1]) {
-          for (const [x, z, tx, tz, lx, lz] of [[11.15, 23.35, 3.5, 17.5, 5.6, 19.2], [10.35, 16.6, 2.5, 19.5, 5.2, 18.6], [7.6, 24.4, 0.8, 21.4, 3.4, 22.2]]) {
+          for (const [x, z, tx, tz, lx, lz] of [[11.15, 23.35, 3.5, 17.5, 5.6, 19.2], [10.0, 16.25, 2.5, 19.5, 5.2, 18.6], [7.6, 24.4, 0.8, 21.4, 3.4, 22.2]]) {
             const ry = Math.atan2(s * (tx - x), tz - z);
             bb.box(0.62, 0.66, 1.05, { x: s * x, z, ry, group: 'xqq-order', fate: [0, 0.3] });
             bb.box(0.74, 0.08, 1.17, { x: s * x, y: 0.66, z, ry, group: 'xqq-order', fate: [0, 0.2] });
@@ -742,261 +746,7 @@ export function buildXieqiqu(pieces) {
       for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) potted(b, sx * 7.6, D2 + 7.1 + k * 5.2, 'cone', 1.45);
     });
   }
-  // ====================================================================== 黄花阵
-  {
-    const M = L.maze;
-    const ZS = M.south; // 南缘（局部 z）
-    const ZN = -M.north; // 北缘
-    const HWm = M.hw;
-    const regionOfZ = (z) => (z > 13 ? 'mazeS' : z > -19 ? 'mazeC' : 'mazeN');
-    const root = new Builder(pieces, { mat: 'stone', group: 'maze', seed: 1989, region: 'mazeC', fate: 'survive', dirt: 0.08 });
-    root.at({ x: M.x, z: M.z }, (b) => {
-      // ---- 墙的走向。阵里不能有墙的地方：四角的圆花架、北半正中的一块空场、阵心的圆场
-      const arbors = [[-20.5, 26.2], [20.5, 26.2], [-20.5, -40.5], [20.5, -40.5]];
-      const hole = (x, z) => arbors.some(([ax, az]) => Math.hypot(x - ax, z - az) < 3.9) || (Math.abs(x) < 7.2 && z < -27.5 && z > -45.8);
-      const runs = [];
-      const seg = (x0, z0, x1, z1, gaps = []) => {
-        const len = Math.hypot(x1 - x0, z1 - z0);
-        const n = Math.max(1, Math.round(len / 0.25));
-        let start = -1;
-        const emit = (i0, i1) => {
-          // 太长的墙切成十来米一段，各归各的一片
-          const parts = Math.max(1, Math.ceil(((i1 - i0) * len) / n / 12));
-          for (let k = 0; k < parts; k++) {
-            const t0 = (i0 + ((i1 - i0) * k) / parts) / n;
-            const t1 = (i0 + ((i1 - i0) * (k + 1)) / parts) / n;
-            runs.push([x0 + (x1 - x0) * t0, z0 + (z1 - z0) * t0, x0 + (x1 - x0) * t1, z0 + (z1 - z0) * t1]);
-          }
-        };
-        for (let i = 0; i <= n; i++) {
-          const t = (i + 0.5) / n;
-          const x = x0 + (x1 - x0) * t;
-          const z = z0 + (z1 - z0) * t;
-          const d = t * len;
-          const open = i === n || hole(x, z) || gaps.some(([g, w = 2.2]) => Math.abs(d - g) < w / 2);
-          if (!open && start < 0) start = i;
-          if (open && start >= 0) {
-            if (i - start > 2) emit(start, i);
-            start = -1;
-          }
-        }
-      };
-      const H = (z, x0, x1, gapsX = []) => seg(x0, z, x1, z, gapsX.map((g) => [g - x0]));
-      const V = (x, z0, z1, gapsZ = []) => seg(x, z0, x, z1, gapsZ.map((g) => [g - z0]));
-      // 外圈：南面正中是入口，北面正中是出口
-      H(ZS, -HWm, HWm, [0]);
-      H(ZN, -HWm, HWm, [0]);
-      V(-HWm, ZN, ZS);
-      V(HWm, ZN, ZS);
-      const IN = HWm - 2.5;
-      // 南头：七道东西向的长墙，一道留东头、一道留西头
-      for (let k = 0; k < 7; k++) {
-        const z = ZS - 2.5 * (k + 1);
-        if (k % 2 === 0) H(z, -IN, IN - 2.5, k === 0 ? [-13, 13] : [k * 3 - 14]);
-        else H(z, -IN + 2.5, IN, [10 - k * 3]);
-      }
-      // 北头：十四道
-      for (let k = 0; k < 14; k++) {
-        const z = -19.5 - 2.5 * k;
-        if (k % 2 === 0) H(z, -IN, IN - 2.5, [-16 + k * 1.5, 15]);
-        else H(z, -IN + 2.5, IN, [16 - k * 1.5, -15]);
-      }
-      V(-7.2, -45.8, -27.5, [-36.5]);
-      V(7.2, -45.8, -27.5, [-36.5]);
-      // 两侧：南北向的折返墙
-      for (const s of [-1, 1]) {
-        V(s * 26.5, -14.5, 15);
-        V(s * 24, -17, 12.5, [-2]);
-        V(s * 21.5, -14.5, 15);
-        V(s * 19, -17, 12.5, [4]);
-      }
-      // 当中：围着阵心的三圈八角，缺口一圈开南北、一圈开东西
-      const oct = (ap, openNS) => {
-        const v = ringOf(ap / Math.cos(Math.PI / 8), 8, Math.PI / 8);
-        for (let j = 0; j < 8; j++) {
-          const a = v[j];
-          const c = v[(j + 1) % 8];
-          const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
-          // 第 j 边的法向角：π/4 + j·π/4；1、5 是南北两面，3、7 是东西两面
-          const isNS = j === 1 || j === 5;
-          const isEW = j === 3 || j === 7;
-          seg(a[0], a[1], c[0], c[1], (openNS ? isNS : isEW) ? [[len / 2, 2.4]] : []);
-        }
-      };
-      oct(16, true);
-      oct(13.5, false);
-      oct(11, true);
-      // 八角外的四个角上各补一道斜墙
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) seg(sx * 17, sz * 10.5, sx * 10.5, sz * 17);
-
-      // ---- 砌墙：灰砖墙身、石压顶（今天重建的阵墙高约 1.2 米）
-      const WH = 1.2;
-      const gMazeCarve = G('maze-carve', () => carvedFrieze(2.4, 0.5));
-      const brickCarve = new THREE.Color(0.5, 0.51, 0.53);
-      for (const [x0, z0, x1, z1] of runs) {
-        const len = Math.hypot(x1 - x0, z1 - z0);
-        const o = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, ry: yawOf(x1 - x0, z1 - z0), region: regionOfZ((z0 + z1) / 2) };
-        b.box(len + 0.4, WH, 0.42, { ...o, tint: brick, plain: true });
-        b.box(len + 0.5, 0.12, 0.56, { ...o, y: WH, tint: brickCap, group: 'maze-top', plain: true });
-        // 墙身两面各一道砖雕的卷草带（史料说阵墙是"雕花砖墙"；雕的什么花没有查到，用的是通用的卷草）。
-        // 一块 2.4 米的雕花板沿墙排过去，零头摊在每块上：全阵共用一份几何体，只多一次绘制
-        const nP = Math.max(1, Math.round(len / 2.4));
-        const sx = len / nP / 2.4;
-        b.at(o, (bb) => {
-          for (let k = 0; k < nP; k++) for (const sd of [1, -1]) bb.add(gMazeCarve, { x: sd * (-len / 2 + k * 2.4 * sx), y: 0.36, z: sd * 0.214, ry: sd > 0 ? 0 : Math.PI, sx, mat: 'marbleRelief', tint: brickCarve });
-        });
-      }
-      // 阵里的地面：今天也是墁着砖的
-      for (const [z0, z1, reg] of [[13, ZS + 1.2, 'mazeS'], [-19, 13, 'mazeC'], [ZN - 1.2, -19, 'mazeN']]) {
-        b.box(2 * HWm + 2.4, 0.06, z1 - z0, { z: (z0 + z1) / 2, y: -0.02, mat: 'paving', tint: new THREE.Color(0.92, 0.9, 0.86), noShadow: true, region: reg, dirt: 0.15 });
-      }
-
-      // ---- 阵心：圆台上的八角亭（【遗址】今天的亭子是重建的汉白玉西式亭；【铜版画】圆台带栏杆和台阶，亭上一个圆顶）
-      const PH = 1.3;
-      b.add(G('maze-platform', () => {
-        const g = new THREE.CylinderGeometry(4.8, 4.95, PH, 32);
-        g.translate(0, PH / 2, 0);
-        return g;
-      }), { mat: 'marble' });
-      for (let k = 0; k < 4; k++) {
-        const a = (k * Math.PI) / 2;
-        for (let st = 0; st < 5; st++) b.box(2.2, (PH * (5 - st)) / 6, 0.34, { x: Math.sin(a) * (4.95 + st * 0.34), z: Math.cos(a) * (4.95 + st * 0.34), ry: a, mat: 'marble' });
-      }
-      const pr = ringOf(4.5, 24, Math.PI / 24);
-      for (let q = 0; q < 4; q++) {
-        // 每个象限一段栏杆，四面台阶处断开
-        const arc = [];
-        for (let i = 1; i <= 5; i++) arc.push(pr[(q * 6 + i + 2) % 24]);
-        balustrade(b, arc, { y: PH, h: 0.9, bay: 1.2, mat: 'marble', group: 'maze-top' });
-      }
-      const gMazeCol = G('maze-pav-col', () => lathe([[0, 0], [0.34, 0], [0.34, 0.42], [0.25, 0.5], [0.27, 0.6], [0.2, 0.68], [0.18, 3.3], [0.22, 3.36], [0.2, 3.44], [0.3, 3.62], [0.33, 3.8], [0, 3.8]], 12));
-      const cv = ringOf(2.7, 8, Math.PI / 8);
-      for (let j = 0; j < 8; j++) {
-        b.add(gMazeCol, { x: cv[j][0], y: PH, z: cv[j][1], mat: 'marble', group: 'maze-top' });
-        const c = cv[(j + 1) % 8];
-        const len = Math.hypot(c[0] - cv[j][0], c[1] - cv[j][1]);
-        b.box(len + 0.36, 0.5, 0.5, { x: (cv[j][0] + c[0]) / 2, y: PH + 3.8, z: (cv[j][1] + c[1]) / 2, ry: yawOf(c[0] - cv[j][0], c[1] - cv[j][1]), mat: 'marble', group: 'maze-top' });
-      }
-      b.add(G('maze-pav-cornice', () => {
-        const g = new THREE.CylinderGeometry(3.25, 2.95, 0.3, 8);
-        g.rotateY(Math.PI / 8);
-        g.translate(0, 0.15, 0);
-        return g;
-      }), { y: PH + 4.3, mat: 'marble', group: 'maze-top' });
-      b.add(G('maze-pav-dome', () => {
-        const pts = [];
-        for (let i = 0; i <= 10; i++) {
-          const t = (i / 10) * (Math.PI / 2);
-          pts.push([Math.cos(t) * 2.85, Math.sin(t) * 2.0]);
-        }
-        return lathe([[0, 0], ...pts], 24);
-      }), { y: PH + 4.6, mat: 'marble', group: 'maze-top' });
-      b.add(G('maze-pav-finial', () => lathe([[0, 0], [0.3, 0], [0.32, 0.1], [0.14, 0.2], [0.12, 0.4], [0.26, 0.6], [0.28, 0.8], [0.1, 1.0], [0, 1.25]], 12)), { y: PH + 6.55, mat: 'marble', group: 'maze-top' });
-
-      // ---- 四角的圆花架（【铜版画】阵的四角各有一座爬满藤萝的圆架；今天这几处是树）
-      const gArborDome = G('maze-arbor-dome', () => {
-        const g = new THREE.SphereGeometry(3.3, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-        g.scale(1, 0.62, 1);
-        g.deleteAttribute('uv');
-        return g;
-      });
-      for (const [ax, az] of arbors) {
-        b.at({ x: ax, z: az, region: regionOfZ(az), fate: 'rise', group: 'garden' }, (bb) => {
-          for (let k = 0; k < 10; k++) {
-            const a = (k / 10) * Math.PI * 2;
-            bb.box(0.16, 2.7, 0.16, { x: Math.cos(a) * 3.0, z: Math.sin(a) * 3.0, mat: 'wood', plain: true });
-          }
-          bb.add(gArborDome, { y: 2.7, mat: 'hedge' });
-        });
-      }
-
-      // ---- 南口：一对石柱，柱头是松果（【铜版画·花园正面】）
-      const gCone2 = G('maze-pinecone', () => {
-        const g = new THREE.SphereGeometry(0.36, 10, 8);
-        g.scale(1, 1.5, 1);
-        g.translate(0, 0.5, 0);
-        g.deleteAttribute('uv');
-        return g;
-      });
-      b.at({ region: 'mazeS', mat: 'marble', fate: 'rise', group: 'maze-top' }, (bb) => {
-        for (const s of [-1, 1]) {
-          bb.box(0.8, 2.3, 0.8, { x: s * 1.9, z: ZS });
-          bb.box(1.0, 0.2, 1.0, { x: s * 1.9, y: 2.3, z: ZS });
-          bb.add(gCone2, { x: s * 1.9, y: 2.5, z: ZS, fate: 'pop' });
-        }
-      });
-
-      // ---- 阵南的小河和花园门（【铜版画·花园门北面】门北是一座桥；河和墙的确切位置是我定的）
-      const RZ0 = ZS + 2.6;
-      const RZ1 = ZS + 6.0;
-      const GZ = ZS + 10;
-      const RX = 39.5;
-      const river = [[-RX, RZ0], [RX, RZ0], [RX, RZ1], [-RX, RZ1]];
-      out.waters.push({ outline: river.map(([x, z]) => [M.x + x, M.z + z]), level: WATER, floor: 0.05 });
-      for (let j = 0; j < 3; j++) {
-        const x0 = -RX + (j * 2 * RX) / 3;
-        const x1 = -RX + ((j + 1) * 2 * RX) / 3;
-        const reg = ['gateW', 'gate', 'gateE'][j];
-        b.box(x1 - x0, 0.04, RZ1 - RZ0, { x: (x0 + x1) / 2, z: (RZ0 + RZ1) / 2, mat: 'paving', tint: floorTint, fate: 'rise', noShadow: true, region: reg });
-        for (const z of [RZ0 - 0.21, RZ1 + 0.21]) {
-          const n = Math.round((x1 - x0) / 1.3);
-          for (let k = 0; k < n; k++) {
-            const x = x0 + ((k + 0.5) * (x1 - x0)) / n;
-            if (Math.abs(x) < 2.3) continue;
-            b.box((x1 - x0) / n - 0.012, 0.52, 0.42, { x, z, mat: 'stone', fate: 'rise', region: reg, plain: true });
-          }
-        }
-      }
-      b.at({ region: 'gate', fate: 'rise', mat: 'marble' }, (bb) => {
-        // 桥
-        for (let k = 0; k < 3; k++) bb.box(4.3, 0.34, 1.5, { y: 0.5, z: RZ0 - 0.5 + 0.75 + k * 1.5, mat: 'stone' });
-        for (const [z, d] of [[RZ0 - 0.5, -1], [RZ1 + 0.5, 1]]) {
-          bb.box(4.3, 0.56, 0.42, { z: z + d * 0.21, mat: 'stone' });
-          bb.box(4.3, 0.28, 0.42, { z: z + d * 0.63, mat: 'stone' });
-        }
-        for (const s of [-1, 1]) balustrade(bb, [[s * 1.98, RZ0 - 0.45], [s * 1.98, RZ1 + 0.45]], { y: 0.84, bay: 1.5, group: 'maze-top' });
-        // 花园门：一对对的圆柱托着断开的卷草山花，门洞里是铁花门
-        bb.at({ z: GZ }, (g) => {
-          const dGate = mk(2.6, 4.3, true);
-          g.add(dGate.sur, { z: 0.3 });
-          g.add(dGate.sur, { z: -0.3, ry: Math.PI });
-          g.add(gLat, { x: -1.3 + 0.62, sx: 1.2, sy: 3.0, mat: 'bronze' });
-          g.add(gLat, { x: 1.3 - 0.62, sx: 1.2, sy: 3.0, mat: 'bronze' });
-          for (const s of [-1, 1]) {
-            g.box(2.6, 5.2, 0.9, { x: s * 3.1, mat: 'stone' });
-            for (const z of [-0.75, 0.75]) for (const dx of [-0.62, 0.62]) column(g, { x: s * 3.1 + dx, z, r: 0.24, pedestal: 0.9, shaft: 3.2, capH: 0.5 });
-            g.box(2.9, 0.55, 2.3, { x: s * 3.1, y: 5.0 });
-            g.box(3.2, 0.2, 2.6, { x: s * 3.1, y: 5.55 });
-            g.add(gUrn, { x: s * 3.1, y: 5.75, group: 'maze-top', fate: 'pop' });
-          }
-          g.box(3.8, 0.7, 0.9, { y: 4.9 });
-          g.add(gCrest, { y: 5.6, z: 0.3, s: 0.9, group: 'maze-top', fate: 'pop' });
-          g.add(gCrest, { y: 5.6, z: -0.3, ry: Math.PI, s: 0.9, group: 'maze-top', fate: 'pop' });
-        });
-      });
-      // 花园门两边的墙：石墙身，一间一块凹进去的雕花心（【铜版画】）
-      for (const s of [-1, 1]) {
-        const xa = 4.5;
-        const xb = s > 0 ? L.west2.x1 - M.x : M.x - L.west2.x0;
-        const n = Math.round((xb - xa) / 4.2);
-        const bl = (xb - xa) / n;
-        for (let k = 0; k < n; k++) {
-          const x = s * (xa + (k + 0.5) * bl);
-          const reg = k < 3 ? 'gate' : s > 0 ? 'gateE' : 'gateW';
-          const o = { x, z: GZ, fate: 'rise', region: reg, plain: true };
-          b.box(bl + 0.01, 0.5, 0.7, { ...o, mat: 'stone' });
-          b.box(bl + 0.01, 2.6, 0.5, { ...o, y: 0.5, mat: 'plaster' });
-          b.box(bl - 1.0, 1.7, 0.56, { ...o, y: 0.95, mat: 'marble' });
-          b.box(0.5, 2.8, 0.66, { ...o, x: s * (xa + k * bl), y: 0.5, mat: 'marble' });
-          b.box(bl + 0.01, 0.22, 0.8, { ...o, y: 3.1, mat: 'marble', group: 'maze-top' });
-        }
-      }
-      // 门内两侧、河边的盆栽
-      b.at({ region: 'gate' }, (bb) => {
-        for (const s of [-1, 1]) for (const x of [5, 9, 13]) potted(bb, s * x, GZ + 2.2, 'cone', 1.15);
-      });
-    });
-  }
+  buildMaze(pieces, out, { G, need, mk, potted, gUrn, gCrest, gLat, floorTint });
 
   return out;
 }

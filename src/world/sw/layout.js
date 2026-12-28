@@ -70,4 +70,4 @@ W.waters.push(...LOST);
 export const SW_THEN = [[-742, 424, -690, 474], [-787, 396, -761, 421]]; // 先放进蓬岛瑶台中岛、北岛的院子
 export const SW_NOW = [];
 export const SW_BOTH = [];
-export const SW_PINES = [];
+export const SW_PINES = [[-1250, 451.5], [-1257.5, 452.5, 'broadleaf']]; // 坐石临流小房南头

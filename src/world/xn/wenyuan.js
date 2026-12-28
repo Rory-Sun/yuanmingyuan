@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Builder } from '../pieces.js';
-import { taihuStone } from '../jz/jiuzhou.js';
+import { crag, rockSet, taihuStone } from '../jz/jiuzhou.js';
 import { polyPavilion } from '../jz/compound.js';
 import { N, grid, XN_THEN, XN_NOW } from './layout.js';
 import { yard, ringWall, quad } from '../xb/kit.js';
@@ -21,6 +21,8 @@ import { yard, ringWall, quad } from '../xb/kit.js';
  *   院里的地：2024 年发掘见到"不规则石块嵌进土里"的石板路（部分夹卵石、小筒瓦），宫门前的御路是方砖（新京报 2024-12-06、北京日报 2024-12-06）；
  *   路从宫门进来分成"人"字，南边通假山、月台、趣亭，北边通碑亭、书楼、后门（凤凰网转报道）—— 所以院子是土地，不是砖墁的。
  * 【推定】石板路的确切走向和宽窄、石块大小。
+ * 【推定】池南的叠石连成一座，趣亭和月台都坐在石头上 —— 照通常说的"文渊、文津、文源诸阁同一套规制"和承德文津阁前的假山配的，
+ *   发掘只说找到了亭、台的基址，没有说叠石原来多高。
  * 【推定】屋顶：硬山还是歇山，各家说法不一（《圆明园研究》那篇倾向硬山；也有人说歇山），这里做硬山。阁的柱高、层高；
  *   大池的大小和形状（"近似方形"，没有发表尺寸 —— 这里是 22 × 20 米）；池南叠石、趣亭、月台的位置大小；碑亭做成黄瓦攒尖的方亭
  *   （一说盔顶）；阁后的小叠石；东北角的小池没有做。南面那条溪是我照文字加的（见 layout.js）。
@@ -63,13 +65,14 @@ XN_THEN.push(quad(at, -29, -28, 29, 64));
 XN_NOW.push(quad(at, -28, -27, 28, 62));
 // 阁前的大池
 const POND = [-11, 14, 11, 34];
-N.waters.push({ poly: quad(at, ...POND) });
+N.waters.push({ poly: quad(at, POND[0] - 0.55, POND[1] - 0.55, POND[2] + 0.55, POND[3] + 0.55) }); // 水面伸到石岸底下，四角才填得满
 
 const CHI = 0.32;
 // 阁：六间（由西往东：楼梯间五尺、次间两间、明间、次间两间），前后廊
 const GE = { bays: [5, 12.5, 12.5, 16, 12.5, 12.5].map((c) => c * CHI), deep: [11, 24, 11].map((c) => c * CHI), colH: 4.0 };
-// 今天露着的几道墙基（影像上量的）
-const FOUND = [[-19, -8, 19, -7], [-19, 5, 19, 6], [-13, 12.5, 13, 13.5], [17, 2, 19, 12],
+// 今天露着的几道墙基（影像上量的）：比照丈尺册做的书楼长出一截，对应哪一道墙不清楚，所以只在今天，复原时沉下去
+const LINES = [[-19, -8, 19, -7], [-19, 5, 19, 6], [-13, 12.5, 13, 13.5], [17, 2, 19, 12]];
+const FOUND = [
   // 2024 年发掘露出来的几座基址：碑亭、宫门、趣亭、月台（位置照模型里的摆法）
   [16.5, -1.5, 21.5, 3.5], [-6, 56, 6, 61], [-17, 42, -13, 46], [12.2, 41.2, 17.8, 46.8]];
 
@@ -99,7 +102,6 @@ export const wenyuan = {
         const g = { group: 'xnwy', plain: true };
         const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
         const rr = c.rng;
-        const st = (x, y, z, sc, o = {}) => c.add(stones[rr.int(0, 2)], { x, y, z, sx: sc * rr.range(0.9, 1.3), sy: sc * rr.range(0.8, 1.2), sz: sc * rr.range(0.9, 1.3), ry: rr.range(0, 6.28), mat: 'taihu', group: 'xnwy', ...o });
         // 阁前的月台：一对铜鼎、一对铜鹿（这里只做了鼎）
         c.box(26, 0.5, 5, { x: 0.8, z: 9.6, mat: 'stone', ...g });
         for (const s of [-1, 1]) {
@@ -123,15 +125,28 @@ export const wenyuan = {
         c.add(stones[2], { x: cu + 1.1, y: 0.1, z: cv + 0.3, sx: 2.0, sy: 3.6, sz: 1.8, ry: 2.1, mat: 'taihu', group: 'xnwy' });
         c.add(stones[0], { x: cu - 1.2, y: 0.1, z: cv - 0.3, sx: 1.8, sy: 2.8, sz: 1.6, ry: 4.0, mat: 'taihu', group: 'xnwy' });
         // 池南一道东西向的叠石：西头趣亭（方亭），东头月台
-        for (let i = 0; i < 26; i++) st(-21 + i * 1.7 + rr.range(-0.5, 0.5), -0.3, 44 + rr.range(-2.2, 2.2), rr.range(1.4, 2.8));
-        for (let i = 0; i < 10; i++) st(-21 + i * 4.6 + rr.range(-1, 1), 1.2, 44 + rr.range(-1, 1), rr.range(1.2, 2.0));
+        // 主峰在趣亭东边，往东起伏着低下去，过了月台又起一峰
+        const set = rockSet(pieces);
+        for (const [u, w, h] of [[-23.2, 3.4, 3.2], [-9.2, 6.6, 6.6], [-3.8, 6.2, 5.0], [1.8, 6.2, 4.3], [7.4, 6.2, 5.6], [23.6, 3.2, 3.4]]) crag(c, set, u, 44 + rr.range(-0.6, 0.6), w, h, () => -0.1, { ry: rr.range(-0.3, 0.3), foot: 4, mat: 'taihu', group: 'xnwy' });
+        // 贴着亭、台的台基再围一圈，台基不露出来（亭北、月台北面留着上去的石级）
+        for (const [u, v, w, h] of [
+          [-15.6, 46.4, 3.8, 3.1], [-13.2, 46.2, 3.4, 3.5], [-12.5, 44.2, 3.4, 3.7], [-17.3, 45.2, 2.8, 2.9], [-12.8, 42.2, 3.0, 3.2], [-17.4, 43, 2.6, 2.8],
+          [12.8, 47.2, 3.8, 3.2], [15.2, 47.4, 3.6, 2.9], [17.4, 47.2, 3.4, 3.3], [11.6, 45.2, 3.6, 3.6], [11.7, 43, 3.2, 3.1], [18.5, 45.2, 2.8, 3.1], [18.4, 43, 2.6, 2.8],
+        ]) crag(c, set, u, v, w, h, () => -0.1, { foot: 1, wings: 1, mat: 'taihu', group: 'xnwy' });
         polyPavilion(c, pieces, -15, 44, { sides: 4, r: 1.9, colH: 2.8, group: 'xnwy', plinth: 2.2, roofMat: 'tileBlackGJ' });
-        c.box(5.6, 2.3, 5.6, { x: 15, z: 44, mat: 'stone', ...g });
+        c.box(5.6, 2.2, 5.6, { x: 15, z: 44, ...g, mat: 'stoneAshlar' });
+        c.box(6, 0.2, 6, { x: 15, y: 2.2, z: 44, mat: 'stone', ...g });
+        for (const [dx, dz, w, d] of [[-2.8, 0, 0.14, 5.6], [2.8, 0, 0.14, 5.6], [0, 2.8, 5.6, 0.14]]) {
+          c.box(w, 0.5, d, { x: 15 + dx, y: 2.44, z: 44 + dz, mat: 'marble', ...g });
+          c.box(w + 0.05, 0.13, d + 0.05, { x: 15 + dx, y: 3.1, z: 44 + dz, mat: 'marble', ...g });
+        }
+        for (const dx of [-2.8, -1.4, 0, 1.4, 2.8]) for (const dz of [-2.8, -1.4, 0, 1.4, 2.8]) if (Math.abs(dx) === 2.8 || dz === 2.8) c.box(0.2, 1.05, 0.2, { x: 15 + dx, y: 2.4, z: 44 + dz, mat: 'marble', ...g });
+        for (let i = 0; i < 7; i++) c.box(1.8, 0.33 * (i + 1), 0.34, { x: 15, z: 44 - 2.98 - (6 - i) * 0.34, mat: 'stone', ...g });
         // 石板路：不规则的石块嵌在土里，进宫门分成"人"字，绕着池子往北到碑亭、书楼、北院门
         const flags = [0, 1, 2, 3, 4, 5].map((k) => pieces.geo(`xn-flag-${k}`, () => flagstone(k + 3)));
         for (const line of [
-          [[0, 55.6], [0, 51.5], [-7, 49], [-14, 47.6], [-17.2, 42], [-14.6, 34], [-14.4, 15], [-12.2, 12.6]],
-          [[0, 51.5], [7, 49], [11.4, 47.6], [19.2, 47], [19.4, 40], [14.6, 34], [14.4, 15], [15, 9.5], [16.2, 3]],
+          [[0, 55.6], [0, 52.4], [-7, 50.4], [-15, 49.8], [-19.4, 47], [-19.8, 41], [-14.6, 34], [-14.4, 15], [-12.2, 12.6]],
+          [[0, 52.4], [7, 50.4], [15, 50.2], [20.4, 47.6], [20.6, 41], [14.6, 34], [14.4, 15], [15, 9.5], [16.2, 3]],
           [[16.2, 3], [16, -9], [12.5, -19], [3, -21.5], [0, -23.4]],
         ]) {
           for (let i = 0; i < line.length - 1; i++) {
@@ -150,7 +165,7 @@ export const wenyuan = {
           }
         }
         // 阁后的小叠石（挡着北院门）
-        for (let i = 0; i < 12; i++) st(-9 + i * 1.6 + rr.range(-0.5, 0.5), -0.3, -15 + rr.range(-2, 2), rr.range(1.2, 2.4));
+        for (const [u, w, h] of [[-7.4, 4, 2], [-1.6, 5, 3.3], [4.8, 4.4, 2.4]]) crag(c, set, u, -15, w, h, () => -0.1, { ry: rr.range(-0.3, 0.3), foot: 4, mat: 'taihu', group: 'xnwy' });
       },
     });
 
@@ -159,7 +174,8 @@ export const wenyuan = {
     const bn = new Builder(pieces, { mat: 'earth', group: 'xnwy-now', fate: 'rubble', region: 'xnWy', seed: 8602 });
     bn.at({ x: W.x, z: W.z, ry: N.tilt }, (c) => {
       const [u0, v0, u1, v1] = POND;
-      c.box(u1 - u0 + 0.6, 1.0, v1 - v0 + 0.6, { x: (u0 + u1) / 2, y: -1.2, z: (v0 + v1) / 2, mat: 'earth', plain: true, noShadow: true });
+      for (const [a0, b0, a1, b1] of LINES) c.box(a1 - a0, 0.8, b1 - b0, { x: (a0 + a1) / 2, y: -0.48, z: (b0 + b1) / 2, mat: 'stone', plain: true });
+      c.box(u1 - u0 + 2.2, 1.0, v1 - v0 + 2.2, { x: (u0 + u1) / 2, y: -1.2, z: (v0 + v1) / 2, mat: 'earth', plain: true, noShadow: true });
       const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
       const rr = c.rng;
       for (let i = 0; i < 8; i++) c.add(stones[rr.int(0, 2)], { x: rr.range(-5, 5), y: -0.4, z: 24 + rr.range(-4, 4), sx: rr.range(0.9, 1.9), sy: rr.range(0.5, 1.0), sz: rr.range(0.9, 1.9), ry: rr.range(0, 6.28), rz: rr.range(-0.5, 0.5), mat: 'taihu' });

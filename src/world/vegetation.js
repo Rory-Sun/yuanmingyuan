@@ -5,7 +5,9 @@ import { shared } from '../core/shared.js';
 import { L, distToAxis, inPool, hillOnPath } from './layout.js';
 import { nearNorthWall, nearEastWall, nearNorthEnd, NORTH_X1 } from './northwall.js';
 import { XY_WALLS } from './enclosure.js';
+import { ARBORS } from './maze.js';
 import { TUFT } from './ground.js';
+import { farWater } from './farwater.js';
 import { meadowDetail } from './meadow.js';
 import { DrawLists } from '../core/drawlist.js';
 
@@ -913,6 +915,44 @@ function peach(seed, far = false) {
   return m;
 }
 
+/**
+ * 灌木：没有主干，五六根细枝从地面散出来，叶子一直长到离地一两拃。照十个单位高来搭，栽的时候缩到一两米。
+ * 单数的种子是矮而宽的一丛，双数的高一些、散一些
+ */
+function shrub(seed, far = false) {
+  const rng = new RNG(seed);
+  const m = new TreeMesh();
+  const low = seed % 2 === 1;
+  const R = low ? 5.6 : 4.2;
+  const top = low ? 7.4 : 9.4;
+  const crown = V(0, top * 0.36, 0);
+  const lobes = [];
+  const n = far ? 7 : 11;
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + rng.range(-0.3, 0.3);
+    const t = (i + 0.5) / n; // 0 = 正中最高的，1 = 外圈贴地的
+    const r = R * Math.sqrt(t) * rng.range(0.8, 1.15);
+    lobes.push(V(Math.cos(a) * r, Math.max(1.5, top * (0.86 - 0.62 * t) * rng.range(0.82, 1.12)), Math.sin(a) * r));
+  }
+  lobes.forEach((c, i) => {
+    if (!far && i % 2 === 0) {
+      const foot = V(c.x * 0.12, -0.4, c.z * 0.12);
+      const mid = V(c.x * 0.45, c.y * 0.6, c.z * 0.45);
+      m.stick(foot, mid, 0.2, 0.13, 3);
+      m.stick(mid, c, 0.13, 0.05, 3);
+    }
+    const per = far ? 3 : 5;
+    for (let j = 0; j < per; j++) {
+      const p = c.clone().add(V(rng.gauss() * 0.95, rng.gauss() * 0.8, rng.gauss() * 0.95));
+      p.y = Math.max(1.1, p.y);
+      const out = p.clone().sub(crown);
+      const depth = Math.min(1, out.length() / R);
+      m.puff(p, rng.range(2.5, 3.5) * (far ? 1.35 : 1), rng.chance(0.75) ? TILE.leaf : TILE.elm, V(out.x / R, out.y / top + 0.35, out.z / R).normalize(), (0.42 + 0.58 * depth) * (0.62 + 0.38 * Math.min(1, p.y / (top * 0.7))), rng);
+    }
+  });
+  return m;
+}
+
 // ---------- 材质 ----------
 const TREE_VERT_PARS = /* glsl */ `
 attribute vec2 aOff;   // 叶簇面片的角点偏移（米）；枝干为 0
@@ -1371,9 +1411,20 @@ function createBlades(scene, groundUniforms) {
   };
   mat.customProgramCacheKey = () => 'ymy-blades7';
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.frustumCulled = false;
   mesh.receiveShadow = true;
-  const out = { mesh, uniforms, N, count: N };
+  // 草只长在镜头脚下这一圈（地坪高 0，里圈到 5.3 米、外圈到 15.4 米就矮没了）：这一圈不在画面里就整个不画 —— 站得高、往平处看都是这样
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 16);
+  const out = {
+    mesh,
+    uniforms,
+    N,
+    count: N,
+    aim(camera) {
+      uniforms.uCamB.value.copy(camera.position);
+      geo.boundingSphere.center.set(camera.position.x, 0.2, camera.position.z);
+      geo.boundingSphere.radius = uniforms.uGroundP.value > 0.999 ? 7 : 16;
+    },
+  };
   // 完全复原以后外圈一根也不长，不必过一遍顶点着色
   mesh.onBeforeRender = () => {
     geo.instanceCount = uniforms.uGroundP.value > 0.999 ? Math.min(N1, out.count) : out.count;
@@ -1408,6 +1459,7 @@ export function createVegetation(scene, ground, groundUniforms) {
     elm: { make: elm, variants: [13, 31, 47], mat: foliageMaterial(uniforms, { summer: [0.056, 0.1, 0.034], autumn: [0.33, 0.2, 0.045], bark: [0.1, 0.085, 0.07], thin: 0.45 }) },
     willow: { make: willow, variants: [7, 19, 53], mat: foliageMaterial(uniforms, { summer: [0.082, 0.126, 0.034], autumn: [0.34, 0.27, 0.06], bark: [0.1, 0.088, 0.07], thin: 0.35, hue: 0.25 }) },
     peach: { make: peach, variants: [9, 27, 59], mat: foliageMaterial(uniforms, { summer: [0.075, 0.118, 0.036], autumn: [0.36, 0.25, 0.05], bark: [0.085, 0.06, 0.055] }) },
+    shrub: { make: shrub, variants: [60, 73, 86], mat: foliageMaterial(uniforms, { summer: [0.062, 0.1, 0.034], autumn: [0.25, 0.165, 0.05], bark: [0.1, 0.08, 0.06], thin: 0.4, hue: 1.2 }) },
   };
   const emptyLists = () => Object.fromEntries(Object.keys(species).map((k) => [k, [[], [], []]]));
   // 阔叶树不止一种：成片地分槐、榆（几十米一片，不是一棵隔一棵地掺）；开花的是山桃；
@@ -1467,13 +1519,14 @@ export function createVegetation(scene, ground, groundUniforms) {
   const EA = L.east;
   let eOwn = false;
   const list = emptyLists();
-  const add = (kind, x, z, h, life, rng, autumn) => {
+  const { lakeAt } = farWater();
+  const add = (kind, x, z, h, life, rng, autumn, lift = 0) => {
     kind = pickKind(kind, x, z, life, false);
     let v = rng.int(0, 1);
     // 离场地一百多米开外的树用简化的样子：那么远看不出枝杈，省下一半的三角形
     if (distToAxis(x, z) > 135) v = 2;
     // 只属于今天的树长在坍塌的土台上，要落在土丘表面
-    const y = life[1] === 0 ? ground.groundY(x, z) - 0.15 : ground.baseY(x, z) - 0.1;
+    const y = (life[1] === 0 ? ground.groundY(x, z) - 0.15 : ground.baseY(x, z) - 0.1) + lift;
     const item = { x, y, z, s: h / (kind === 'cypress' ? 9 : 10), rot: rng.range(0, Math.PI * 2), life, tint: [rng.range(0.78, 1.18), autumn, rng.range(-1, 1)] };
     // 今天自生的树不长在镜头飞行的几条走廊上（随机数照抽不误，这样别的树不会跟着挪位置）
     if (life[1] === 0 && flightClear(x, z)) return;
@@ -1486,6 +1539,7 @@ export function createVegetation(scene, ground, groundUniforms) {
     if (!eOwn && x > EA.x0 && x < EA.x1 + 3 && z > EA.z0 - 3 && z < EA.z1 + 3) return;
     // 圆明园的东墙、北墙东头（enclosure.js 里搭的那两段）上不长树
     if ((nearNorthWall(x, z) && x > XY_WALLS.northX0 - 4 && x < NORTH_X1 + 4) || nearNorthEnd(x, z) || (nearEastWall(x, z) && z < XY_WALLS.eastZ1 + 4)) return;
+    if (z > 110 && lakeAt(x, z)) return; // 南面长春园的湖里
     list[kind][v].push(item);
   };
 
@@ -1651,9 +1705,18 @@ export function createVegetation(scene, ground, groundUniforms) {
       else add('cypress', x, z, rng.range(6, 9), [1, 0], rng, 0);
       placed++;
     }
-    // 迷宫里今天的几棵大树：四角（盛时花架的位置）和北半正中的空场
-    for (const [dx, dz] of [[-20.5, 26.2], [20.5, 26.2], [-20.5, -40.5], [20.5, -40.5], [-3, -33], [3.5, -38], [-1, -42.5]]) {
+    // 迷宫里今天的大树（卫星影像）：三座花架的位置上各一棵、东北那座里一棵小的，北半正中的院子里长满了
+    for (const [dx, dz] of [...ARBORS.filter(([x, z]) => x < 0 || z > 0), [-6, -33.5], [4.5, -36], [-3, -39], [7.5, -41], [-7.5, -43.5], [1.5, -45.5], [-3.5, -50], [6.5, -49.5]]) {
       add('broadleaf', MZ.x + dx + rng.range(-0.6, 0.6), MZ.z + dz + rng.range(-0.6, 0.6), rng.range(9, 13), [1, 0], rng, rng.range(0.5, 1));
+    }
+    add('broadleaf', MZ.x + 22.3, MZ.z - 22.6, 4.2, [1, 0], rng, 0.6);
+    // 花架顶上的藤萝（【铜版画】一圈细柱撑着一顶垂叶）：一丛丛矮的，根都抬到架子顶上
+    for (const [dx, dz] of ARBORS) {
+      for (let k = 0; k < 40; k++) {
+        const a = k * 2.4;
+        const r = 3.45 * Math.sqrt((k + 0.4) / 40);
+        add('shrub', MZ.x + dx + Math.cos(a) * r, MZ.z + dz + Math.sin(a) * r, 1.9 - r * 0.1, [0, 1], rng, 0.12, 2.25 - r * 0.05 - (r > 2.9 ? 0.45 : 0));
+      }
     }
     placed = 0;
     for (let i = 0; i < 4000 && placed < 86; i++) {
@@ -1739,13 +1802,14 @@ export function createVegetation(scene, ground, groundUniforms) {
     }
     // 盛时：山上的松柏
     placed = 0;
+    const hillTrees = [];
     const rngH = new RNG(1016); // 山上的树自己一套随机数：别处的树增减，山上的排布不跟着变
-    for (let i = 0; i < 3000 && placed < 125; i++) {
+    for (let i = 0; i < 9000 && placed < 230; i++) {
       const a = rngH.range(0, Math.PI * 2);
       const r = Math.sqrt(rngH.range(0.08, 1)) * (XF.hillR - 1.5);
       const x = XF.hillX + Math.cos(a) * r;
       const z = XF.z + Math.sin(a) * r;
-      if (hillOnPath(x, z, 1.1)) continue;
+      if (hillOnPath(x, z, 0.7) || hillTrees.some(([a, c]) => (a - x) ** 2 + (c - z) ** 2 < 5.3)) continue;
       // 正东留一道口子：山顶的亭子就是为了往东看线法画的
       if (x > XF.hillX && Math.abs(z - XF.z) < 4 + (x - XF.hillX) * 0.22) continue;
       // 西南也留一道：从山门里（"线法山"机位、铜版画《线法山正面》的取景）望得见山顶的亭子
@@ -1753,11 +1817,20 @@ export function createVegetation(scene, ground, groundUniforms) {
         const cx = XF.gateX + 3.5 - XF.hillX;
         const cz = 11.6;
         const t = Math.max(0, Math.min(1, ((x - XF.hillX) * cx + (z - XF.z) * cz) / (cx * cx + cz * cz)));
-        if (Math.hypot(x - XF.hillX - cx * t, z - XF.z - cz * t) < 5) continue;
+        if (Math.hypot(x - XF.hillX - cx * t, z - XF.z - cz * t) < 3.6) continue;
       }
-      if (rngH.chance(0.6)) add('pine', x, z, rngH.range(5, 8), [0, 1], rngH, 0);
-      else add('cypress', x, z, rngH.range(5, 8), [0, 1], rngH, 0);
+      hillTrees.push([x, z]);
+      // 越靠山顶越矮：画上树梢顺着山形斜下去，亭子始终露在外头
+      const top = 1 - 0.25 * (1 - r / XF.hillR);
+      if (rngH.chance(0.45)) add('pine', x, z, rngH.range(4.6, 7) * top, [0, 1], rngH, 0);
+      else add('cypress', x, z, rngH.range(4.6, 7.4) * top, [0, 1], rngH, 0);
       placed++;
+    }
+    // 【铜版画·线法山正面】当中那条山脊上只有三棵：山脚一棵，半腰左右各一棵
+    for (const [r, s, h] of [[25.6, 0.02, 5.4], [14.2, 0.24, 4.6], [14.2, -0.24, 4.8]]) {
+      const x = XF.hillX - Math.cos(s) * r;
+      const z = XF.z + Math.sin(s) * r;
+      if (!hillOnPath(x, z, 0.3)) add('pine', x, z, h, [0, 1], rngH, 0);
     }
     // 盛时：其余各处
     placed = 0;
@@ -1807,6 +1880,24 @@ export function createVegetation(scene, ground, groundUniforms) {
     }
   }
 
+  // 4. 林下的灌木：跟着树走。盛时只有院墙外面那几圈林子里有 —— 铜版画上院子里的树底下都是干干净净的地
+  {
+    const rng = new RNG(1017);
+    w2Own = eOwn = true;
+    for (const t of Object.values(list).flat(2)) {
+      const [now, then] = t.life;
+      const a = rng.range(0, Math.PI * 2);
+      const r = rng.range(1.4, 4.2);
+      const big = rng.next();
+      if (rng.next() > 0.62 || !now) continue;
+      const x = t.x + Math.cos(a) * r;
+      const z = t.z + Math.sin(a) * r;
+      if (ruinClear(x, z) || resClear(x, z)) continue;
+      add('shrub', x, z, 0.8 + 1.8 * big * big, [1, then && big > 0.35 ? 1 : 0], rng, rng.range(0.3, 1));
+    }
+    w2Own = eOwn = false;
+  }
+
   const meshes = [];
   // 只有今天才有的树（0）、只有盛时才有的树（1）、一直都在的树（2）分开成片：复原以后今天的树缩成零大小，混在一片里的话显卡照样要算一遍，
   // 投影子时再算一遍 —— 整片跳过，每帧省好几毫秒
@@ -1814,7 +1905,7 @@ export function createVegetation(scene, ground, groundUniforms) {
   const eraOn = [true, true, true];
   const showEra = (m) => (m.visible = eraOn[m.userData.era]);
   // 各片景区的树各有一份要画的清单（见 core/drawlist.js）。远处换用的四级：棵高在画面上不到一百一十、五十五、二十六、十四个像素时换
-  const TREE_ERR = [0, 0.068, 0.136, 0.29, 0.54];
+  const TREE_ERR = [0, 0.062, 0.122, 0.26, 0.48];
   const lists = {};
   let sources = [];
   const bindTree = (mesh, geo, inst, first) => {
@@ -1838,9 +1929,14 @@ export function createVegetation(scene, ground, groundUniforms) {
     if (!all.length) return;
     const lod = ((species[kind].geo ||= {})[v] ||= (() => {
       const t = species[kind].make(species[kind].variants[v], v === 2);
+      // 灌木小，投影子用精简的一级就够
+      if (kind === 'shrub') {
+        const geo = [t.build(), t.thin(26, 0.1), t.thin(12, 1), t.thin(6, 1)];
+        return { geo, errs: [0, 0.1, 0.2, 0.42], cast: geo[1] };
+      }
       return { geo: [t.build(), t.thin(60, 0.04), t.thin(32, 0.07), t.thin(16, 0.15), t.thin(9, 0.25)], errs: TREE_ERR };
     })());
-    const base = lod.geo[0];
+    const base = lod.cast || lod.geo[0];
     if (!base.boundingSphere) base.computeBoundingSphere();
     // 镜头（和阴影相机）看不到的那几片整个不画。
     // 场地东西长四百米，站在大水法前时，养雀笼那头的几百棵树不该再过一遍顶点着色
@@ -1877,6 +1973,7 @@ export function createVegetation(scene, ground, groundUniforms) {
         data.set(it.tint, o + 16);
         data.set(it.life, o + 19);
         src.scl[start + i] = it.s;
+        if (kind === 'shrub') src.size[start + i] = it.s * 2.6; // 高不到三四个像素的就不画了
         src.rad[start + i] = (radius + 1.5) * it.s * 1.1 + 1; // 叶簇伸出去的、风里摆的都算上
       });
       start += items.length;
@@ -2032,7 +2129,7 @@ export function createVegetation(scene, ground, groundUniforms) {
       sunV.copy(shared.uSunDir.value).transformDirection(camera.matrixWorldInverse);
       uniforms.uSunDirV.value.copy(sunV);
       uniforms.uSunColorF.value.copy(shared.uSunColor.value);
-      blades.uniforms.uCamB.value.copy(camera.position);
+      blades.aim(camera);
     },
   };
 }

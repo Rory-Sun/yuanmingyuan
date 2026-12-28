@@ -3,9 +3,11 @@ import { Builder } from './pieces.js';
 import { L } from './layout.js';
 import { extrudeOutline, flatShape, lathe, merge } from '../geo/kit.js';
 import { urn } from '../geo/classical.js';
+import { gablePediment, octPanel } from '../geo/hytorder.js';
 import { balustrade, column, yawOf } from './parts.js';
-import { polyRoof, ringOf } from './fangwaiguan.js';
+import { polyRoof } from './fangwaiguan.js';
 import { archHead } from './xieqiqu.js';
+import { crag, rockSet } from './jz/jiuzhou.js';
 
 /**
  * 东段：线法山门、线法山、线法山东门、方河、线法画（线法墙）。西洋楼最东头的一组，是一出"透视布景戏"：
@@ -14,8 +16,10 @@ import { archHead } from './xieqiqu.js';
  * 依据分三等，代码里逐处注明：
  *   【遗址】卫星图上相对真实的大水法量的（±2 米）：方河今天还在 —— 西头、东头的位置和水面的宽度；
  *           往东的游人道到头的地方（取作线法山门）；林间一小块浅色（取作东门）。线法山整个在树冠下面，量不到。
- *   【铜版画】《线法山门正面》《线法山正面》《线法山东门》《湖东线法画》：两座门的样子、门前成行成列的三层塔形修剪树、
- *           圆山顶上的八角亭、山脚的矮墙和门柱、方河东岸的半圆踏步和抹角、两座券门小楼、楼后画着街景的布景墙和尽头的远山。
+ *   【铜版画】《线法山门正面》《线法山正面》《线法山东门》《湖东线法画》：两座门的样子（正中一个券洞、两边各一个方门洞，门头上贝壳花；
+ *           西门檐口是平的，东门檐口随着券洞拱起来、两边顶上各一座两折的方尖顶小楼）、门前成行成列的三层塔形修剪树、
+ *           圆山顶上的八角石亭（四面开门，斜着的四面是八角花匾，每面顶上一个三角楣，瓦顶上收成一圈小檐再起尖顶；画上没有栏杆）、
+ *           满山成排的树、当中一条露着的山脊、山脚的矮墙和门柱、方河东岸的半圆踏步和抹角、两座券门小楼、楼后画着街景的布景墙和尽头的远山。
  *   【图与测绘】线法墙南北两边各五道八字状断墙，前后距离渐次增大 —— 铜版画《湖东线法画》和 1934 年的测绘图都是每边五道，
  *           圆明园管理处《圆明园研究》第 65 期也作"十面砖墙、南北分立、五列平行"（另有一篇园方文章作"七道"，没有采用）；
  *           线法山在同治年间的样式雷图上标作"转马台"，有盘道上山。
@@ -31,7 +35,7 @@ export function buildXianfa(pieces) {
       throw new Error('几何体 ' + k + ' 应当已由前面的搭建步骤建好');
     });
   const gCrest = need('yyg-door-crest');
-  const rocks = [0, 1, 2].map((k) => need(`bank-rock-${k}`));
+  const rocks = rockSet(pieces);
   const X = L.xf;
   const E = L.east;
   const EZ = X.z;
@@ -48,32 +52,20 @@ export function buildXianfa(pieces) {
   const gUrn = G('xf-urn', () => urn(1.1, 0.34));
   const gArchHead = G('xf-arch-head', archHead);
   // 【铜版画】门前、山前的树都修剪成三层的塔形，一棵棵排成方阵
+  // 画上的样子：下面两层是扁扁的圆盘，最上一层像一枚尖头朝上的桃子，层和层之间露着一截树干
   const gTopiary = G('xf-topiary', () => {
-    const parts = [];
-    const trunk = new THREE.CylinderGeometry(0.09, 0.12, 0.9, 6);
-    trunk.translate(0, 0.45, 0);
-    parts.push(trunk);
-    [[1.25, 1.35], [0.98, 2.35], [0.68, 3.2]].forEach(([r, y]) => {
-      const s = new THREE.SphereGeometry(r, 12, 8);
-      s.scale(1, 0.72, 1);
-      s.translate(0, y, 0);
-      parts.push(s);
-    });
-    const g = merge(parts);
+    const trunk = new THREE.CylinderGeometry(0.07, 0.11, 2.6, 6);
+    trunk.translate(0, 1.3, 0);
+    const disc = (r, y, h) => lathe([[0, y], [r * 0.62, y + h * 0.02], [r * 0.95, y + h * 0.22], [r, y + h * 0.45], [r * 0.86, y + h * 0.74], [r * 0.5, y + h * 0.95], [0, y + h]], 14);
+    const bud = lathe([[0, 2.26], [0.46, 2.29], [0.76, 2.5], [0.85, 2.8], [0.76, 3.12], [0.5, 3.45], [0.2, 3.74], [0, 3.92]], 14);
+    const g = merge([trunk, disc(1.16, 0.56, 0.92), disc(1.02, 1.44, 0.86), bud]);
     g.deleteAttribute('uv');
     return g;
   });
   const green = { mat: 'hedge', group: 'garden', fate: 'rise' };
-  const rockery = (b, cx, cz, n, rr, o = {}) => {
-    for (let k = 0; k < n; k++) {
-      // 叠石：许多块半米到一米多的石头堆成一座小山，越靠中间堆得越高
-      const a = rr.range(0, 6.28);
-      const t = Math.sqrt(rr.next());
-      const d = t * 3.4;
-      const s = rr.range(0.9, 2.1);
-      const g = rr.range(0.46, 0.6);
-      b.add(rr.pick(rocks), { x: cx + Math.cos(a) * d, y: (1 - t) * rr.range(0.6, 2.3), z: cz + Math.sin(a) * d * 1.7, ry: rr.range(0, 6.28), rz: rr.range(-0.4, 0.4), sx: s * rr.range(0.7, 1.1), sy: s * rr.range(1.0, 1.9), sz: s * rr.range(0.7, 1.1), mat: 'stone', tint: new THREE.Color(g, g, g * 0.96), group: 'xf-base', fate: 'rise', ...o });
-    }
+  // 【铜版画·线法山东门】门两旁的叠石：靠门的一座最高，往外、往前一座座低下来
+  const rockery = (b, cx, cz, s, list) => {
+    for (const [dx, dz, w, h] of list) crag(b, rocks, cx + dx, cz + s * dz, w, h, () => 0, { mat: 'taihu', group: 'xf-base', fate: 'rise' });
   };
 
   // 门两边一间一块凹心的墙（同花园门那道墙的做法），沿世界 z 方向从 z0 排到 z1
@@ -92,10 +84,10 @@ export function buildXianfa(pieces) {
   };
 
   /**
-   * 一座牌楼式的西洋门。局部坐标：面阔沿 x，厚沿 z。
-   * three：两侧开间是不是也开门洞（东门三个门洞，西门只有正中一个、两边是假门）；turret：两侧开间顶上是不是起小楼
+   * 一座牌楼式的西洋门：正中一个券洞，两边各一个方门洞。局部坐标：面阔沿 x，厚沿 z。
+   * turret：东门的做法 —— 檐口随券洞拱起来、两侧开间顶上起小楼、墙前立圆柱；西门是平檐口、方壁柱
    */
-  const gate = (b, { three, turret, zone }) => {
+  const gate = (b, { turret, zone }) => {
     const ruin = { h: 0.3, vary: 0.4, debris: 0.25 };
     const CWd = 5.0; // 正中一间的宽
     const SW = 3.6; // 两侧各一间
@@ -111,52 +103,77 @@ export function buildXianfa(pieces) {
       b.wall(GM, top0, TH - 0.1, { x: s * (CWd / 2 + GM / 2), mat: 'stone', group: 'xf-wall', course: top0 / 12, block: 0.9, ruin, zone });
     }
     b.add(gArchHead, { y: PH, sx: CWd, sy: 4, sz: TH / 0.4, mat: 'stone', group: 'xf-wall', fate: 'rise' });
+    // 一根方壁柱：柱座、刻花的柱身、柱头
+    const pilaster = (x, z, h, w = 0.62) => {
+      const o = { x, z, group: 'xf-order', fate: [0, 0.3], zone };
+      b.box(w + 0.16, 1.0, 0.42, o);
+      b.box(w, h - 1.5, 0.3, { ...o, y: 1.0 });
+      b.box(w - 0.26, h - 2.1, 0.36, { ...o, y: 1.3, mat: 'marbleRelief' });
+      b.box(w + 0.2, 0.5, 0.44, { ...o, y: h - 0.5 });
+    };
     for (const s of [-1, 1]) {
-      for (const z of [-TH / 2 - 0.42, TH / 2 + 0.42]) for (const dx of [-0.38, 0.38]) column(b, { x: s * (CWd / 2 + GM / 2) + dx, z, r: 0.25, pedestal: 1.0, shaft: 4.1, capH: 0.55, group: 'xf-order', zone });
+      const px = s * (CWd / 2 + GM / 2);
+      for (const q of [-1, 1]) {
+        if (turret) column(b, { x: px, z: q * (TH / 2 + 0.42), r: 0.3, pedestal: 1.0, shaft: 4.1, capH: 0.55, group: 'xf-order', zone });
+        else pilaster(px, q * (TH / 2 + 0.06), top, 0.82);
+      }
     }
-    b.box(CWd + 2 * GM + 0.8, 0.62, TH + 1.5, { y: top, group: 'xf-wall', fate: 'rise', order: 0.9 });
-    b.box(CWd + 2 * GM + 1.2, 0.2, TH + 1.9, { y: top + 0.62, group: 'xf-wall', fate: 'rise', order: 0.95 });
-    b.box(CWd - 0.6, 1.0, TH - 0.3, { y: top + 0.82, group: 'xf-top', fate: 'rise' });
-    for (const z of [0.3, -0.3]) b.add(gCrest, { y: top + 1.82, z, ry: z < 0 ? Math.PI : 0, s: 1.7, group: 'xf-top', fate: 'pop' });
+    if (turret) {
+      // 檐口：从两边平着过来，到券洞上头缓缓拱起一米一
+      const HWc = CWd / 2 + GM + 0.4;
+      const rise = (x) => 1.1 * Math.max(0, Math.cos((Math.min(1, Math.abs(x) / 2.9) * Math.PI) / 2)) ** 1.6;
+      const N = 28;
+      const line = (hw, y) => Array.from({ length: N + 1 }, (_, i) => { const x = -hw + (2 * hw * i) / N; return [x, y + rise(x)]; });
+      const band = (hw, y0, y1, d) => extrudeOutline([...line(hw, y0), ...line(hw, y1).reverse()], d);
+      b.add(G('xf-wave-wall', () => extrudeOutline([[-2.9, 0], [2.9, 0], ...line(2.9, 0.02).reverse()], TH - 0.1)), { y: top, mat: 'stone', group: 'xf-wall', fate: 'rise', order: 0.85 });
+      b.add(G('xf-wave-band', () => merge([band(HWc, 0, 0.2, TH + 0.9), band(HWc, 0.2, 0.42, TH + 0.6), band(HWc + 0.1, 0.42, 0.62, TH + 1.3), band(HWc + 0.2, 0.62, 0.82, TH + 1.8)])), { y: top, group: 'xf-wall', fate: 'rise', order: 0.9 });
+      // 券顶的石座：两头卷着的一只扁座，上头一组冠饰
+      b.box(2.3, 0.75, TH - 0.2, { y: top + 1.72, mat: 'marbleRelief', group: 'xf-top', fate: 'rise' });
+      b.box(2.6, 0.16, TH + 0.1, { y: top + 2.47, group: 'xf-top', fate: 'rise' });
+      for (const z of [0.3, -0.3]) b.add(gCrest, { y: top + 2.62, z, ry: z < 0 ? Math.PI : 0, s: 1.35, group: 'xf-top', fate: 'pop' });
+      for (const s of [-1, 1]) {
+        b.box(0.8, 0.42, 0.8, { x: s * (CWd / 2 + GM / 2), y: top + 0.82, group: 'xf-top', fate: 'rise' });
+        b.add(gUrn, { x: s * (CWd / 2 + GM / 2), y: top + 1.24, s: 1.1, group: 'xf-top', fate: 'pop' });
+      }
+    } else {
+      b.box(CWd + 2 * GM + 0.8, 0.62, TH + 0.9, { y: top, group: 'xf-wall', fate: 'rise', order: 0.9 });
+      b.box(CWd + 2 * GM + 1.2, 0.2, TH + 1.4, { y: top + 0.62, group: 'xf-wall', fate: 'rise', order: 0.95 });
+      b.box(CWd - 0.6, 0.8, TH - 0.3, { y: top + 0.82, group: 'xf-top', fate: 'rise' });
+      for (const z of [0.3, -0.3]) b.add(gCrest, { y: top + 1.6, z, ry: z < 0 ? Math.PI : 0, s: 1.7, group: 'xf-top', fate: 'pop' });
+      for (const s of [-1, 1]) b.add(gUrn, { x: s * (CWd / 2 + GM / 2), y: top + 0.82, s: 0.9, group: 'xf-top', fate: 'pop' });
+    }
     // 两侧
-    const SH = 5.3;
+    const SH = turret ? 5.3 : top; // 西门画上檐口是一条直线，两侧和正中一样高
     for (const s of [-1, 1]) {
       const cx = s * (CWd / 2 + GM + SW / 2);
-      if (three) {
-        // 侧门洞：宽 1.9 米的圆券
-        const SP = 2.9;
-        const AW = 2.4;
-        const ASY = 2.0;
-        const PW = (SW - AW * 0.8) / 2;
-        for (const d of [-1, 1]) b.wall(PW, SP + 0.72 * ASY, TH - 0.2, { x: cx + d * (SW / 2 - PW / 2), mat: 'stone', group: 'xf-wall', course: (SP + 0.72 * ASY) / 8, block: 0.9, ruin, zone });
-        b.add(gArchHead, { x: cx, y: SP, sx: AW, sy: ASY, sz: (TH - 0.2) / 0.4, mat: 'stone', group: 'xf-wall', fate: 'rise' });
-        b.box(SW, SH - SP - 0.72 * ASY, TH - 0.2, { x: cx, y: SP + 0.72 * ASY, mat: 'stone', group: 'xf-wall', fate: 'rise', plain: true });
-      } else {
-        b.wall(SW, SH, TH - 0.2, { x: cx, mat: 'stone', group: 'xf-wall', course: SH / 10, block: 1.0, ruin, zone });
-        // 假门：一块凹进去的石心，上头一朵小山花
-        for (const z of [(TH - 0.2) / 2, -(TH - 0.2) / 2]) {
-          b.box(1.7, 3.3, 0.14, { x: cx, y: 0.3, z, group: 'xf-order', fate: 'rise', plain: true });
-          b.box(2.1, 0.22, 0.3, { x: cx, y: 3.6, z, group: 'xf-order', fate: 'rise', plain: true });
-          b.add(gCrest, { x: cx, y: 3.82, z: z + Math.sign(z) * 0.1, ry: z < 0 ? Math.PI : 0, s: 0.62, group: 'xf-top', fate: 'pop' });
-        }
+      // 侧门：方门洞，宽 1.5、高 2.9 米，石门套，门头上一朵贝壳花
+      const DW = 1.5;
+      const DH = 2.9;
+      const PW = (SW - DW) / 2;
+      for (const d of [-1, 1]) b.wall(PW, DH, TH - 0.2, { x: cx + d * (SW / 2 - PW / 2), mat: 'stone', group: 'xf-wall', course: DH / 6, block: 0.9, ruin, zone });
+      b.box(SW, SH - DH, TH - 0.2, { x: cx, y: DH, mat: 'stone', group: 'xf-wall', fate: 'rise', plain: true });
+      for (const z of [(TH - 0.2) / 2, -(TH - 0.2) / 2]) {
+        for (const d of [-1, 1]) b.box(0.26, DH + 0.1, 0.18, { x: cx + d * (DW / 2 + 0.11), z, group: 'xf-order', fate: 'rise', plain: true });
+        b.box(DW + 0.5, 0.3, 0.2, { x: cx, y: DH, z, group: 'xf-order', fate: 'rise', plain: true });
+        b.box(DW + 0.9, 0.16, 0.4, { x: cx, y: DH + 0.3, z, group: 'xf-order', fate: 'rise', plain: true });
+        b.add(gCrest, { x: cx, y: DH + 0.46, z: z + Math.sign(z) * 0.08, ry: z < 0 ? Math.PI : 0, s: 0.72, group: 'xf-top', fate: 'pop' });
+        if (!turret) pilaster(s * (CWd / 2 + GM + SW - 0.36), z + Math.sign(z) * 0.1, SH, 0.6);
       }
       b.box(0.56, SH, TH + 0.2, { x: s * (CWd / 2 + GM + SW + 0.1), group: 'xf-order', fate: [0.12, 0.3], zone });
       b.box(SW + 1.0, 0.5, TH + 0.5, { x: cx + s * 0.2, y: SH, group: 'xf-wall', fate: 'rise', order: 0.9 });
       b.box(SW + 1.3, 0.18, TH + 0.8, { x: cx + s * 0.2, y: SH + 0.5, group: 'xf-wall', fate: 'rise', order: 0.95 });
       if (turret) {
-        // 【铜版画·东门】两侧开间顶上各起一座小楼，尖顶上立宝瓶
-        b.box(1.9, 2.0, TH + 0.1, { x: cx, y: SH + 0.68, group: 'xf-top', fate: 'rise' });
-        for (const d of [-1, 1]) b.box(0.3, 2.0, TH + 0.3, { x: cx + d * 0.95, y: SH + 0.68, group: 'xf-top', fate: 'rise', plain: true });
-        for (const z of [(TH + 0.1) / 2, -(TH + 0.1) / 2]) b.box(0.9, 1.3, 0.1, { x: cx, y: SH + 1.0, z, mat: 'stone', tint: new THREE.Color(0.2, 0.2, 0.22), group: 'xf-top', fate: 'rise', plain: true, noShadow: true });
-        b.box(2.6, 0.24, TH + 0.8, { x: cx, y: SH + 2.68, group: 'xf-top', fate: 'rise' });
-        // 石砌的钟形小顶
-        b.add(G('xf-turret-roof', () => {
-          const g = lathe([[1.75, 0], [1.6, 0.25], [1.05, 0.6], [0.7, 1.05], [0.52, 1.5], [0.3, 1.8], [0, 1.9]], 4);
+        // 【铜版画·东门】两侧开间顶上各一座方尖顶：两折，下折陡、往里凹，当中一圈檐线，上折也往里凹，平顶上立宝瓶
+        b.add(G('xf-turret', () => {
+          const k = Math.SQRT2;
+          const g = lathe([[1.5, 0], [1.5, 0.22], [1.38, 0.3], [1.16, 0.75], [1.02, 1.3], [0.96, 1.62], [1.14, 1.7], [1.18, 1.9], [1.02, 1.98], [0.76, 2.2], [0.56, 2.62], [0.48, 2.95], [0.64, 3.0], [0.64, 3.14], [0, 3.14]].map(([r, y]) => [r * k, y]), 4).toNonIndexed();
           g.rotateY(Math.PI / 4);
-          g.scale(1, 1, 0.8);
+          g.scale(1, 1, 0.72);
+          g.computeVertexNormals();
           return g;
-        }), { x: cx, y: SH + 2.92, group: 'xf-top', fate: 'rise' });
-        b.add(gUrn, { x: cx, y: SH + 4.75, s: 0.8, group: 'xf-top', fate: 'pop' });
+        }), { x: cx, y: SH + 0.68, group: 'xf-top', fate: 'rise' });
+        for (const z of [0.99, -0.99]) b.add(gCrest, { x: cx, y: SH + 1.0, z: z * 0.9, ry: z < 0 ? Math.PI : 0, s: 0.62, group: 'xf-top', fate: 'pop' });
+        b.add(gUrn, { x: cx, y: SH + 3.82, s: 0.95, group: 'xf-top', fate: 'pop' });
       } else {
         for (const z of [0.3, -0.3]) b.add(gCrest, { x: cx, y: SH + 0.68, z, ry: z < 0 ? Math.PI : 0, s: 1.05, group: 'xf-top', fate: 'pop' });
       }
@@ -183,7 +200,7 @@ export function buildXianfa(pieces) {
     }
     let half = 0;
     root.at({ x: X.gateX, z: EZ, ry: Math.PI / 2 }, (b) => {
-      half = gate(b, { three: false, turret: false, zone: 'xfg' });
+      half = gate(b, { turret: false, zone: 'xfg' });
     });
     panelWall(root, X.gateX, EZ - half, E.z0, 'xfGate');
     panelWall(root, X.gateX, EZ + half, E.z1, 'xfGate');
@@ -220,52 +237,79 @@ export function buildXianfa(pieces) {
         }
       }
 
-      // 山顶：【铜版画】一座八角的西式亭子，每面一个券洞，重檐，顶上一根高高的宝顶
+      // 山顶：【铜版画】一座八角的石亭。四面开方门，斜着的四面是八角花匾；转角立壁柱；每面顶上一个三角楣，里头一块盾；
+      // 瓦顶不高，八条脊头上各卷起一只涡兽，往上收成一圈小檐，再起一个凹身的尖顶。三级八角踏步，外面是一圈平地，没有栏杆
       b.at({ y: X.hillH, region: 'xfTop' }, (p) => {
-        const R = 3.3;
-        const ST = 0.5;
-        const H1 = 4.0;
-        p.add(G('xf-pav-base', () => {
-          const g = new THREE.CylinderGeometry(R + 1.0, R + 1.25, ST, 8);
-          g.rotateY(Math.PI / 8);
-          g.translate(0, ST / 2, 0);
-          return g;
-        }), { mat: 'stone', group: 'xf-base', fate: 'survive', old: true, sink: 0.2, dirt: 0.85 });
-        const ap = R * Math.cos(Math.PI / 8);
-        const side = 2 * R * Math.sin(Math.PI / 8);
-        const v = ringOf(R, 8, Math.PI / 8);
-        const PHt = 2.5;
-        for (let j = 0; j < 8; j++) {
-          const a = Math.PI / 4 + (j / 8) * Math.PI * 2;
-          p.add(gArchHead, { x: Math.cos(a) * ap, y: ST + PHt, z: Math.sin(a) * ap, ry: Math.PI / 2 - a, sx: side, sy: (H1 - PHt) / 0.72, group: 'xf-wall', fate: 'rise' });
-          p.box(0.62, H1, 0.62, { x: v[j][0], y: ST, z: v[j][1], ry: -(Math.PI / 8 + (j / 8) * Math.PI * 2), group: 'xf-base', fate: [0, 0.3] });
-        }
-        const ring = (key, r0, r1, h) => G(key, () => {
+        const R = 3.7;
+        const H1 = 3.3;
+        const ST = 0.6;
+        const oct = (key, r0, r1, h) => G(key, () => {
           const g = new THREE.CylinderGeometry(r0, r1, h, 8);
           g.rotateY(Math.PI / 8);
           g.translate(0, h / 2, 0);
-          return g;
+          return g.toNonIndexed();
         });
-        p.add(ring('xf-pav-ring', R + 0.5, R + 0.25, 0.4), { y: ST + H1, group: 'xf-wall', fate: 'rise', order: 1 });
-        const lower = () => polyRoof({ n: 8, r: R + 1.3, topR: 2.3, rise: 1.5, tile: 0.3 });
-        const upper = () => polyRoof({ n: 8, r: 2.9, topR: 0, rise: 2.3, tile: 0.3 });
+        for (let i = 0; i < 3; i++) p.add(oct(`xf-pav-step-${i}`, R + 1.25 - i * 0.36, R + 1.27 - i * 0.36, 0.2), { y: i * 0.2, mat: 'stone', group: 'xf-base', fate: 'survive', old: true, sink: 0.2, dirt: 0.85 });
+        const ap = R * Math.cos(Math.PI / 8);
+        const side = 2 * R * Math.sin(Math.PI / 8);
+        const DW = 1.3;
+        const DH = 2.45;
+        const gPed = G('xf-pav-ped', () => gablePediment(2.5));
+        const gOct = G('xf-pav-oct', () => octPanel(1.5, 2.5));
+        const w = { group: 'xf-wall', fate: 'rise', plain: true };
+        for (let j = 0; j < 8; j++) {
+          const a = (j / 8) * Math.PI * 2;
+          p.at({ x: Math.cos(a) * ap, z: Math.sin(a) * ap, y: ST, ry: Math.PI / 2 - a }, (f) => {
+            if (j % 2 === 0) {
+              const jw = (side - DW) / 2;
+              for (const s of [-1, 1]) {
+                f.box(jw, H1, 0.36, { x: s * (side / 2 - jw / 2), ...w });
+                f.box(0.2, DH + 0.1, 0.46, { x: s * (DW / 2 + 0.1), ...w });
+              }
+              f.box(DW + 0.02, H1 - DH, 0.36, { y: DH, ...w });
+              f.box(DW + 0.6, 0.22, 0.5, { y: DH, ...w });
+            } else {
+              f.box(side, H1, 0.36, w);
+              f.add(gOct, { y: H1 / 2, z: 0.17, group: 'xf-order', fate: 'rise' });
+            }
+            f.box(side + 0.24, 0.3, 0.62, { y: H1, ...w, order: 0.95 });
+            f.add(gPed, { y: H1 + 0.02, z: 0.16, sx: 1.06, sy: 0.98, group: 'xf-top', fate: 'rise' });
+          });
+          // 转角的壁柱
+          const q = Math.PI / 8 + a;
+          p.at({ x: Math.cos(q) * R, z: Math.sin(q) * R, y: ST, ry: Math.PI / 2 - q }, (c) => {
+            c.box(0.66, 0.5, 0.5, { group: 'xf-order', fate: [0, 0.3] });
+            c.box(0.5, H1 - 0.85, 0.42, { y: 0.5, group: 'xf-order', fate: [0, 0.3] });
+            c.box(0.66, 0.35, 0.52, { y: H1 - 0.35, group: 'xf-order', fate: 'rise' });
+          });
+        }
+        // 三角楣后面的一圈素墙，顶着檐口
+        p.add(oct('xf-pav-attic', R + 0.06, R + 0.06, 1.02), { y: ST + H1 + 0.3, mat: 'marble', group: 'xf-wall', fate: 'rise', order: 0.95 });
+        const y1 = ST + H1 + 1.3;
+        p.add(oct('xf-pav-cornice', R + 0.62, R + 0.3, 0.3), { y: y1 - 0.12, group: 'xf-wall', fate: 'rise', order: 1 });
         const roof = { group: 'xf-roof', fate: 'rise' };
-        const y1 = ST + H1 + 0.4;
-        p.add(G('xf-pav-l-soffit', () => lower().soffit), { y: y1 + 0.1, mat: 'wood', ...roof });
-        p.add(G('xf-pav-l-tiles', () => lower().tiles), { y: y1, mat: 'glazeBlue', ...roof, order: 0.8 });
-        p.add(G('xf-pav-l-hips', () => lower().hips), { y: y1, mat: 'glazeYellow', ...roof, order: 0.9 });
-        p.add(ring('xf-pav-drum', 2.25, 2.25, 1.5), { y: y1 + 1.3, mat: 'plaster', group: 'xf-roof', fate: 'rise' });
-        const y2 = y1 + 2.8;
-        p.add(G('xf-pav-u-soffit', () => upper().soffit), { y: y2 + 0.1, mat: 'wood', ...roof });
-        p.add(G('xf-pav-u-tiles', () => upper().tiles), { y: y2, mat: 'glazeBlue', ...roof, order: 0.85 });
-        p.add(G('xf-pav-u-hips', () => upper().hips), { y: y2, mat: 'glazeYellow', ...roof, order: 0.95 });
-        p.add(G('xf-pav-finial', () => lathe([[0, 0], [0.42, 0], [0.45, 0.14], [0.22, 0.3], [0.18, 0.55], [0.4, 0.85], [0.46, 1.2], [0.3, 1.5], [0.12, 1.7], [0.09, 2.1], [0.2, 2.25], [0.08, 2.45], [0.05, 3.0], [0, 3.1]], 12)), { y: y2 + 2.2, mat: 'gold', group: 'xf-top', fate: 'pop', order: 1 });
-        // 山顶平台边上一圈栏杆，盘道上来的地方（正东）断开
-        const edge = ringOf(X.hillTop - 0.5, 28, Math.PI / 28).filter(([x, z]) => !(x > 0 && Math.abs(z) < 2.4));
-        // filter 之后的点从正东偏北绕一整圈回到正东偏南，正好是一段不闭合的弧
-        const start = edge.findIndex(([x, z]) => x > 0 && z > 0);
-        const arc = [...edge.slice(start), ...edge.slice(0, start)];
-        balustrade(p, arc, { y: 0.02, h: 0.95, bay: 1.5, group: 'xf-top', fate: [0, 0.03] });
+        const lower = () => polyRoof({ n: 8, r: R + 0.85, topR: 1.05, rise: 1.75, tile: 0.27, sag: 0.24 });
+        p.add(G('xf-pav-l-soffit', () => lower().soffit), { y: y1 + 0.24, mat: 'stone', ...roof });
+        p.add(G('xf-pav-l-tiles', () => lower().tiles), { y: y1 + 0.16, mat: 'glazeBlue', ...roof, order: 0.8 });
+        p.add(G('xf-pav-l-hips', () => lower().hips), { y: y1 + 0.16, mat: 'glazeYellow', ...roof, order: 0.9 });
+        // 脊头的涡兽：画上是一只卷尾的水兽，这里做成一朵翻卷的涡花
+        const glazed = (g) => g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+        const gCurl = G('xf-pav-curl', () => glazed(extrudeOutline([[0, 0], [0.62, 0.05], [0.86, 0.2], [0.9, 0.46], [0.72, 0.62], [0.52, 0.52], [0.56, 0.36], [0.68, 0.38], [0.66, 0.26], [0.5, 0.24], [0.36, 0.42], [0.34, 0.66], [0.2, 0.5], [0.06, 0.4], [-0.3, 0.44]], 0.17, { bevel: 0.03 })));
+        for (let j = 0; j < 8; j++) {
+          const q = Math.PI / 8 + (j / 8) * Math.PI * 2;
+          p.add(gCurl, { x: Math.cos(q) * (R - 0.02), y: y1 + 0.26, z: Math.sin(q) * (R - 0.02), ry: -q, s: 0.92, mat: 'glazeYellow', group: 'xf-top', fate: 'pop' });
+        }
+        // 小檐、凹身尖顶、顶上的瓶花
+        const y2 = y1 + 1.78;
+        p.add(oct('xf-pav-neck', 0.98, 1.06, 0.3), { y: y2 - 0.05, group: 'xf-roof', fate: 'rise' });
+        p.add(oct('xf-pav-crown', 1.24, 1.02, 0.42), { y: y2 + 0.22, group: 'xf-roof', fate: 'rise' });
+        p.add(G('xf-pav-cone', () => {
+          const g = lathe([[1.16, 0], [0.86, 0.2], [0.6, 0.55], [0.42, 1.0], [0.36, 1.3], [0, 1.3]], 8).toNonIndexed();
+          g.rotateY(Math.PI / 8);
+          g.computeVertexNormals();
+          return glazed(g);
+        }), { y: y2 + 0.64, mat: 'glazeBlue', group: 'xf-roof', fate: 'rise' });
+        p.add(G('xf-pav-finial', () => lathe([[0.36, 0], [0.4, 0.1], [0.3, 0.2], [0.3, 0.55], [0.56, 0.72], [0.6, 0.84], [0.3, 0.9], [0.2, 1.0], [0.3, 1.2], [0.24, 1.42], [0.12, 1.5], [0.2, 1.62], [0.22, 1.76], [0.12, 1.9], [0, 1.94]], 12)), { y: y2 + 1.92, mat: 'marble', group: 'xf-top', fate: 'pop', order: 1 });
       });
     });
   }
@@ -276,16 +320,14 @@ export function buildXianfa(pieces) {
     const root = new Builder(pieces, { mat: 'marble', group: 'xf-order', seed: 1762, lostAs: 'pop', region: 'xfEgate' });
     let half = 0;
     root.at({ x: X.egateX, z: EZ, ry: Math.PI / 2 }, (b) => {
-      half = gate(b, { three: true, turret: true, zone: 'xfe' });
+      half = gate(b, { turret: true, zone: 'xfe' });
     });
     panelWall(root, X.egateX, EZ - half, E.z0, 'xfEgate');
     panelWall(root, X.egateX, EZ + half, E.z1, 'xfEgate');
     // 【铜版画·线法山东门】门外（东面）一条墁道，两边散着几棵修剪树，再外是叠石
-    const rr = root.rng;
     for (const s of [-1, 1]) {
       for (const [dx, dz] of [[5, 5.5], [9.5, 7.5], [14, 6], [6.5, 11.5], [12, 12.5], [17.5, 10.5]]) root.add(gTopiary, { x: X.egateX + dx, z: EZ + s * dz, s: 0.92, ...green });
-      rockery(root, X.egateX + 9, EZ + s * 22, 34, rr);
-      rockery(root, X.egateX + 20, EZ + s * 19, 24, rr);
+      rockery(root, X.egateX, EZ, s, [[4.5, 14, 6.4, 4.6], [5.5, 21, 7, 3.6], [11, 24, 6, 2.8], [18.5, 21.5, 5.2, 2.6], [22, 16.5, 4, 1.8]]);
     }
     pieces.rubble(30, 'xfe', { seed: 1763, group: 'xf-rubble', min: 0.4, max: 1.5, region: 'xfEgate' });
   }

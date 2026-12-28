@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { hall, yardWall } from '../jz/hall.js';
 import { twoStorey, polyPavilion, flatBridge } from '../jz/compound.js';
-import { TYPES, FACE, taihuStone } from '../jz/jiuzhou.js';
+import { TYPES, FACE, crag, rockSet, taihuStone } from '../jz/jiuzhou.js';
 import { ribbonGeometry } from '../jz/ribbon.js';
 import { X } from './layout.js';
 import { XB_THEN, XB_NOW, XB_PINES } from './yards.js';
@@ -115,18 +115,10 @@ export const zibi = {
     const rr = bs.rng;
     // 九堆：山西麓、南麓、东南（今天影像上的乱石在山的西半），每堆五到九块，叠着堆
     const HEAPS = [[-2062, 64, 4], [-2060, 100, 3.5], [-2048, 96, 3], [-2030, 104, 3], [-2014, 94, 3], [-2058, 50, 3], [-2040, 44, 3.2], [-2024, 56, 2.6], [-2046, 76, 2.8]];
+    const set = rockSet(pieces);
     HEAPS.forEach(([hx, hz, r], hi) => {
       const B2 = hi % 3 === 2 ? br : bs; // 六堆留到今天（影像上那一片乱石），三堆只在盛时
-      const n = 5 + (hi % 4);
-      for (let i = 0; i < n; i++) {
-        const a = rr.range(0, 6.28);
-        const d = rr.range(0, r) * (i === 0 ? 0.2 : 1);
-        const x = hx + Math.cos(a) * d;
-        const z = hz + Math.sin(a) * d * 0.8;
-        const sc = rr.range(1.0, 2.0) * (i === 0 ? 1.5 : 1);
-        const lift = i === 0 ? 0 : rr.range(0, 1.4);
-        B2.add(stones[(i + hi) % 3], { x, y: gy(x, z) - 0.5 + lift, z, sx: sc * rr.range(0.9, 1.4), sy: sc * rr.range(0.7, 1.2), sz: sc * rr.range(0.9, 1.3), ry: rr.range(0, 6.28), mat: 'taihu' });
-      }
+      crag(B2, set, hx, hz, r * 1.7, r * rr.range(0.95, 1.35), gy, { foot: 6 });
     });
     // 石帆室：横云堂东面山脚的石洞（洞口朝西）
     bs.at({ x: -2061, z: 84, ry: Math.PI / 2 }, (c) => {

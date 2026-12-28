@@ -5,6 +5,7 @@ import { J } from './layout.js';
 import { maskKernel, composeMask, landBlur } from './maskwork.js';
 import { vertexNormals } from '../../geo/normals.js';
 import { hillMap } from '../hillmap.js';
+import { drawWater, farWater } from '../farwater.js';
 import { createMeadow } from '../meadow.js';
 import { markOutside } from '../extent.js';
 import { thinTerrain } from '../../core/lod.js';
@@ -72,23 +73,7 @@ function drawLand(Z) {
   gA.lineJoin = 'round';
   const LX = (x) => (x - P.x0) * KL;
   const LZ = (z) => (z - P.z0) * KL;
-  const shape = (wt) => {
-    gA.beginPath();
-    if (Array.isArray(wt)) {
-      const [x0, z0, x1, z1, r] = wt;
-      gA.roundRect(LX(x0), LZ(z0), (x1 - x0) * KL, (z1 - z0) * KL, r * KL);
-      gA.fill();
-    } else if (wt.poly) {
-      wt.poly.forEach((p, i) => (i ? gA.lineTo(LX(p[0]), LZ(p[1])) : gA.moveTo(LX(p[0]), LZ(p[1]))));
-      gA.closePath();
-      gA.fill();
-    } else {
-      // 一条河：沿折线、宽 w
-      gA.lineWidth = wt.w * KL;
-      wt.line.forEach((p, i) => (i ? gA.lineTo(LX(p[0]), LZ(p[1])) : gA.moveTo(LX(p[0]), LZ(p[1]))));
-      gA.stroke();
-    }
-  };
+  const shape = (wt) => drawWater(gA, wt, LX, LZ, KL);
   for (const wt of Z.waters) shape(wt);
   // 湖里的岛：在水上再画回陆地
   gA.fillStyle = '#fff';
@@ -239,13 +224,30 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
   ['R', 'G', 'B'].forEach((key, c) => {
     if (box.has(key)) chans.push({ c, list: box.get(key), s: sig.get(key) || 0 });
   });
+  // 哪里铺了地、是院子、草坪或踩出来的路：一米一格，种灌木时避让（见 world/shrubs.js）
+  const gpx = gP.getImageData(0, 0, rw, rh).data;
+  const nw = Math.floor(w);
+  const nh = Math.floor(h);
+  const busy = new Uint8Array(nw * nh);
+  for (let j = 0; j < nh; j++) {
+    for (let i = 0; i < nw; i++) {
+      const o = ((j * K + 1) * rw + i * K + 1) * 4;
+      const q = o + (2 * rw + 2) * 4;
+      if (Math.max(gpx[o], gpx[o + 1], gpx[o + 2], gpx[q], gpx[q + 1], gpx[q + 2]) > 60) busy[j * nw + i] = 1;
+    }
+  }
+  const pavedAt = (x, z) => {
+    const i = Math.floor(x - P.x0);
+    const j = Math.floor(z - P.z0);
+    return i >= 0 && j >= 0 && i < nw && j < nh && busy[j * nw + i] === 1;
+  };
   const mask = new THREE.DataTexture(null, rw, rh, THREE.RGBAFormat);
   mask.magFilter = THREE.LinearFilter;
   mask.minFilter = THREE.LinearMipmapLinearFilter;
   mask.generateMipmaps = true;
   mask.anisotropy = 4;
   const tw = performance.now();
-  const job = { px: gP.getImageData(0, 0, rw, rh).data, land: land.slice(), rw, rh, lw, lh, chans };
+  const job = { px: gpx, land: land.slice(), rw, rh, lw, lh, chans };
   // 交出去的像素缓冲区转交给了后台线程；后台线程半路出错时要在主线程上照算，就得从画布上重新取一份
   const ready = inWorker(job, [job.px.buffer, job.land.buffer], (sent) => composeMask(sent ? { ...job, px: gP.getImageData(0, 0, rw, rh).data, land: land.slice() } : job)).then((res) => {
     mask.image.data = res.out;
@@ -258,10 +260,13 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
 
   // ---- 地形 ----
   const hillNoise = createNoise2D(23);
+  const lake = farWater();
   const far = (x, z) => {
     const f = smooth(Z.farR[0], Z.farR[1], Z.farDist(x, z));
     if (f <= 0) return 0;
-    return f * (hillNoise.fbm(x * 0.004 + 1.7, z * 0.004 + 4.2, 256, 4, 0.5) * 0.5 + 0.5) * 15;
+    // 隔壁景区的湖面放平；出了这一片六十米以内慢慢过渡，不在边界上切出一道坎
+    const out = smooth(0, 60, Math.max(P.x0 - x, x - P.x1, P.z0 - z, z - P.z1));
+    return f * (hillNoise.fbm(x * 0.004 + 1.7, z * 0.004 + 4.2, 256, 4, 0.5) * 0.5 + 0.5) * 15 * (out > 0 ? 1 - out * (1 - lake.flat(x, z)) : 1);
   };
   const shou = Z.extra ? (x, z) => Z.extra(x, z, hillNoise) : () => 0;
   const map = Z.hillData ? hillMap(Z.hillData, P) : null;
@@ -292,6 +297,9 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
     uGTrack: { value: new THREE.Vector4(...(Z.track || [0, 0, 0, 0])) },
     uGPave: { value: new THREE.Vector3(0.254, 0.25, 0.231) }, // 城砖墁地：青砖是中灰，再亮从高处看就成了水泥地
     uGWater: { value: 1 },
+    uGLake: { value: lake.texture },
+    uGLakeR: { value: lake.rect },
+    uGLakeOn: { value: 0 },
   };
   const shaderOpts = { wood: Z.wood, dist: Z.dist, key: Z.key };
   const material = groundMaterial(uniforms, shaderOpts);
@@ -305,7 +313,7 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
     return deep ? -6 : inside ? (landAt(x, z) < 0.5 ? -6 : -0.4) : far(x, z);
   }, [P.x0, P.x1], [P.z0, P.z1]); // 格线对齐区块边界：跨在边界上的一格会从地面斜插到 -6，水面只铺到边界，外面就露出一个干坑
   // 粗网格不按遮罩画湖床：它在细网格边上那一圈只压低 0.4 米，比水面高，水面伸到细网格边界的地方（池塘被景区边界切开）会露出一条湖床色的黑板
-  const ground = new THREE.Mesh(coarse, groundMaterial({ ...uniforms, uGWater: { value: -1 } }, shaderOpts));
+  const ground = new THREE.Mesh(coarse, groundMaterial({ ...uniforms, uGWater: { value: -1 }, uGLakeOn: { value: 1 } }, shaderOpts));
   ground.receiveShadow = true;
   ground.matrixAutoUpdate = false;
   parent.add(ground);
@@ -358,7 +366,7 @@ export function createZoneGround(parent, textures, mainUniforms, pave, Z) {
 
   // 同一种地面、但不画湖床：盖在今天已经填平的河道上（月牙河），颜色和四周的地连成一片
   const fillMaterial = () => groundMaterial({ ...uniforms, uGWater: { value: 0 } }, shaderOpts);
-  return { ground, patch, detail, meadow, material, uniforms, groundY, baseY: groundY, landAt, fillMaterial, ms, ready };
+  return { ground, patch, detail, meadow, material, uniforms, groundY, baseY: groundY, landAt, pavedAt, fillMaterial, ms, ready };
 }
 
 // 常驻的后台线程：代码就是 maskKernel 的源码（见 maskwork.js），外加收发消息的几行。

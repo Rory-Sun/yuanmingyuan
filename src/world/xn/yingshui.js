@@ -1,5 +1,5 @@
 import { Builder } from '../pieces.js';
-import { taihuStone } from '../jz/jiuzhou.js';
+import { crag, rockSet } from '../jz/jiuzhou.js';
 import { N, grid, XN_THEN, XN_PINES } from './layout.js';
 import { yard, quad } from '../xb/kit.js';
 import { paddies } from './paddy.js';
@@ -34,12 +34,11 @@ export const yingshui = {
     // 东面的稻田（"前有水田數棱"；画上稻田在东边）
     paddies(pieces, ground, [Y.x, Y.z], [16, -26, 38, 22], { nu: 2, nv: 4, group: 'xnys', region: 'xnYs', seed: 8502 });
     // 钓鱼矶：东南水边的几块石头
-    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
+    const stones = rockSet(pieces);
     const b = new Builder(pieces, { mat: 'taihu', group: 'xnys', fate: 'rise', region: 'xnYs', seed: 8503 });
     const [rx, rz] = [-1481, 527];
     b.at({ x: rx, y: ground.groundY(rx, rz), z: rz }, (c) => {
-      const rr = c.rng;
-      for (let i = 0; i < 7; i++) c.add(stones[rr.int(0, 2)], { x: rr.range(-4, 4), y: -0.4, z: rr.range(-2, 2), sx: rr.range(1.2, 2.2), sy: rr.range(0.7, 1.3), sz: rr.range(1.2, 2.2), ry: rr.range(0, 6.28), mat: 'taihu' });
+      crag(c, stones, 0, 0, 3.8, 1.7, () => -0.3, { foot: 7 });
     });
   },
 };

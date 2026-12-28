@@ -17,6 +17,7 @@ import hillData from '../../assets/hills/qc.bin?inline';
 import { parkWallPart } from '../northwall.js';
 import { hillRocksPart } from '../hillrocks.js';
 import { shoreRocksPart } from '../shorerocks.js';
+import { footprints } from '../footprints.js';
 
 /**
  * 绮春园（万春园）：宫门和敷春堂一路、正觉寺、鉴碧亭、涵秋馆、凤麟洲、展诗应律、春泽斋、生冬室、庄严法界，西半的清夏斋、含晖楼、四宜书屋。
@@ -73,6 +74,9 @@ export async function buildQc({ textures, materials, mainGround, vegetation, fou
   }
   T.各组 = bt;
   lap('搭建');
+  // 院子里的土山上种树，要让开房子（见 grove.js 的 yardWood）。合批以后构件清单就清掉了，先登记好
+  ground.built = footprints(pieces, (it) => it.fate !== 'rubble');
+  ground.built(0, 0, 0);
   const stats = pieces.build(group, materials);
   for (const b of builders) b.attach?.(group, ground);
   lap('合批');

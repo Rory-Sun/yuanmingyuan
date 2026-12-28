@@ -3,7 +3,7 @@ import { Builder } from '../pieces.js';
 import { hall, corridor } from '../jz/hall.js';
 import { polyPavilion, flatBridge, zigzagBridge } from '../jz/compound.js';
 import { rockSet, rockPile } from '../jz/jiuzhou.js';
-import { lathe } from '../../geo/kit.js';
+import { extrudeOutline, lathe, merge } from '../../geo/kit.js';
 import { yard } from '../xb/kit.js';
 import { Q, QC_THEN, QC_BOTH, QC_PINES } from './layout.js';
 
@@ -24,6 +24,7 @@ import { Q, QC_THEN, QC_BOTH, QC_PINES } from './layout.js';
  *   涵秋馆西侧今天那座桥的位置照开放地图（盛时的廊桥放在同一处）。残桥的标点在水道西岸上，桥挪到水道正中、东西向跨过去。
  *   残桥照咸丰五年（1855 年）档案里"一孔石券桥，桥通宽 4.06 米，通长 25.92 米，通高 4.80 米，金门面宽 3.20 米，中高 3.84 米，向东可通至敷春堂西宫门"的数做 ——
  *   位置和园方说的"敷春堂西宫门外跨溪石券桥"对得上，但没有人明说就是这一座。
+ *   石栏、券石、桥面两边的仰天石照北京官式石桥的通例做（望柱、栏板、抱鼓石），残桥原来是不是这样的栏杆没有查到。
  * 【推定】各座的开间尺寸、柱高、屋顶样式；天心水面、涵秋馆、凤麟洲各座在岛上的具体位置；残桥的石栏、今天残存的是哪一半和残到什么样子；
  *   涵秋馆东山做成一道五米高的土冈；仙人的样子是示意；浩然亭的位置只知道"凤麟洲正北"，放在北岸上；今天各处基址露出多少是示意。
  */
@@ -96,6 +97,34 @@ function bridgeRemnant() {
   return extrude(s);
 }
 
+/** 桥面的高：两头 0.3，当中最高 */
+const deckY = (x) => 0.3 + (TOP - 0.3) * (1 - (Math.abs(x) / (BL / 2)) ** 2);
+/** 券洞口一圈券石：一块块楔形的石头，比桥身凸出来几厘米，正中一块龙门石大一些 */
+function archStones() {
+  const n = 15;
+  const parts = [];
+  for (let i = 0; i < n; i++) {
+    const g = 0.012;
+    const [a, c] = [(i / n) * Math.PI + g, ((i + 1) / n) * Math.PI - g];
+    const key = i === (n - 1) / 2;
+    const Ro = R + (key ? 0.62 : 0.46);
+    parts.push(extrudeOutline([[Math.cos(a) * R, Math.sin(a) * R], [Math.cos(a) * Ro, Math.sin(a) * Ro], [Math.cos(c) * Ro, Math.sin(c) * Ro], [Math.cos(c) * R, Math.sin(c) * R]], BW + (key ? 0.24 : 0.14), { bevel: 0.015 }));
+  }
+  for (const s of [-1, 1]) for (let j = 0; j < 4; j++) parts.push(extrudeOutline([[s * R, -0.56 * (j + 1) + 0.012], [s * (R + 0.46), -0.56 * (j + 1) + 0.012], [s * (R + 0.46), -0.56 * j - 0.012], [s * R, -0.56 * j - 0.012]], BW + 0.14, { bevel: 0.015 }));
+  const g = merge(parts);
+  g.translate(0, SP, 0);
+  g.deleteAttribute('uv');
+  return g;
+}
+/** 桥面边上的仰天石和桥面：随弧线走的一条，比桥身宽出十几厘米 */
+function deckBand() {
+  const N = 26;
+  const up = Array.from({ length: N + 1 }, (_, i) => { const x = -BL / 2 + (BL * i) / N; return [x, deckY(x) + 0.05]; });
+  const g = extrudeOutline([...up, ...up.map(([x, y]) => [x, y - 0.27]).reverse()], BW + 0.3);
+  g.deleteAttribute('uv');
+  return g;
+}
+
 export const isles = {
   name: 'isles',
   pave({ R: P, B }) {
@@ -130,16 +159,29 @@ export const isles = {
     });
     b.at({ x: CQ.x, z: CQ.z }, (c) => {
       c.add(pieces.geo('qc-canqiao', bridgeWhole), { mat: 'stoneAshlar', group: 'qctx', plain: true });
-      // 桥面两边的石栏：随桥面两坡
-      const sl = Math.atan2(TOP - 0.3, BL / 2) * 0.82;
-      for (const s of [-1, 1]) for (const e of [-1, 1]) {
-        c.box(BL / 2 - 0.4, 0.24, 0.22, { x: (e * BL) / 4, y: 0.3 + (TOP - 0.3) * 0.56 + 0.62, z: s * (BW / 2 - 0.14), rz: -e * sl, mat: 'marble', group: 'qctx', plain: true, noShadow: true });
-        for (let k = 0; k < 5; k++) {
-          const t = (k + 0.5) / 5;
-          const x = e * (BL / 2) * (1 - t);
-          const y = 0.3 + (TOP - 0.3) * (1 - (1 - t) * (1 - t));
-          c.box(0.22, 1.0, 0.22, { x, y: y - 0.1, z: s * (BW / 2 - 0.14), mat: 'marble', group: 'qctx', plain: true, noShadow: true });
+      c.add(pieces.geo('qc-canqiao-arch', archStones), { mat: 'stone', tint: new THREE.Color(0.86, 0.85, 0.82), group: 'qctx', plain: true });
+      c.add(pieces.geo('qc-canqiao-deck', deckBand), { mat: 'stone', group: 'qctx', plain: true });
+      // 桥面两边的石栏：一根望柱夹一块栏板，顺着桥面的弧线走；两头各一块抱鼓石
+      const N = 14;
+      const L2 = BL - 1.6;
+      const gCap = pieces.geo('qc-canqiao-cap', () => lathe([[0, 0], [0.09, 0], [0.12, 0.05], [0.07, 0.09], [0.13, 0.17], [0.13, 0.3], [0.06, 0.38], [0, 0.4]], 10));
+      const m = { mat: 'marble', group: 'qctx', plain: true };
+      for (const s of [-1, 1]) {
+        const z = s * (BW / 2 - 0.06);
+        for (let k = 0; k <= N; k++) {
+          const x = -L2 / 2 + (L2 * k) / N;
+          c.box(0.23, 1.06, 0.23, { x, y: deckY(x), z, ...m });
+          c.add(gCap, { x, y: deckY(x) + 1.06, z, ...m });
+          if (k === N) break;
+          const x1 = x + L2 / N;
+          const [y0, y1] = [deckY(x), deckY(x1)];
+          const o = { x: (x + x1) / 2, z, rz: Math.atan2(y1 - y0, x1 - x), ...m };
+          const len = Math.hypot(x1 - x, y1 - y0) - 0.2;
+          c.box(len, 0.5, 0.12, { ...o, y: (y0 + y1) / 2 + 0.04 });
+          c.box(len, 0.14, 0.18, { ...o, y: (y0 + y1) / 2 + 0.72 });
+          for (const q of [-0.28, 0, 0.28]) c.box(0.13, 0.2, 0.1, { ...o, x: o.x + q * (x1 - x), y: (y0 + y1) / 2 + 0.53 + q * (y1 - y0), rz: 0, noShadow: true });
         }
+        for (const e of [-1, 1]) c.box(0.75, 0.62, 0.16, { x: e * (L2 / 2 + 0.45), y: deckY(L2 / 2 + 0.45), z, ...m });
       }
     });
     // 天心水面：五间殿，前后各出抱厦三间
@@ -169,8 +211,12 @@ export const isles = {
         // 殿东墙外的高台蓄水池
         c.box(5.4, 3.4, 5.4, { x: 19.5, z: 0, mat: 'brick', plain: true, group: 'qchq' });
         c.box(5.8, 0.4, 5.8, { x: 19.5, y: 3.4, z: 0, mat: 'stone', plain: true, group: 'qchq' });
-        c.box(4.6, 0.06, 4.6, { x: 19.5, y: 3.76, z: 0, mat: 'tankWater', plain: true, group: 'qchq', noShadow: true });
-        c.box(5.0, 0.1, 5.0, { x: 19.5, y: 3.7, z: 0, mat: 'stone', plain: true, group: 'qchq', noShadow: true });
+        // 池沿高出水面一尺多：从上面看，水在四道石沿里头
+        for (const s of [-1, 1]) {
+          c.box(5.8, 0.45, 0.5, { x: 19.5, y: 3.8, z: s * 2.65, mat: 'stone', plain: true, group: 'qchq' });
+          c.box(0.5, 0.45, 4.8, { x: 19.5 + s * 2.65, y: 3.8, z: 0, mat: 'stone', plain: true, group: 'qchq' });
+        }
+        c.box(4.8, 0.06, 4.8, { x: 19.5, y: 3.8, z: 0, mat: 'tankWater', tint: new THREE.Color(0.3, 0.36, 0.3), plain: true, group: 'qchq', noShadow: true });
       },
     });
     // 西侧跨溪的廊桥：木桥上五间桥廊

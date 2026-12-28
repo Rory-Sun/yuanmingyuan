@@ -75,6 +75,15 @@ const CLOUD_SHADE = /* glsl */ `
 			}
 			`;
 
+// 贴着地平线的几度是隔着几十公里的霾：收成和远处地面、山脚同一个雾色（算法同 atmosphere.js）。
+// 天空模型在地平线上最亮，雾色是从三四度高的地方量来的，两样不一致时，地面到头、山脚以下会露出一条齐齐的白带
+const HORIZON_HAZE = /* glsl */ `
+				if ( skyHaze > 0.0 ) {
+					float hzS = dot( normalize( direction.xz + vec2( 1e-4 ) ), uAirSun.xz ) * 0.5 + 0.5;
+					gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( uAirAnti, uAirGlow, hzS * hzS * hzS ), skyHaze * exp( - max( direction.y, 0.0 ) / 0.034 ) );
+				}
+				`;
+
 /** 往灰里收：天空模型在背着太阳那一侧的地平线上偏青，照搬成雾色，整片远景都泛蓝绿 */
 function greyed(c, k) {
   const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -114,10 +123,10 @@ export class Environment {
     if (c0 < 0 || c1 < c0) throw new Error('天空着色器里云的那一段变了，补丁没打上');
     const skyFrag = `${sf.slice(0, c0)}${CLOUD_SHADE}${sf.slice(c1)}`
       .replace('void main() {', `${CLOUD_LOOKUP}\nvoid main() {`)
-      .replace('uniform float time;', 'uniform float time; uniform float skyKnee; uniform float envClamp; uniform float envDesat;')
+      .replace('uniform float time;', 'uniform float time; uniform float skyKnee; uniform float envClamp; uniform float envDesat; uniform float skyHaze; uniform vec3 uAirSun; uniform vec3 uAirGlow; uniform vec3 uAirAnti;')
       .replace(
         'gl_FragColor = vec4( texColor, 1.0 );',
-        'vec3 yC = mix( texColor, vec3( dot( texColor, vec3( 0.2126, 0.7152, 0.0722 ) ) ), envDesat ); float yM = max( max( yC.r, yC.g ), max( yC.b, 1e-4 ) ); float yT = yM < skyKnee ? yM : skyKnee + 1.4 * ( 1.0 - exp( ( skyKnee - yM ) / 3.5 ) ) + 7.0 * smoothstep( 11.0, 17.0, yM ); gl_FragColor = vec4( yC * min( yT, envClamp ) / yM, 1.0 );',
+        'vec3 yC = mix( texColor, vec3( dot( texColor, vec3( 0.2126, 0.7152, 0.0722 ) ) ), envDesat ); float yM = max( max( yC.r, yC.g ), max( yC.b, 1e-4 ) ); float yT = yM < skyKnee ? yM : skyKnee + 1.4 * ( 1.0 - exp( ( skyKnee - yM ) / 3.5 ) ) + 7.0 * smoothstep( 11.0, 17.0, yM ); gl_FragColor = vec4( yC * min( yT, envClamp ) / yM, 1.0 );' + HORIZON_HAZE,
       );
     if (!skyFrag.includes('envDesat ); float yM')) throw new Error('天空着色器的出口变了，补丁没打上');
     const makeSky = (uniforms) => {
@@ -130,14 +139,14 @@ export class Environment {
       return m;
     };
     this.clouds = new Clouds(renderer);
-    this.sky = makeSky({ ...THREE.UniformsUtils.clone(Sky.SkyShader.uniforms), ...this.clouds.uniforms, skyKnee: { value: 7 }, envClamp: { value: 12 }, envDesat: { value: 0 } });
+    this.sky = makeSky({ ...THREE.UniformsUtils.clone(Sky.SkyShader.uniforms), ...this.clouds.uniforms, skyKnee: { value: 7 }, envClamp: { value: 12 }, envDesat: { value: 0 }, skyHaze: { value: 1 }, uAirSun: { value: air.sun }, uAirGlow: { value: air.glow }, uAirAnti: { value: air.anti } });
     this.sky.renderOrder = 90; // 天空最后画：它在最远处，只补还空着的像素，被房子、树挡住的那些不用算
     scene.add(this.sky);
 
     // 烘环境贴图用的独立场景：同一片天空（共享参数，但不画太阳圆盘、封顶更低）+ 一块代表大地的暗色圆盘
     this.envScene = new THREE.Scene();
     const u = this.sky.material.uniforms;
-    const eu = { ...u, showSunDisc: { value: 0 }, envClamp: { value: 1.6 }, envDesat: { value: 0.25 } };
+    const eu = { ...u, showSunDisc: { value: 0 }, envClamp: { value: 1.6 }, envDesat: { value: 0.25 }, skyHaze: { value: 0 } }; // 雾色就是从这片天空量来的，它自己不能再收一遍
     this.envUniforms = eu;
     this.envSky = makeSky(eu);
     this.envScene.add(this.envSky);

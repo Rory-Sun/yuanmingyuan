@@ -83,12 +83,14 @@ void main() {
   vec3 k = 1.0 - exp( - opt * vec3( 0.86, 1.0, 1.18 ) );
   // 山脚和山前的平原：两公里外园子的地面已经全化进霾色（见 ground.js），这里接着同一个颜色
   // 近的山（三四公里外的万寿山，高出平地才五十来米）只化掉山脚一截，不然整座山没了，山顶的佛香阁悬在雾上
-  float foot = smoothstep( 4.0, mix( 24.0, 70.0, smoothstep( 4500.0, 10000.0, d ) ), vW.y );
+  float foot = smoothstep( 0.0, mix( 30.0, 70.0, smoothstep( 4500.0, 10000.0, d ) ), vW.y );
   float plain = ( 1.0 - foot ) * smoothstep( 1250.0, 2300.0, d );
-  k = mix( k, vec3( 1.0 ), plain );
-  // 平原铺到天边的那几度：雾色和它背后的天总差着一点，从高处朝着太阳看就是一条齐齐的硬边。越近地平线越透，化进天里
+  // 十来公里外的山，霾从半山腰就渐渐浓起来，越往山脚越看不清（照仰角算：同样高的山，越远看着越矮，化掉的越多）
+  float mist = exp( - max( vW.y, 0.0 ) / ( d * 0.013 ) ) * mix( 0.55, 1.0, smoothstep( 4500.0, 9000.0, d ) );
+  k = mix( k, vec3( 1.0 ), max( plain, mist ) );
+  // 平原一直铺到天边：天空贴着地平线的那几度也是这个雾色（见 environment.js 的 HORIZON_HAZE），接得上。
   // 山脚底下已经垫着平原：山只管自己露出来的部分，两层半透的叠在一起会显出一道边
-  float far = vT.r < - 0.5 ? smoothstep( 0.0, 0.07, - ray.y / d ) : foot;
+  float far = vT.r < - 0.5 ? 1.0 : foot;
   float side = dot( dir, uAirSun.xz ) * 0.5 + 0.5;
   side *= side * side;
   vec3 fog = mix( uAirAnti, uAirGlow, side );
@@ -122,7 +124,9 @@ export function createWestHills() {
   const bin = atob(data.slice(data.indexOf(',') + 1));
   const q = (R1 / R0) ** (1 / (NR - 1));
   const taper = (i) => THREE.MathUtils.smoothstep(Math.min(i, NA - 1 - i), 0, 26); // 表的两头（各约八度）收平：不然从高处看，山在那儿一刀切齐
-  const H = (j, i) => (bin.charCodeAt(j * NA + i) / 255) ** 2 * HM * taper(i);
+  // 北面、东北面（方位 318° 往东）九公里以内是平原，数据里那几个二十来米的小包多半是今天的楼群和土堆：不去掉，从高处看是一个山头悬在雾里
+  const iN = Math.round(((318 - A0) / (A1 - A0)) * (NA - 1));
+  const H = (j, i) => (i > iN && R0 * q ** j < 9000 ? 0 : (bin.charCodeAt(j * NA + i) / 255) ** 2 * HM * taper(i));
   // 平地的高度：地球是弯的，越远越低（系数里扣掉了大气折射）
   const flat = (r) => -3 - (r * r * 0.87) / 12742000;
   const pos = [];

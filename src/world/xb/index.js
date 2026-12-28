@@ -20,6 +20,7 @@ import hillData from '../../assets/hills/xb.bin?inline';
 import { parkWallPart } from '../northwall.js';
 import { hillRocksPart } from '../hillrocks.js';
 import { shoreRocksPart } from '../shorerocks.js';
+import { footprints } from '../footprints.js';
 
 /**
  * 圆明园西部景区（后湖以西：万方安和、武陵春色、山高水长、月地云居、鸿慈永祜、汇芳书院、日天琳宇）。
@@ -76,6 +77,9 @@ export async function buildXb({ textures, materials, mainGround, vegetation, fou
   }
   T.各组 = bt;
   lap('搭建');
+  // 院子里的土山上种树，要让开房子（见 grove.js 的 yardWood）。合批以后构件清单就清掉了，先登记好
+  ground.built = footprints(pieces, (it) => it.fate !== 'rubble');
+  ground.built(0, 0, 0);
   const stats = pieces.build(group, materials);
   for (const b of builders) b.attach?.(group, ground);
   lap('合批');

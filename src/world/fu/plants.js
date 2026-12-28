@@ -1,8 +1,9 @@
 import { RNG } from '../../lib/rng.js';
 import { createGrove } from '../grove.js';
+import { undergrowth } from '../shrubs.js';
 import { capsuleTest } from '../../lib/capsules.js';
 import { F, inBox } from './layout.js';
-import { viewPoints } from '../../core/director.js';
+import { viewPoints, viewSights } from '../../core/director.js';
 import { SPOT_CAMS } from '../../ui.js';
 import { FU_YARDS } from './yards.js';
 import { PD } from './penglai.js';
@@ -18,6 +19,7 @@ function flightCorridors() {
     for (const p of pts) caps.push([p, p, 7]);
     for (let i = 0; i < pts.length - 1; i++) caps.push([pts[i], pts[i + 1], 6]);
   }
+  const low = caps.slice(); // 灌木只让开镜头走的这几条线和正前方，起落的三十五米不管
   const ends = vp.flatMap((pts) => [pts[0], pts[pts.length - 1]]);
   for (const a of ends) {
     if (a[1] > 40) continue;
@@ -28,10 +30,15 @@ function flightCorridors() {
       const len = Math.hypot(dx, dz);
       if (len < 1) continue;
       const t = Math.min(1, 35 / len);
-      caps.push([a, [a[0] + dx * t, 0, a[2] + dz * t], 5]);
+      caps.push([a, [a[0] + dx * t, a[1], a[2] + dz * t], 5]);
     }
   }
-  return capsuleTest(caps);
+  // 停住以后，镜头到目标这条线上树梢不高过视线（往上抬 3 米：capsuleTest 自己留了 4 米）
+  for (const [a, b] of viewSights('fu')) {
+    caps.push([[a[0], a[1] + 3, a[2]], [b[0], b[1] + 3, b[2]], 7]);
+    low.push([[b[0] + (a[0] - b[0]) * 0.45, 2.4, b[2] + (a[2] - b[2]) * 0.45], b, 4]);
+  }
+  return { clear: capsuleTest(caps), clearLow: capsuleTest(low) };
 }
 
 /**
@@ -42,7 +49,7 @@ function flightCorridors() {
  */
 export function plantFu(add, ground) {
   const grove = createGrove(6619, ground);
-  const clear = flightCorridors();
+  const { clear, clearLow } = flightCorridors();
   let fixed = false;
   // 沿岸各处的房子（连门前一片）、院子里、楼和亭子底下：盛时不长树（今天这些地方多是林子，照长）
   const thenRects = SCENES.flatMap((S) => [...S.houses.map((h) => houseRect(h, 2.5, 5)), ...(S.yards || [])]);
@@ -72,7 +79,10 @@ export function plantFu(add, ground) {
       life = [life[0], 0];
     }
     if (ground.landAt(x, z) < 0.985) return false;
-    if (!fixed && clear(x, z)) return false;
+    if (kind === 'shrub' ? clearLow(x, z, ground.groundY(x, z) + h - 3) : !fixed && clear(x, z, ground.groundY(x, z) + h)) { // 灌木矮，镜头高出它一米就行
+      h *= 0.55; // 镜头从头顶上不高的地方飞过：换一棵矮的，再不行才空着
+      if (h < 4 || clear(x, z, ground.groundY(x, z) + h)) return false;
+    }
     if (!inYard && FU_YARDS.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) return false;
     add(kind, x, ground.groundY(x, z) - 0.12, z, h, life, rng, autumn, far);
     return true;
@@ -120,7 +130,7 @@ export function plantFu(add, ground) {
   for (let i = ((P.x1 - P.x0) * (P.z1 - P.z0)) / 12; i > 0; i--) {
     const x = r6.range(P.x0, P.x1);
     const z = r6.range(P.z0, P.z1);
-    if (inBox(F.pd, x, z) || nearWater(x, z, 18) < 0.5) continue;
+    if (inBox(F.pd, x, z) || (nearWater(x, z, 18) < 0.5 && ground.groundY(x, z) < 1)) continue; // 水边另有一套；水边的土山还是照土山的来
     const [now, was] = grove.land(x, z);
     const today = r6.next() < now;
     const then = r6.next() < was;
@@ -156,4 +166,7 @@ export function plantFu(add, ground) {
   // 盛时中岛院里的几株松（画上院里有树）
   const r4 = new RNG(8004);
   for (const [x, z] of [[-726, 460], [-706, 460], [-741, 427], [-691, 427]]) put('pine', x, z, r4.range(7, 9), [0, 1], r4);
+  // ---- 林下、坡脚、水边的灌木 ----
+  fixed = false;
+  undergrowth(put, ground, grove, P, 8009);
 }

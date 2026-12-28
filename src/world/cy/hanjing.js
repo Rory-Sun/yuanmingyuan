@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { hall, yardWall, corridor, roofOn } from '../jz/hall.js';
 import { twoStorey, polyPavilion } from '../jz/compound.js';
-import { taihuStone } from '../jz/jiuzhou.js';
+import { crag, rockSet } from '../jz/jiuzhou.js';
 import { lathe } from '../../geo/kit.js';
 import { C, grid } from './layout.js';
 import { CY_BOTH, CY_THEN, CY_PINES } from './yards.js';
@@ -214,16 +214,9 @@ export const hanjing = {
       });
     }
     // 轩前院里一座太湖石假山，两块立石（搴芝石、绘月石）
-    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
+    const stones = rockSet(pieces);
     b.at({ x: O.x, z: O.z, ry: C.tilt, region: 'cyHj' }, (c) => {
-      const rr = b.rng;
-      for (let i = 0; i < 11; i++) {
-        const a = rr.range(0, Math.PI * 2);
-        const d = Math.sqrt(rr.next()) * 4.2;
-        const k = 1 - d / 4.2;
-        const sc = 0.8 + k * 1.6;
-        c.add(stones[i % 3], { x: Math.cos(a) * d, y: -0.1, z: -80 + Math.sin(a) * d * 0.7, sx: sc * rr.range(0.9, 1.3), sy: sc * rr.range(1, 1.6), sz: sc, ry: rr.range(0, 6.28), mat: 'taihu', ...lo });
-      }
+      crag(c, stones, 0, -80, 4.8, 3.6, () => 0, { ry: 0.2, mat: 'taihu', ...lo });
       for (const s of [-1, 1]) c.add(stones[(s + 1) / 2], { x: s * 8.5, y: 0.35, z: -76, sx: 1.4, sy: 3.4, sz: 1.2, ry: s * 0.6, mat: 'taihu', ...lo });
       for (const s of [-1, 1]) c.box(1.8, 0.4, 1.6, { x: s * 8.5, z: -76, mat: 'marble', ...lo, plain: true });
     });
@@ -242,8 +235,7 @@ export const hanjing = {
     T2(-32, -142, 's', { bays: [3.0, 3.4, 3.0], deep: [1.2, 4.2, 1.2], colH: 3.3 }); // 理心楼
     b.at({ x: O.x, z: O.z, ry: C.tilt, region: 'cyHj' }, (c) => {
       // 三友轩前的假山
-      const rr = b.rng;
-      for (let i = 0; i < 8; i++) c.add(stones[i % 3], { x: -32 + rr.range(-4, 4), y: -0.1, z: -93 + rr.range(-2, 2), sx: rr.range(1, 1.8), sy: rr.range(1, 2.2), sz: rr.range(0.9, 1.4), ry: rr.range(0, 6.28), mat: 'taihu', ...lo });
+      crag(c, stones, -32.6, -93, 4.4, 2.9, () => 0, { ry: 0.1, mat: 'taihu', ...lo });
     });
 
     // ======== 东路 ========

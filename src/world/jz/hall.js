@@ -210,9 +210,34 @@ export function hall(b, pieces, o) {
       g.userData.whole = true; // 远处也用原样：檐檩的头埋在墙里，离外皮只有十厘米，墙一收薄红的就露出来了
       return g;
     });
+    // 山墙四边的青砖：两头的墀头从台基一直砌到檐口，沿着屋面底下一道博缝砖，博缝底下再出两层拔檐；当中才是抹白灰的墙心
+    const gb = G(rkey + '-bofeng', () => {
+      const r = RR();
+      const hd = rd / 2;
+      const zb = D / 2 + 0.28;
+      const top = (z) => eaveY - y0 + r.H((hd - Math.abs(z)) / hd) - 0.05;
+      const n = 16;
+      const band = (up, lo, t) => {
+        const a = [];
+        const c = [];
+        for (let i = 0; i <= n; i++) {
+          const z = -zb + (2 * zb * i) / n;
+          a.push(new THREE.Vector2(z, top(z) - up));
+          c.unshift(new THREE.Vector2(z, top(z) - lo));
+        }
+        return new THREE.ExtrudeGeometry(new THREE.Shape([...a, ...c]), { depth: t, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-t / 2, 0, 0);
+      };
+      const g = merge([band(0, 0.4, 0.5), band(0.4, 0.46, 0.6), band(0.46, 0.52, 0.54)]);
+      g.deleteAttribute('uv');
+      g.userData.whole = true;
+      return g;
+    });
+    const hEnd = eaveY - y0 + 0.02; // 檐口下的墙高
     for (const s of [-1, 1]) {
       b.add(gw, { x: s * (W / 2), y: y0, mat: wall, ...opt });
       b.box(0.46, 1.2, D + 0.56, { x: s * (W / 2), y: y0, mat: 'brick', plain: true, ...opt });
+      b.add(gb, { x: s * (W / 2), y: y0, mat: 'brick', ...opt });
+      for (const e of [-1, 1]) b.box(0.48, hEnd - 1.2, 0.5, { x: s * (W / 2), y: y0 + 1.2, z: e * (D / 2 + 0.03), mat: 'brick', plain: true, ...opt });
     }
   }
   return { W, D, eaveY, ridgeY: eaveY + rise, y0 };

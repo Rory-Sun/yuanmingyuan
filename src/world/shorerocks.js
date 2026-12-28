@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { Builder } from './pieces.js';
 import { RNG } from '../lib/rng.js';
 import { createNoise2D } from '../lib/noise.js';
-import { rockGeometry } from '../geo/rock.js';
+import { rockGeometry, slabGeometry } from '../geo/rock.js';
+import { footprints } from './footprints.js';
 
 /**
  * 水边的山石驳岸：沿着岸线半埋一溜石头，一段密、一段疏，间或露出土岸。
@@ -13,11 +14,13 @@ import { rockGeometry } from '../geo/rock.js';
 export const shoreRocksPart = (zone, { patch, waterY }, seed = 9191) => ({
   name: 'shorerocks',
   build(pieces, ground) {
-    const taken = blocked(pieces, waterY);
+    // 水边已经被别的构件占着的地方（直岸、码头、桥墩、房基）
+    const taken = footprints(pieces, (it, y, ey) => it.fate !== 'rubble' && it.mat !== 'taihu' && y - ey <= waterY + 0.5 && y + ey >= waterY - 0.15);
     const group = `${zone}sr`;
     pieces.phase(group, 0.16, 0.5);
-    // 四种石头，前两种给大的、后两种给小的：大的投影子、小的不投，投不投是按批定的。镜头三百米以外的不画（按块挑，不必再分区）
-    const geos = [0.8, 1, 0.7, 1.15].map((st, k) => pieces.geo(`shore-rock-${k}`, () => rockGeometry(63 + k * 19, st, 0.17), 300));
+    // 六种石头，前三种给大的、后三种给小的：大的投影子、小的不投，投不投是按批定的。镜头三百米以外的不画（按块挑，不必再分区）
+    // 多数是有棱的扁石，间或一块带窝的湖石
+    const geos = [0, 1, 2, 3, 4, 5].map((k) => pieces.geo(`shore-stone-${k}`, () => (k === 2 ? rockGeometry(82, 1, 0.14) : slabGeometry(47 + k * 13)), 300));
     const b = new Builder(pieces, { mat: 'taihu', group, region: `${zone}Sr`, seed });
     const nz = createNoise2D(seed);
     let rng = null; // 每一格按自己的位置取随机数：福海、后湖的岸在两个景区里都搭，石头得是同样的几块
@@ -41,8 +44,8 @@ export const shoreRocksPart = (zone, { patch, waterY }, seed = 9191) => ({
       const sy = s * tall;
       const warm = rng.next();
       const small = s < 0.95;
-      b.add(geos[(small ? 2 : 0) + rng.int(0, 1)], {
-        x, y: waterY - deep * sy - 0.06, z, ry: rng.range(0, 6.28), sx: s * rng.range(0.95, 1.35), sy, sz: s * rng.range(0.8, 1.1),
+      b.add(geos[(small ? 3 : 0) + rng.int(0, 2)], {
+        x, y: waterY - deep * sy - 0.06, z, ry: rng.range(0, 6.28), sx: s * rng.range(1.05, 1.5), sy: sy * 1.25, sz: s * rng.range(0.9, 1.2),
         fate: rng.chance(0.25) ? 'survive' : 'rise', noShadow: small, tint: new THREE.Color(1.02 + 0.22 * warm, 1.02 + 0.13 * warm, 1),
       });
       return true;
@@ -92,34 +95,3 @@ export const shoreRocksPart = (zone, { patch, waterY }, seed = 9191) => ({
     }
   },
 });
-
-/** 水边已经被别的构件占着的地方（直岸、码头、桥墩、房基）：一米一格记成表，返回 (x, z, r) => 占没占 */
-function blocked(pieces, waterY) {
-  const cells = new Set();
-  const v = new THREE.Vector3();
-  const key = (x, z) => Math.floor(x) * 65536 + Math.floor(z);
-  for (const it of pieces.items) {
-    if (it.fate === 'rubble' || it.mat === 'taihu') continue;
-    const e = it.matrix.elements;
-    const h = it.ref.half;
-    v.copy(it.ref.center).applyMatrix4(it.matrix);
-    const ey = Math.abs(e[1]) * h.x + Math.abs(e[5]) * h.y + Math.abs(e[9]) * h.z;
-    if (v.y - ey > waterY + 0.5 || v.y + ey < waterY - 0.15) continue;
-    // 顺着构件自己的两条边走：斜放的长条（桥、曲桥）才不会占掉一整个外接方块
-    const [ax, az, bx, bz] = [e[0] * h.x, e[2] * h.x, e[8] * h.z, e[10] * h.z];
-    const nu = Math.max(1, Math.ceil(Math.hypot(ax, az) * 2.5));
-    const nv = Math.max(1, Math.ceil(Math.hypot(bx, bz) * 2.5));
-    if (nu * nv > 40000) continue;
-    for (let i = 0; i <= nu; i++) {
-      for (let j = 0; j <= nv; j++) {
-        const s = (i / nu) * 2 - 1;
-        const t = (j / nv) * 2 - 1;
-        cells.add(key(v.x + ax * s + bx * t, v.z + az * s + bz * t));
-      }
-    }
-  }
-  return (x, z, r) => {
-    for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) for (let j = Math.floor(z - r); j <= Math.floor(z + r); j++) if (cells.has(i * 65536 + j)) return true;
-    return false;
-  };
-}

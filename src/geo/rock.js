@@ -103,6 +103,109 @@ function ranger(seed) {
 }
 
 /**
+ * 一整座叠石：十几块竖着、斜着劈开的石头挤成一堆，主峰偏在一边，往另一头一级级低下去；石头和石头之间是深缝，
+ * 半腰有挑出来的一层，山脚掏一两个洞。
+ * 【依据】铜版画《线法山东门》两旁的叠石、《四十景图》里的假山：成堆成组、有高有低、满是竖着的褶和缝，不是散放的圆石头。
+ * 【推定】具体的形状。宽 1.2、深 0.85、高 0.95 上下，坐在 y = 0 上（往下略埋一点）。
+ */
+export function massifGeometry(seed, cell = 0.06) {
+  const rr = ranger(seed);
+  const side = rr(0, 1) > 0.5 ? 1 : -1; // 主峰偏哪边
+  const px = side * rr(0.1, 0.2);
+  const cols = [];
+  const n = 17;
+  for (let i = 0; i < n; i++) {
+    // 按向日葵的排法铺满一个扁圆，再错开一点
+    const r = Math.sqrt((i + 0.5) / n);
+    const a = i * 2.4 + rr(-0.35, 0.35);
+    const x = Math.cos(a) * r * 0.5;
+    const z = Math.sin(a) * r * 0.31;
+    // 高低：主峰一处、另一头次峰一处，边上低
+    const h = 0.16 + 0.76 * Math.exp(-(((x - px) / 0.2) ** 2 + (z / 0.24) ** 2)) + 0.4 * Math.exp(-(((x + px * 1.7) / 0.17) ** 2 + ((z - 0.06) / 0.2) ** 2));
+    const b = rr(-0.75, 0.75);
+    cols.push({ x, z, c: Math.cos(b), s: Math.sin(b), hx: rr(0.085, 0.15), hz: rr(0.08, 0.14), top: Math.min(0.96, h * rr(0.78, 1.14)), tu: rr(-0.75, 0.75), tv: rr(-0.6, 0.6), lx: rr(-0.16, 0.16) + x * 0.12, lz: rr(-0.14, 0.14) + z * 0.12, lip: rr(0.25, 0.7), lp: rr(0.015, 0.045) });
+  }
+  const holes = [0, 1].map((i) => [rr(-0.22, 0.22), rr(0.05, 0.12), 0, rr(-0.5, 0.5), rr(0.055, 0.085), i]);
+  const ph = [rr(0, 6), rr(0, 6), rr(0, 6), rr(0, 6)];
+  const f = (x, y, z) => {
+    let d = 1e3;
+    for (const q of cols) {
+      if (y > q.top + 0.24) continue;
+      const dx = x - q.x - q.lx * y;
+      const dz = z - q.z - q.lz * y;
+      if (dx * dx + dz * dz > 0.12) continue;
+      const u = dx * q.c + dz * q.s;
+      const v = dz * q.c - dx * q.s;
+      const k = 1.16 - 0.34 * (y / q.top) + (y > q.lip * q.top ? 0.22 * (1 - (y / q.top - q.lip) / (1 - q.lip)) : 0); // 半腰往外挑一层，再往上收
+      const e = Math.max(Math.abs(u) - q.hx * k, Math.abs(v) - q.hz * k, (y - q.top - q.tu * u - q.tv * v) * 0.8, (Math.abs(u) / q.hx + Math.abs(v) / q.hz - 1.55 * k) * 0.075);
+      d = Math.min(d, e);
+    }
+    if (d > 0.3) d = Math.max(0.1, (Math.hypot(x / 0.62, y / 1, z / 0.42) - 1) * 0.3);
+    // 竖缝、横断、小坑
+    const w = x * 23 + z * 9 + 1.5 * Math.sin(y * 6 + ph[0]) + ph[1];
+    const w2 = z * 25 - x * 7 + 1.3 * Math.sin(y * 5 + ph[2]) + ph[3];
+    const h = y * 15 + 1.5 * Math.sin(x * 7 + z * 6 + ph[2]) + ph[3];
+    d += 0.017 * (0.66 - Math.sqrt(Math.abs(Math.sin(w)))) + 0.014 * (0.66 - Math.sqrt(Math.abs(Math.sin(w2)))) + 0.018 * (Math.abs(Math.sin(h)) < 0.17 ? 0.7 : 0) + 0.01 * Math.sin(x * 17 + y * 19 + ph[1]) * Math.sin(z * 21 + y * 7);
+    for (const o of holes) {
+      const c = Math.cos(o[3]);
+      const s = Math.sin(o[3]);
+      const u = (x - o[0]) * c - z * s;
+      const q = (x - o[0]) * s + z * c;
+      let e = Math.max(Math.abs(u) - o[4], (y - o[1] - 0.1 + 0.7 * Math.abs(u)) * 0.75);
+      if (o[5]) e = Math.max(e, -q);
+      d = Math.max(d, -e);
+    }
+    return Math.max(d, -y - 0.05);
+  };
+  return surface(f, cell, 0.74, 1.06, 1);
+}
+
+/**
+ * 有棱的扁石：两三层顺着层理裂开的石板错着摞在一起，断面是一个个平面。驳岸、山脚、台阶边上用。
+ * 【依据】《四十景图》上水边、坡脚的石头画的是一层层横着的硬折线（"折带皴"），北方园子的驳岸也多用青石、黄石，是有棱有面的。
+ * 宽 1.1、深 0.8、高 0.6 上下，坐在 y = 0 上。面很少（一百来个三角形），棱角是真的折面。
+ */
+export function slabGeometry(seed) {
+  const rr = ranger(seed);
+  const pos = [];
+  const tri = (a, b, c) => pos.push(...a, ...b, ...c);
+  const layers = rr(0, 1) > 0.7 ? 3 : 2;
+  let y = -0.04;
+  let cx = 0;
+  let cz = 0;
+  for (let l = 0; l < layers; l++) {
+    const n = Math.round(rr(4.6, 7.4));
+    const sc = [0.56, 0.46, 0.34][l] * rr(0.9, 1.12);
+    const th = l ? rr(0.12, 0.26) : rr(0.26, 0.42);
+    const [tx, tz] = [rr(-0.34, 0.34), rr(-0.34, 0.34)];
+    const a0 = rr(0, 6.28);
+    const ring = Array.from({ length: n }, (_, i) => {
+      const a = a0 + ((i + rr(-0.34, 0.34)) / n) * Math.PI * 2;
+      const r = sc * rr(0.72, 1.22);
+      return [Math.cos(a) * r, Math.sin(a) * r * 0.74];
+    });
+    const lv = (k, h) => ring.map(([x, z]) => [cx + x * k, y + h + x * k * tx + z * k * tz + rr(-0.012, 0.012), cz + z * k]);
+    const [b0, b1, b2] = [lv(rr(0.86, 0.96), 0), lv(1, th * rr(0.55, 0.8)), lv(rr(0.72, 0.9), th)];
+    const top = [cx, y + th + 0.02, cz];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      for (const [p, q] of [[b0, b1], [b1, b2]]) {
+        tri(p[i], q[i], q[j]);
+        tri(p[i], q[j], p[j]);
+      }
+      tri(b2[i], top, b2[j]);
+    }
+    y += th * 0.88;
+    cx += rr(-0.17, 0.17);
+    cz += rr(-0.12, 0.12);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
  * 壁立的山崖石（"峭石壁立"）：几根竖着劈开的棱柱挤在一起，高低错落，柱面上一道道竖裂、几道横断。
  * 宽 1.3、深 0.8、高 1 上下，坐在 y = 0 上；正面朝 +z。样子是照北方叠石常用的青石、黄石配的。
  */

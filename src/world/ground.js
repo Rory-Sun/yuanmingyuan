@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createNoise2D } from '../lib/noise.js';
 import { L, distToAxis, poolOutline, moundRuinHeight, hillHeight } from './layout.js';
 import { markOutside } from './extent.js';
+import { farWater } from './farwater.js';
+import { shared } from '../core/shared.js';
 
 // 地面遮罩覆盖的世界范围（正方形）
 // 每米 5 个像素
@@ -115,9 +117,9 @@ function drawMask() {
   rect(gR, Q.x - 33.2, Q.z - 22.5, Q.x - 30, Q.z - 14.5);
   rect(gR, MZ.x - 2, gateZ, MZ.x + 2, Y.z); // 往北到花园门
   rect(gR, MZ.x - 9, gateZ, MZ.x + 9, gateZ + 5);
+  rect(gR, MZ.x - MZ.hw - 1, MZ.z - MZ.north - 1, MZ.x + MZ.hw + 1, MZ.z + MZ.south + 1); // 阵里整个墁地
   rect(gR, Q.x - 30, Q.z + 5, Q.x + 30, Q.z + 30); // 楼前月台
   disc(gR, Q.x, Q.z + 30, 7.5);
-  rect(gR, MZ.x - 4, MZ.z - MZ.north - 5, MZ.x + 4, MZ.z - MZ.north); // 迷宫北口外
   // 东段：横路出东墙，穿过线法山门，绕山一圈，出东门到方河；方河四岸一圈墁地，东岸是线法画的"戏台"
   const XF = L.xf;
   const E = L.east;
@@ -251,6 +253,10 @@ uniform float uGFore; // 世界 x 小于它的铺地是海晏堂的前庭
 uniform float uGAxis; // 海晏堂中轴线的世界 z
 uniform vec4 uGTrack; // 一条踩出来的土道（山高水长的马道）：两头的世界 xz；两头重合 = 没有
 uniform vec3 uGPave; // 铺地的底色
+uniform vec3 uGSun; // 太阳的方向
+uniform sampler2D uGLake; // 隔壁景区的水面（farwater.js）：R 盛时、G 今天
+uniform vec4 uGLakeR; // 它覆盖的范围，写法同 uGRect
+uniform float uGLakeOn; // 1 = 照它涂成水（远处的粗地面；本景区的细地面另有真的水面）
 uniform float uGWater; // 1 = 这片地的遮罩 A 通道记着湖床；-1 = 外圈的粗网格，不看遮罩，只有压到水面以下的部分算湖床
 varying vec3 vGW;
 varying float vGOut; // 离园墙多远（米），园内是负的
@@ -393,9 +399,23 @@ vec3 gMeadow = mix( vec3( 0.046, 0.068, 0.027 ), vec3( 0.092, 0.108, 0.044 ), gP
 gMeadow = mix( gMeadow, vec3( 0.14, 0.132, 0.054 ), gDryK * 0.45 );
 gMeadow = mix( gMeadow, vec3( 0.034, 0.058, 0.026 ), gWetK * 0.5 );
 gMeadow *= 0.62 + 0.46 * g0.a + 0.3 * g1.a;
+{
+  // 一两米到三五米一片的高草、蒿子：比四周高、比四周深，朝太阳的一边亮、背面有影子。远得看不清时贴图自己化成平均色。
+  // 真草叶在同样的地方长得高（见 meadow.js）
+  mat2 gHm = mat2( 0.8, 0.6, - 0.6, 0.8 ) * 0.105;
+  vec2 gHu = gHm * gp + vec2( 0.19, 0.83 );
+  float gHb = texture2D( uGDetail, gHu ).b;
+  float gHn = gHb * 0.62 + g2.b * 0.22 + g4.b * 0.16;
+  float gHerb = smoothstep( 0.49, 0.6, gHn );
+  float gHs = gHb - texture2D( uGDetail, gHu + gHm * normalize( uGSun.xz + 1e-4 ) * 0.35 ).b; // 朝太阳走一尺，地势是低下去（向阳）还是高起来（背阴）
+  gMeadow = mix( gMeadow, vec3( 0.038, 0.06, 0.021 ) * ( 0.62 + 0.5 * g0.a + 0.3 * g1.a ), gHerb * 0.42 );
+  gMeadow *= 1.0 + clamp( gHs * 3.0, - 0.26, 0.3 ) * smoothstep( 0.4, 0.54, gHn );
+}
 // 土山上存不住水：坡上的草矮、发黄，山头上露土的地方多（颜色深浅是推定的）
 float gHill = smoothstep( 0.4, 2.6, vGW.y ) * step( vGOut, 1.0 );
-gMeadow = mix( gMeadow, mix( vec3( 0.088, 0.096, 0.036 ), vec3( 0.142, 0.138, 0.056 ), g2.b * 0.6 + g1.b * 0.4 ) * ( 0.7 + 0.45 * g0.a ), gHill * 0.6 );
+gMeadow = mix( gMeadow, mix( vec3( 0.088, 0.096, 0.036 ), vec3( 0.142, 0.138, 0.056 ), g2.b * 0.6 + g1.b * 0.4 ) * ( 0.7 + 0.45 * g0.a ), gHill * 0.42 );
+  // 坡上一丛丛矮灌木、蒿草：深一块浅一块，两三米一丛
+  gMeadow *= mix( 1.0, mix( 0.5, 1.12, smoothstep( 0.4, 0.62, g1.b * 0.62 + g0.b * 0.2 + g2.b * 0.18 ) ), gHill * 0.75 );
 gSoil = min( 1.25, gSoil + gHill * 0.3 * smoothstep( 0.5, 0.7, g2.b * 0.6 + g4.b * 0.4 ) );
 vec3 gSoilC = mix( vec3( 0.12, 0.1, 0.062 ), vec3( 0.185, 0.155, 0.098 ), g1.b * 0.6 + g2.a * 0.4 );
 {
@@ -560,6 +580,28 @@ diffuseColor.rgb = mix( gRuin, gRest, gL );
 float gPave = gPr * gL;
 // 长着草的地方（遗址上是没被踩秃的地，盛世是铺地以外）：给法线加上草叶尺度的细碎起伏
 float gGrassK = mix( 1.0 - gBare, ( 1.0 - gPr ) * ( 1.0 - 0.75 * gYard ), gL );
+float gLake = 0.0;
+vec3 gLakeC = vec3( 0.0 );
+if ( uGLakeOn > 0.5 ) {
+  vec2 gLk = textureGrad( uGLake, ( gp - uGLakeR.xy ) * uGLakeR.zw, gPx * uGLakeR.zw, gPy * uGLakeR.zw ).rg;
+  gLake = smoothstep( 0.3, 0.7, mix( gLk.g, gLk.r, gL ) );
+  if ( gLake > 0.0 ) {
+    // 水色一大片深、一大片浅（云影、深浅），靠岸一二十米浅
+    vec2 gLs = textureLod( uGLake, ( gp - uGLakeR.xy ) * uGLakeR.zw, 3.0 ).rg;
+    gLakeC = mix( vec3( 0.035, 0.065, 0.038 ), vec3( 0.06, 0.1, 0.056 ), smoothstep( 0.36, 0.64, g5.b * 0.6 + g3.b * 0.4 ) );
+    gLakeC = mix( vec3( 0.084, 0.106, 0.06 ), gLakeC, smoothstep( 0.45, 0.95, mix( gLs.g, gLs.r, gL ) ) );
+  }
+}
+`;
+
+// 隔壁的水面：不算光照，深水的颜色加上照出来的天色，越贴着水面看天色越重
+const FRAG_LAKE = /* glsl */ `
+#ifdef USE_FOG
+if ( gLake > 0.0 ) {
+  float gLc = clamp( dot( normalize( vViewPosition ), viewMatrix[1].xyz ), 0.0, 1.0 );
+  outgoingLight = mix( outgoingLight, mix( gLakeC, uAirAnti * 0.8, 0.03 + 0.97 * pow( 1.0 - gLc, 5.0 ) ), gLake );
+}
+#endif
 `;
 
 const FRAG_ROUGH = /* glsl */ `
@@ -595,7 +637,7 @@ export function groundMaterial(uniforms, { wood, dist, key }) {
   material.defines.YMY_CLOUD_PIXEL = ''; // 三角形很大：云影逐像素算（见 atmosphere.js）
   const frag = fragColor({ wood, dist });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, { uGSun: shared.uSunDir });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aOut;\nvarying vec3 vGW;\nvarying float vGOut;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = ( modelMatrix * vec4( position, 1.0 ) ).xyz;\nvGOut = aOut;');
@@ -604,9 +646,10 @@ export function groundMaterial(uniforms, { wood, dist, key }) {
       .replace('#include <map_fragment>', `#include <map_fragment>\n${frag}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
+      .replace('#include <opaque_fragment>', `${FRAG_LAKE}\n#include <opaque_fragment>`)
       // 远处的地面化进地平线的颜色里：升到高空以后雾调淡了（见 app.js 的 renderFrame），一两公里外的地面不再被雾盖住，
       // 大地的边和镜头远裁剪面在天上切出一条硬线。雾色本来就是从地平线量来的，照它收掉
-      .replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.rgb = mix( gl_FragColor.rgb, fogTint, smoothstep( 1250.0, 2300.0, vFogDepth ) );\n#endif');
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.rgb = mix( gl_FragColor.rgb, fogTint, smoothstep( 800.0, 2300.0, vFogDepth ) );\n#endif');
   };
   material.customProgramCacheKey = () => key;
   return material;
@@ -658,6 +701,7 @@ export function skirtGeometry(cx, cz, heightAt) {
 export function createGround(scene, textures) {
   const hillNoise = createNoise2D(7);
   const moundNoise2D = createNoise2D(71);
+  const lake = farWater();
   const moundNoise = (x, z) => moundNoise2D.fbm(x * 0.09 + 3.3, z * 0.09 + 8.1, 256, 3, 0.5);
 
   // 场地本身是平的；远处是长春园北部的土山，把地平线遮住
@@ -667,7 +711,7 @@ export function createGround(scene, textures) {
     if (far <= 0) return 0;
     const hills = hillNoise.fbm(x * 0.0042 + 3.1, z * 0.0042 + 7.7, 256, 4, 0.5) * 0.5 + 0.5;
     const north = 0.35 + 0.65 * smooth(-30, -240, z);
-    return far * hills * 17 * north;
+    return far * hills * 17 * north * lake.flat(x, z);
   };
   // 线法山今天、盛时都在：两态的树都要落在山面上
   const baseY = (x, z) => Math.max(terrainHeight(x, z), hillHeight(x, z));
@@ -683,6 +727,9 @@ export function createGround(scene, textures) {
     uGTrack: { value: new THREE.Vector4(0, 0, 0, 0) },
     uGPave: { value: new THREE.Vector3(0.5, 0.468, 0.41) },
     uGWater: { value: 0 },
+    uGLake: { value: lake.texture },
+    uGLakeR: { value: lake.rect },
+    uGLakeOn: { value: 1 },
   };
   const material = groundMaterial(uniforms, { wood: MAIN_WOOD, dist: MAIN_DIST, key: 'ymy-ground' });
 

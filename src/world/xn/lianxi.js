@@ -85,7 +85,11 @@ export const lianxi = {
         c.at({ x: -31, z: 12 }, (q) => {
           q.box(12.2, 0.4, 8.6, { mat: 'stone', ...g });
           q.box(11, 3.5, 7.4, { y: 0.4, mat: 'whitewash', ...g });
-          q.box(11.6, 0.26, 8, { y: 3.9, mat: 'stone', ...g });
+          for (const x of [-5.28, 5.28]) for (const z of [-3.48, 3.48]) q.box(0.62, 3.5, 0.62, { x, y: 0.4, z, mat: 'brick', ...g }); // 四角的砖垛
+          q.box(11.3, 0.14, 7.7, { y: 3.62, mat: 'brick', ...g, noShadow: true }); // 砖檐：一层层挑出来
+          q.box(11.56, 0.14, 7.96, { y: 3.76, mat: 'brick', ...g, noShadow: true });
+          q.box(11.8, 0.26, 8.2, { y: 3.9, mat: 'stone', ...g });
+          q.box(11, 0.05, 7.4, { y: 4.15, mat: 'floorBrick', ...g, noShadow: true }); // 屋面墁方砖
           q.box(11.04, 0.8, 7.44, { y: 0.4, mat: 'brick', ...g });
           // 门窗：红框里装棂格
           const open = (x, y, w, h, n, kind) => {

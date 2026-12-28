@@ -3,6 +3,7 @@ import { Builder } from './pieces.js';
 import { L } from './layout.js';
 import { extrudeOutline, flatShape, lathe, merge, sweep, xf } from '../geo/kit.js';
 import { mirrorX, pierCap, shellFan, urn } from '../geo/classical.js';
+import { basinShell, shellCrest, shellPalmette, shellPedestal, shellRocks, spoutDish } from '../geo/haiyanshell.js';
 import { carvedCartouche, carvedFrieze } from '../geo/carved.js';
 import { mergeR, panel as panelR, plain as plainR } from '../geo/reliefgeo.js';
 import { dragonFish } from '../geo/dragonfish.js';
@@ -19,7 +20,7 @@ import { rimDragon, zodiacBody, zodiacHead, SEAT_FORWARD, ZODIAC, ZODIAC_MOUTH, 
  *   正楼上下两层、面阔十一间：正中三间凸出，两翼各两间退后，两端各有一座凸出的端亭、各两间，上覆琉璃瓦顶
  *   （2026 年 12 月 25 日对着画数的；以前两翼做成三间一溜的敞廊、窗全是圆拱的，和画对不上，照画改过来了，见 geo/hytorder.js）；
  *   正门在二层，门外是月台，左右各一道大台阶贴着石台的背面"八"字张开、降到地面；
- *   月台正中往前凸出一块，正面的石壁上嵌一只大蚌壳，蚌壳底下是一堆叠石，水从蚌壳里涌出、淌过叠石落进池里；
+ *   月台正中往前凸出一块，正面的石壁前坐着一只大石蚌，石蚌上方一只出水盆，水泻进石蚌、漫过前唇、淌过脚下的叠石落进池里；
  *   水池两侧的石台上，"八"字排开坐着十二生肖（两排直线，外端靠前） —— 兽首铜铸、人身石雕，盘腿坐在各自的小石座上 ——
  *   按时辰轮流喷水，正午齐喷，水都射向池心的那只高脚大水盆（文字里叫"圆形喷水塔"）；
  *   楼顶：画上瓦顶的檐口直接坐在石檐口上（2026 年 12 月 25 日对着画放大看过，以前照中式殿搭的一圈红墙、彩画、斗栱去掉了），
@@ -667,27 +668,36 @@ export function buildHaiyantang(pieces, scene, materials) {
       for (let j = 0; j < 2; j++) b.box((PHW * 2) / 7 - 0.02, 0.22, (PZB - PZ0) / 2 - 0.02, { ...front, x: -PHW + ((i + 0.5) * PHW * 2) / 7, y: F1 - 0.22, z: PZ0 + ((j + 0.5) * (PZB - PZ0)) / 2, mat: 'paving', fate: [0.05, 0.1] });
     }
 
-    // 蚌壳石壁：月台正面正中一座龛，龛里是那只大蚌壳（遗址上最显眼的遗物）
-    const gShell = G('hyt-shell', () => {
-      // 蚌壳：扇形的壳面带放射的棱，下面托着卷涡
-      const fan = shellFan(1.7, 0.7, 13);
-      const scroll = extrudeOutline(
-        Array.from({ length: 26 }, (_, i) => {
-          const a = (i / 25) * Math.PI * 2.6;
-          const r = 0.5 * (1 - (i / 25) * 0.75);
-          return [Math.cos(a) * r, Math.sin(a) * r];
-        }).concat([[0.02, 0]]),
-        0.5,
-      );
-      return merge([xf(fan, { y: 0.55 }), xf(scroll, { x: 1.35, y: 0.38 }), xf(mirrorX(scroll), { x: -1.35, y: 0.38 })]);
-    });
-    b.box(5.2, F1 + 1.1, 1.0, { ...front, y: 0, z: PZ1 + 0.1, mat: 'stone', fate: 'survive', lean: 0.006 });
-    b.add(G('hyt-shell-cap', () => pierCap(5.2, 1.0, 0.6, 0.2)), { ...front, y: F1 + 1.1, z: PZ1 + 0.1, fate: [0, 0.4] });
-    b.add(gShell, { ...front, y: 2.5, z: PZ1 + 0.75, s: 1.25, fate: 'survive', lean: 0.01 });
-    b.add(gUrn, { ...front, y: F1 + 1.7, z: PZ1 + 0.1, group: 'hyt-top', fate: 'pop' });
-    // 蚌壳底下是一堆叠石（铜版画《海晏堂西面》：蚌壳立在石壁前，脚下一座小石头垒成的山，一直堆到水里）。
-    // 以前这里做的是四级叠落的石槽 —— 那是我自己想出来的，画上没有。
-    {
+    // 石蚌和它后面的石壁（形制的依据见 geo/haiyanshell.js：遗址照片和铜版画对得上）。
+    // 今天：石壁只剩下半截（到石座那么高），石蚌坐在上面，两侧各立着两根方石墩；石蚌顶上的一道圆边、出水盆、墙顶的雕饰都没了
+    const WF = PZ1 - 0.05; // 石壁的正面
+    b.at({ ...front, z: WF }, (bb) => {
+      const SY = 2.85; // 石蚌的底
+      const gone = { h: 0, vary: 0, debris: 0.3 };
+      bb.wall(5.4, SY, 0.9, { z: -0.45, course: 0.41, block: 1.15, mat: 'stone', fate: 'survive', lean: 0.002 });
+      bb.wall(5.4, F1 - SY, 0.9, { y: SY, z: -0.45, course: 0.47, block: 1.15, mat: 'stone', ruin: gone });
+      bb.add(G('hyt-shell-pedestal', () => shellPedestal(1)), { y: SY - 1, mat: 'stone', fate: 'survive', lean: 0.002 });
+      bb.box(3.3, 1.6, 0.6, { y: SY, z: -0.25, mat: 'stone', fate: 'survive', lean: 0.002 });
+      bb.add(G('hyt-shell', () => basinShell()), { y: SY, fate: 'survive', lean: 0.002 });
+      bb.add(G('hyt-shell-leaf', shellPalmette), { y: SY + 0.51, z: 0.92, fate: 'survive', lean: 0.002 });
+      bb.add(G('hyt-shell-top', () => basinShell(true)), { y: SY, fate: 'rise' });
+      // 石壁两侧的方墩：里边一根正着，外边一根顺着台阶的挡墙转过去
+      for (const s of [-1, 1]) {
+        for (const [x, zz, ry] of [[2.42, 0.1, 0], [2.98, 0.42, -s * PSI]]) {
+          const o = { x: s * x, z: zz, ry, mat: 'stone' };
+          bb.box(0.66, SY, 0.66, { ...o, fate: 'survive', lean: 0.002 });
+          bb.box(0.58, 1.75, 0.58, { ...o, y: SY, fate: 'survive', lean: 0.006 });
+          bb.box(0.58, F1 - SY - 1.75, 0.58, { ...o, y: SY + 1.75, fate: [0, 0.3] });
+        }
+      }
+      // 墙顶的线脚和雕饰，石蚌上方的出水盆（只有盛时）
+      bb.add(G('hyt-shell-cap', () => pierCap(5.4, 1.1, 0.42, 0.16)), { y: F1, z: -0.4, fate: [0, 0.3] });
+      bb.add(G('hyt-shell-crest', shellCrest), { y: F1 + 0.42, z: -0.35, group: 'hyt-top', fate: 'pop' });
+      bb.add(G('hyt-shell-dish', spoutDish), { y: 4.72, group: 'hyt-top', fate: 'pop' });
+      bb.add(gUrn, { y: F1 + 1.6, z: -0.35, s: 0.9, group: 'hyt-top', fate: 'pop' });
+      // 脚下的叠石：一面雕出来的石坡，今天还在；坡脚散着几块真石头
+      const tint = new THREE.Color(0.8, 0.8, 0.775); // 和石壁是一种石头，缝里积灰，看着深一点
+      bb.add(G('hyt-shell-rocks', () => shellRocks(2.4, 3.3)), { z: 0.35, mat: 'stone', tint, fate: 'survive', lean: 1e-6 });
       const gRock = G('hound-rock', () => {
         throw new Error('几何体 hound-rock 应当已由东院的水法建好');
       });
@@ -695,32 +705,13 @@ export function buildHaiyantang(pieces, scene, materials) {
         const v = Math.sin(i * 127.1 + 31.7) * 43758.5453;
         return v - Math.floor(v);
       };
-      const tint = new THREE.Color(0.66, 0.64, 0.58);
-      // 石山的外形：贴着石壁的半个椭圆，正中最高（到蚌壳的底）；两边被两排石台的里端夹住，往前堆进水里
-      const HALF = 2.5;
-      const DEPTH = 3.0;
-      const Z0 = PZ1 + 0.7;
-      const F0 = rowAt(1, 0, BENCH_F);
-      const inBench = (x, z) => Math.abs(x) > F0.x + Math.max(0, z - F0.z) / Math.tan(PSI) + 0.25; // 石台的正面以外
-      const top = (x, z) => (inBench(x, z) ? 0 : 1.95 * Math.max(0, 1 - (x / HALF) ** 2 - ((z - Z0) / DEPTH) ** 2) ** 0.7);
-      let n = 0;
-      for (let lv = 0; lv < 5; lv++) {
-        const y0 = lv * 0.42;
-        const step = 0.74 - lv * 0.03;
-        for (let x = -HALF; x <= HALF; x += step) {
-          for (let z = Z0 + 0.2; z <= Z0 + DEPTH; z += step) {
-            n++;
-            const px = x + (rnd(n) - 0.5) * 0.4;
-            const pz = z + (rnd(n + 20) - 0.5) * 0.4;
-            if (top(px, pz) < y0 + 0.12) continue;
-            const sz = 0.3 + rnd(n + 50) * 0.11;
-            b.add(gRock, { ...front, x: px, y: y0 + (rnd(n + 9) - 0.5) * 0.12, z: pz, ry: rnd(n + 30) * 6.28, sx: sz, sy: sz * 1.5, sz: sz * 0.9, mat: 'stone', tint, fate: lv === 0 ? [0.45, 0.25] : [0, 0.45] });
-          }
-        }
+      for (let i = 0; i < 13; i++) {
+        const sz = 0.17 + rnd(i) * 0.13;
+        bb.add(gRock, { x: -2.76 + i * 0.46 + (rnd(i + 5) - 0.5) * 0.2, y: -0.04, z: 3.7 + (rnd(i + 9) - 0.5) * 0.3 - Math.abs(i - 5.5) * 0.06, ry: rnd(i + 30) * 6.28, sx: sz, sy: sz * (1.7 + 1.1 * rnd(i + 50)), sz: sz * 0.9, mat: 'stone', tint, fate: 'survive' });
       }
-    }
-    jets.shell = [0, 3.85, PZ1 + 1.55]; // 蚌壳正中的出水口
-    jets.shellTo = [0, 1.25, PZ1 + 2.9]; // 水落在叠石上，再顺着石头淌进池里
+    });
+    jets.shell = [0, 4.98, WF + 0.74]; // 出水盆的盆口：水泻进石蚌、漫过前唇
+    jets.shellTo = [0, 1.75, WF + 1.75]; // 落在叠石上，再顺着石头淌进池里
 
     // 两翼：两道大台阶从月台正中那一块的两边下来，"八"字张开，紧贴在两排生肖的身后（铜版画上石台背后就是台阶的挡墙），
     // 台阶靠水池一侧的挡墙顶上是一级级跌落的流水石槽。文献说台阶是弧形的，这里让挡墙带一点很缓的弧（半径 32 米，
@@ -1023,15 +1014,22 @@ export function buildHaiyantang(pieces, scene, materials) {
         // 这一段石台的正面：一块横长的团窠板，和六尊像底下的接上
         frameAt(s, rowAt(s, (ROWLEN + ZTAIL) / 2, BENCH_F + 0.004), (bb) => bb.add(gPanelW, { y: 0.21, sx: 1.6, mat: 'marbleRelief', fate: [0, 0.3] }));
       }
+      const PANEL = new THREE.Color(0.8, 0.79, 0.755); // 贴着水面风吹雨淋，比墙上的雕花旧
       for (let k = 0; k < 6; k++) {
         const idx = s > 0 ? k * 2 : k * 2 + 1; // 南岸（本地 +x）：子寅辰午申戌；北岸：丑卯巳未酉亥 —— 从靠近蚌壳的一端排起（与画上一致）
         const u = ZEND + k * ZGAP;
         const m0 = rowAt(s, u);
         // 石台正面：每尊像底下一块横长的板，板与板之间一道隔条
         frameAt(s, rowAt(s, u, BENCH_F + 0.004), (bb) => {
-          bb.add(gPanelW, { y: 0.21, sx: 1.22, mat: 'marbleRelief', fate: [0, 0.3] });
-          bb.box(0.12, 0.98, 0.06, { x: ZGAP / 2, y: 0.24, z: 0.02, fate: [0, 0.3] });
-          if (k === 0) bb.box(0.12, 0.98, 0.06, { x: -ZGAP / 2, y: 0.24, z: 0.02, fate: [0, 0.3] });
+          // 今天：石台正面的板大多还在（2021 年的照片上看得见），外端的缺得多
+          const now = { fate: k < 4 ? 'survive' : [0.4, 0.3], lean: 0.002 };
+          bb.add(gPanelW, { y: 0.21, sx: 1.22, mat: 'marbleRelief', tint: PANEL, ...now });
+          bb.box(0.12, 0.98, 0.06, { x: ZGAP / 2, y: 0.24, z: 0.02, ...now });
+          if (k === 0) bb.box(0.12, 0.98, 0.06, { x: -ZGAP / 2, y: 0.24, z: 0.02, ...now });
+        });
+        // 今天台面上剩下的压面石：一块一块的，有的错开、有的缺了
+        if (k !== 2 + (s > 0 ? 1 : 0)) frameAt(s, rowAt(s, u, BENCH_F - 0.62 + ((k * 7) % 3) * 0.05), (bb) => {
+          bb.box(ZGAP * (0.72 + ((k * 5) % 4) * 0.07), 0.17, 1.3, { y: 1.25, ry: (((k * 11) % 5) - 2) * 0.02, mat: 'stone', fate: 'rubble', lean: 0.012 });
         });
         // 朝水盆的方向（相对于"正对水池"转过多少）
         const ex = s > 0 ? [m0.tx, m0.tz] : [-m0.tx, -m0.tz]; // 这一尊的局部 +x（局部 +z 是朝水池的法线）
@@ -1421,6 +1419,22 @@ export function buildHaiyantang(pieces, scene, materials) {
     b.add(G('res-deck', () => prism(resOutline.map(([x, z]) => [x * 0.985, z + (z > (RW0 + RE1) / 2 ? -0.15 : 0.15)]), 0.3)), { y: TH - 0.3, mat: 'paving', group: 'hyt-tank', fate: 'rise', order: 0.95 });
     // 台子里面是三合土夯的实心。今天外包的砖石被拆走，锡海底下的那一段土台还在（实测高约 6.3 米），顶上后来铺了草
     const mound = new THREE.Mesh(rammedMound(RW1 - RE0 - 0.8, 10.2, 6.3, { seed: 2.9, bulge: 0.4 }), materials.rammed);
+    // 土台西头两角包着的砖：照片上两垛青砖夹着当中一段夯土，砖一皮一皮风化得凹凸不平（砌了多少是后来归安的，没有查到）
+    const gBrick = G('res-brick', () => {
+      const parts = [];
+      const rnd = (i) => {
+        const v = Math.sin(i * 91.7 + 13.1) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      for (let i = 0; i < 40; i++) {
+        const cut = i > 33 ? (i - 33) * 0.14 * rnd(i + 3) : 0; // 顶上几皮残缺
+        const w = 2.7 - (i % 2 ? 0.05 : 0) - rnd(i) * 0.06 - cut;
+        const d = 3.4 - (i % 2 ? 0.05 : 0) - rnd(i + 50) * 0.06 - cut;
+        parts.push(xf(new THREE.BoxGeometry(w, 0.128, d), { x: (rnd(i + 80) - 0.5) * 0.04 - cut / 2, y: 0.07 + i * 0.138, z: (rnd(i + 120) - 0.5) * 0.04 - cut / 2 }));
+      }
+      return merge(parts);
+    });
+    for (const s of [-1, 1]) b.add(gBrick, { x: s * 4.0, z: RW1 - 0.9, mat: 'brick', group: 'hyt-tank', fate: 'rubble', lean: 1e-6 });
     // 今天土台脚下一圈塌下来的土，长了草（推定的；复原时没有）
     b.add(G('res-talus', () => moundGeo(17, RW1 - RE0 + 6, 1.9, { slope: 4.4, seed: 5.3 })), { y: -0.06, z: (RW1 + RE0) / 2, mat: 'rammed', group: 'hyt-tank', fate: 'rubble', lean: 1e-6 });
     const mc = toWorld(0, (RW1 + RE0) / 2);

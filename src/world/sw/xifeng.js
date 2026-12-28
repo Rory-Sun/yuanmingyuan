@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { shared } from '../../core/shared.js';
 import { Builder } from '../pieces.js';
 import { flatBridge } from '../jz/compound.js';
-import { rockSet, rockPile } from '../jz/jiuzhou.js';
+import { crag, rockSet, rockPile } from '../jz/jiuzhou.js';
 import { W, grid, SW_THEN, SW_NOW, SW_PINES } from './layout.js';
 import { yard, quad } from '../xb/kit.js';
 
@@ -83,12 +83,14 @@ export const xifeng = {
     const br = new Builder(pieces, { mat: 'taihu', group: 'swxf-base', fate: 'survive', region: 'swXf', seed: 9402 });
     const rr = br.rng;
     const stone = (x, z, sc, peak) => rockPile(br, stones, x, z, sc, pieces.groundY(x, z), { peak });
-    for (let i = 0; i < 74; i++) {
+    // 主峰夹着瀑布：北边一座最高，南边一座次之，往两头低下去
+    for (const [dx, dz, w, h] of [[5.4, -9.2, 7, 5], [6.2, 1.2, 6, 3.8], [8.4, 8, 6.4, 4.4], [6, 14.6, 5, 2.8], [5.4, -15.6, 4.8, 2.8]]) crag(br, stones, HILL.x + dx, HILL.z + dz, w, h, pieces.groundY, { ry: Math.PI / 2 + rr.range(-0.4, 0.4) });
+    for (let i = 0; i < 40; i++) {
       const x = HILL.x + rr.range(-4, 12.5);
       const z = HILL.z + rr.range(-20, 20);
       if (Math.hypot((x - HILL.x) / HILL.rx, (z - HILL.z) / HILL.rz) > 0.98) continue;
       if (Math.abs(z - FALL.z) < 2.6 && x > FALL.x0 - 1) continue; // 瀑布的水道上不堆
-      stone(x, z, rr.range(1.4, 3.0), rr.chance(0.12));
+      stone(x, z, rr.range(1.1, 2.3), rr.chance(0.1));
     }
     // 水道两边夹着的石头：瀑布从石缝里下来
     for (let x = FALL.x0; x < FALL.x1; x += 1.7) for (const s of [-1, 1]) stone(x + rr.range(-0.4, 0.4), FALL.z + s * rr.range(2.5, 3.0), rr.range(1.5, 2.1), rr.chance(0.2));

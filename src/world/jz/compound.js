@@ -3,7 +3,7 @@ import { Builder } from '../pieces.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { extrudeOutline, lathe, merge } from '../../geo/kit.js';
 import { colUnit, colBase, hall, yardWall, corridor, balustrade, paintedBeam } from './hall.js';
-import { TYPES, FACE, taihuStone } from './jiuzhou.js';
+import { TYPES, FACE, crag, rockSet } from './jiuzhou.js';
 import { latticeAt, latticePanel, pavilionRoof } from '../../geo/croof.js';
 
 /**
@@ -42,19 +42,9 @@ export function buildCompound(pieces, { name, seed, houses = [], walls = [], lan
   const lo = { group: g + 'l' };
   for (const [ax, az, bx, bz] of lang) corridor(b, pieces, ax, az, bx, bz, lo);
   if (rocks.length) {
-    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
-    const rr = b.rng;
-    for (const [x, z, r, n, fate = 'rise'] of rocks) {
-      for (let i = 0; i < n; i++) {
-        const a = rr.range(0, Math.PI * 2);
-        const d = Math.sqrt(rr.next()) * r;
-        const px = x + Math.cos(a) * d;
-        const pz = z + Math.sin(a) * d;
-        const k = 1 - d / r;
-        const sc = 0.7 + k * 1.3 + rr.range(0, 0.4);
-        b.add(stones[i % 3], { x: px, y: pieces.groundY(px, pz) - 0.15, z: pz, sx: sc * rr.range(0.8, 1.3), sy: sc * rr.range(0.8, 1.5), sz: sc * rr.range(0.7, 1.1), ry: rr.range(0, 6.28), mat: 'taihu', group: g + 'l', fate });
-      }
-    }
+    // r：这一堆的半径；第四项（块数）不再用：一座有主峰的叠石自带两肩和石脚
+    const stones = rockSet(pieces);
+    for (const [x, z, r, , fate = 'rise'] of rocks) crag(b, stones, x, z, r * 1.15, r * 0.85, pieces.groundY, { mat: 'taihu', group: g + 'l', fate });
   }
   return { b, halls: out };
 }

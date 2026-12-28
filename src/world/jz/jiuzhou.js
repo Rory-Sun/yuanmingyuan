@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rockGeometry } from '../../geo/rock.js';
+import { massifGeometry, rockGeometry, slabGeometry } from '../../geo/rock.js';
 import { Builder } from '../pieces.js';
 import { J } from './layout.js';
 import { hall, platform, yardWall, corridor, balustrade } from './hall.js';
@@ -66,16 +66,46 @@ const footprint = ([t, x, z, f]) => {
 // 院子里的树：盛时（今天整个岛是一片林子，另布）
 JZ.yardTrees = [[-80, 1029, 'pine'], [-94, 1029, 'pine'], [-70, 993, 'broadleaf'], [-74, 962, 'broadleaf'], [-110, 948, 'pine'], [-52, 1010, 'broadleaf'], [-30, 976, 'pine'],
   [60, 1029, 'pine'], [76, 1029, 'pine'], [59, 1001, 'broadleaf'], [77, 1001, 'broadleaf'], [88, 961, 'pine'], [52, 972, 'broadleaf'], [104, 944, 'broadleaf'], [32, 1000, 'pine']];
-// 假山石：[x, z, 堆的半径, 块数]
-const ROCKS = [[-104, 962, 4.5, 9], [-66, 984, 3, 6], [-108, 990, 2.5, 4], [96, 958, 3.5, 7], [36, 944, 3, 5], [-30, 1030, 2.2, 4]];
+// 假山石：[x, z, 堆的半径]
+const ROCKS = [[-104, 962, 4.5], [-66, 984, 3], [-108, 990, 2.5], [96, 958, 3.5], [36, 944, 3], [-30, 1030, 2.2]];
 
 /** 一块山石（见 geo/rock.js）。st：高是宽的几倍（1.6 是立着的，1 上下是横卧的） */
 export const taihuStone = rockGeometry;
 
-/** 一套八种石形：前三种是立石（别的景区也用），后面四种横卧、最后一种是瘦高的峰石 */
+/** 一套石形：0–2 立石（别的景区也用），3–6 横卧，7 瘦高的峰石，8–12 有主峰的整座叠石，13–16 有棱的扁石 */
 export function rockSet(pieces) {
   const st = [1.6, 1.6, 1.6, 1.0, 0.8, 1.25, 1.1, 2.2];
-  return st.map((h, k) => (k < 3 ? pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)) : pieces.geo(`jz-rock-${k}`, () => taihuStone(5 + k * 13, h))));
+  return [
+    ...st.map((h, k) => (k < 3 ? pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)) : pieces.geo(`jz-rock-${k}`, () => taihuStone(5 + k * 13, h)))),
+    ...[0, 1, 2, 3, 4].map((k) => pieces.geo(`jz-crag-${k}`, () => massifGeometry(11 + k * 23))),
+    ...[0, 1, 2, 3].map((k) => pieces.geo(`jz-slab-${k}`, () => slabGeometry(9 + k * 17))),
+  ];
+}
+
+/**
+ * 叠石成山：主峰一座（宽 w、高 h），两肩各贴一座矮的，脚下散几块扁石。gy：地面高度函数（局部坐标），坡上的按最低的一边往下埋，不悬空。
+ */
+export function crag(b, set, x, z, w, h, gy, { ry, foot = 5, wings = 2, ...opt } = {}) {
+  const r = b.rng;
+  const a = ry ?? r.range(0, Math.PI * 2);
+  const one = (k, px, pz, pw, ph, turn) => {
+    const e = pw * 0.42;
+    const y = Math.min(gy(px, pz), gy(px + e, pz), gy(px - e, pz), gy(px, pz + e), gy(px, pz - e));
+    b.add(set[k], { x: px, y: y - 0.05 * ph - 0.08, z: pz, sx: pw * 0.86, sy: ph * 1.06 + gy(px, pz) - y, sz: pw * r.range(0.66, 0.9), ry: turn, ...opt });
+  };
+  const k0 = r.int(0, 4);
+  one(8 + k0, x, z, w, h, a);
+  for (let i = 0; i < wings; i++) {
+    const s = i % 2 ? -1 : 1;
+    const d = w * r.range(0.46, 0.62);
+    const q = r.range(-0.35, 0.35) * w;
+    one(8 + ((k0 + 1 + i) % 5), x + Math.cos(a) * s * d + Math.sin(a) * q, z - Math.sin(a) * s * d + Math.cos(a) * q, w * r.range(0.5, 0.72), h * r.range(0.34, 0.62), a + r.range(-0.7, 0.7) + (i % 2 ? Math.PI : 0));
+  }
+  for (let i = 0; i < foot; i++) {
+    const c = r.range(0, Math.PI * 2);
+    const s = r.range(0.5, 1.15) * Math.min(1.5, 0.5 + w * 0.2);
+    one(13 + r.int(0, 3), x + Math.cos(c) * w * r.range(0.55, 0.95), z + Math.sin(c) * w * r.range(0.5, 0.85), s * 1.2, s * r.range(0.9, 1.4), r.range(0, Math.PI * 2));
+  }
 }
 
 /**
@@ -89,6 +119,12 @@ export function rockPile(b, set, x, z, sc, y, o = {}) {
   if (o.peak ?? r.chance(0.1)) {
     put(7, 0, 0, -0.5, sc * 0.72, r.range(0.9, 1.15));
     put(3 + r.int(0, 1), r.range(-0.5, 0.5) * sc, r.range(-0.5, 0.5) * sc, -0.4, sc * 0.7, r.range(0.8, 1.1));
+    return;
+  }
+  if (sc > 1.7) {
+    // 大的一堆：一座有主峰的整石，脚下靠一块扁的
+    put(8 + r.int(0, 4), 0, 0, -0.35, sc * 1.05, r.range(0.85, 1.35));
+    put(13 + r.int(0, 3), r.range(-0.8, 0.8) * sc, r.range(-0.8, 0.8) * sc, -0.2, sc * r.range(0.4, 0.6), r.range(0.8, 1.2));
     return;
   }
   put(3 + r.int(0, 3), 0, 0, -0.45, sc, r.range(0.8, 1.15));
@@ -270,19 +306,8 @@ export const jiuzhou = {
     cor(-60.8, 975, -78.5, 975);
 
     // 假山石
-    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
-    const rr = new Builder(pieces, { mat: 'stone', group: 'jzl', fate: 'rise', region: 'jzc', seed: 919 }).rng;
-    for (const [x, z, r, n] of ROCKS) {
-      for (let i = 0; i < n; i++) {
-        const a = rr.range(0, Math.PI * 2);
-        const d = Math.sqrt(rr.next()) * r;
-        const px = X + x + Math.cos(a) * d;
-        const pz = z + Math.sin(a) * d;
-        const k = 1 - d / r;
-        const sc = 0.7 + k * 1.3 + rr.range(0, 0.4);
-        bs.add(stones[i % 3], { x: px, y: pieces.groundY(px, pz) - 0.15, z: pz, sx: sc * rr.range(0.8, 1.3), sy: sc * rr.range(0.8, 1.5), sz: sc * rr.range(0.7, 1.1), ry: rr.range(0, 6.28), mat: 'taihu', group: 'jzl' });
-      }
-    }
+    const stones = rockSet(pieces);
+    for (const [x, z, r] of ROCKS) crag(bs, stones, X + x, z, r * 1.15, r * 0.85, pieces.groundY, { mat: 'taihu', group: 'jzl' });
 
     // ---- 码头：九洲清晏殿抱厦北面，伸进后湖 ----
     b.at({ x: X, z: J.island.z0 + 1 }, (c) => {

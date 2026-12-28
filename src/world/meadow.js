@@ -185,7 +185,7 @@ export function createMeadow(parent, { fine, nx, nz, uniforms: gu, dist, key }) 
           vec3 bWild = mix( vec3( 0.046, 0.068, 0.027 ), vec3( 0.092, 0.108, 0.044 ), g2.b * 0.6 + g3.b * 0.4 );
           bWild = mix( bWild, vec3( 0.14, 0.132, 0.054 ), gDryK * 0.45 );
           bWild = mix( bWild, vec3( 0.034, 0.058, 0.026 ), gWetK * 0.5 );
-          bWild = mix( bWild, vec3( 0.115, 0.117, 0.046 ), gHill * 0.6 ) * 1.5;
+          bWild = mix( bWild, vec3( 0.115, 0.117, 0.046 ), gHill * 0.42 ) * 1.5;
           vec3 bGreen = mix( vec3( 0.07, 0.112, 0.035 ), vec3( 0.12, 0.175, 0.055 ), fract( aSeed.z * 7.0 ) );
           bGreen = mix( bWild * mix( 0.72, 1.3, fract( aSeed.z * 7.0 ) ), bGreen, bLawn );
           bGreen = mix( bGreen, mix( vec3( 0.105, 0.115, 0.045 ), vec3( 0.25, 0.215, 0.1 ), step( 0.72, fract( aSeed.z * 3.1 ) ) ), bYard * 0.75 );
@@ -193,7 +193,10 @@ export function createMeadow(parent, { fine, nx, nz, uniforms: gu, dist, key }) 
           float bHead = step( 0.9, fract( aSeed.w * 17.3 ) ) * ( 1.0 - bLawn ) * ( 1.0 - bYard );
           bGreen = mix( bGreen, vec3( 0.21, 0.188, 0.09 ), bHead * position.y * 0.75 );
           float bTu = smoothstep( 0.25, 0.75, bVal( gp * 2.1 + 17.0 ) * 0.5 + bVal( gp * 5.9 ) * 0.5 );
-          float bWildH = mix( 0.45, 1.5, bTu ) * mix( 0.09, 0.27, aSeed.z ) * mix( 0.75, 1.35, gWetK ) * ( 1.0 - 0.35 * gHill ) * ( 1.0 + 0.7 * bHead ) * step( gSoil * 0.95, fract( aSeed.w * 5.7 ) );
+          // 高草、蒿子长成的一片片（同 ground.js 的 gHerb）
+          float bHerb = smoothstep( 0.49, 0.6, textureLod( uGDetail, mat2( 0.8, 0.6, - 0.6, 0.8 ) * 0.105 * gp + vec2( 0.19, 0.83 ), 0.0 ).b * 0.62 + g2.b * 0.22 + g4.b * 0.16 ) * ( 1.0 - bLawn ) * ( 1.0 - bYard );
+          bGreen = mix( bGreen, vec3( 0.062, 0.092, 0.032 ) * mix( 0.8, 1.4, fract( aSeed.z * 7.0 ) ), bHerb * 0.6 );
+          float bWildH = mix( 0.45, 1.5, bTu ) * mix( 0.09, 0.27, aSeed.z ) * mix( 0.75, 1.35, gWetK ) * ( 1.0 - 0.35 * gHill ) * ( 1.0 + 0.7 * bHead ) * ( 1.0 + 0.9 * bHerb ) * step( gSoil * 0.95, fract( aSeed.w * 5.7 ) );
           float bRest = mix( bWildH, mix( 0.05, 0.1, aSeed.z ), bLawn );
           bRest = mix( bRest, bTuft * mix( 0.04, 0.21, aSeed.z * aSeed.z ) * ( 1.0 - 0.55 * min( bEdge, 1.0 ) ), bYard );
           bRest *= 1.0 - smoothstep( 0.1, 0.4, bM.r );

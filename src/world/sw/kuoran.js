@@ -1,7 +1,7 @@
 import { Builder } from '../pieces.js';
 import { corridor, balustrade } from '../jz/hall.js';
 import { polyPavilion } from '../jz/compound.js';
-import { rockSet, rockPile } from '../jz/jiuzhou.js';
+import { crag, rockSet, rockPile } from '../jz/jiuzhou.js';
 import { RNG } from '../../lib/rng.js';
 import { lotusField, riseSummer } from '../fu/lotus.js';
 import { W, grid, SW_THEN, SW_BOTH } from './layout.js';
@@ -106,18 +106,25 @@ export const kuoran = {
     };
     // ---- 今天还在的叠石：池北一带、池东一带 ----
     const bs = new Builder(pieces, { mat: 'taihu', group: 'swkr-base', fate: 'survive', region: 'swKr', seed: 9502 });
-    for (let i = 0; i < 84; i++) put(bs, bs.rng.range(-1086, -1008), bs.rng.range(136, 149.5), bs.rng.range(1.3, 2.8));
+    // 沿池北一带七座主峰，高低错开，当中夹着小堆
+    const big = (b, x, z, w, h) => {
+      if (AVOID.some(([ax, az, r]) => Math.hypot(x - ax, z - az) < r + w * 0.55)) return;
+      crag(b, stones, x, z, w, h, pieces.groundY, { ry: b.rng.range(-0.4, 0.4) });
+    };
+    for (const [x, z, w, h] of [[-1083, 145, 5.4, 3.2], [-1072, 142.5, 8, 5.6], [-1060, 144.5, 6, 3.4], [-1048.5, 142, 7, 4.6], [-1036, 144.5, 5.6, 3], [-1024, 142, 8, 5.2], [-1012.5, 145, 5.6, 3.6]]) big(bs, x, z, w, h);
+    for (let i = 0; i < 40; i++) put(bs, bs.rng.range(-1086, -1008), bs.rng.range(136, 149.5), bs.rng.range(1.1, 2.1));
     for (let i = 0; i < 19; i++) put(bs, bs.rng.range(-1016, -1006), bs.rng.range(150, 172), bs.rng.range(1.2, 2.4));
     // ---- 盛时：山上堆得更高更密（披云径、韵石淙一带），峭蒨居东面的岩洞口 ----
     const br = new Builder(pieces, { mat: 'taihu', group: 'swkr', fate: 'rise', region: 'swKr', seed: 9503 });
     for (const H of [HA, HB]) {
-      for (let i = 0; i < 36; i++) {
+      for (const [u, v, w, h] of [[-0.45, 0.5, 6.4, 4.2], [0.42, 0.55, 5.6, 3.4], [0.6, -0.25, 5, 3], [-0.62, -0.2, 4.6, 2.6]]) big(br, H.x + u * H.rx, H.z + v * H.rz, w, h);
+      for (let i = 0; i < 18; i++) {
         const a = br.rng.range(0, 6.28);
         const d = Math.sqrt(br.rng.next()) * 0.85;
         const x = H.x + Math.cos(a) * d * H.rx;
         const z = H.z + Math.sin(a) * d * H.rz;
         if (H === HA && Math.hypot(x - H.x, z - H.z) < 3.4) continue; // 山顶留给亭子
-        put(br, x, z, br.rng.range(1.5, 3.0), 0.2);
+        put(br, x, z, br.rng.range(1.2, 2.3), 0.1);
       }
     }
     for (let i = 0; i < 14; i++) put(br, br.rng.range(-1096, -1080), br.rng.range(146, 158), br.rng.range(1.2, 2.2)); // 韵石淙

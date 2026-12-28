@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { flatBridge } from '../jz/compound.js';
 import { X, grid } from './layout.js';
 import { XB_THEN, XB_NOW } from './yards.js';
@@ -39,6 +40,8 @@ export const ritian = {
     R.blur(0);
   },
   build(pieces) {
+    const pole = pieces.geo('rt-pole', () => new THREE.CylinderGeometry(0.7, 1, 1, 10).translate(0, 0.5, 0).deleteAttribute('uv'));
+    const ball = pieces.geo('rt-ball', () => new THREE.SphereGeometry(1, 10, 8).deleteAttribute('uv'));
     const b = yard(pieces, {
       name: 'xbrt', seed: 7301, origin: [RT.x, RT.z], region: 'xbRt', phase: [0.26, 0.64], paint: 'xuan',
       houses: [
@@ -79,8 +82,11 @@ export const ritian = {
         });
         // 两根旗杆（瑞应宫的夹杆石据说还在）
         for (const u of [44.5, 58]) {
-          c.box(1.3, 1.1, 1.3, { x: u, z: 33, mat: 'stone', ...o });
-          c.box(0.26, 14, 0.26, { x: u, y: 1.1, z: 33, mat: 'wood', ...o });
+          // 圆杆、上细下粗，顶上一颗圆球，脚下两块夹杆石：和广育宫门前照画做的那对一样
+          c.box(1.3, 0.3, 1.1, { x: u, z: 33, mat: 'stone', ...o });
+          for (const e of [-1, 1]) c.box(0.3, 1.5, 0.62, { x: u + e * 0.3, z: 33, mat: 'stone', ...o });
+          c.add(pole, { x: u, z: 33, sx: 0.14, sy: 15, sz: 0.14, mat: 'wood', ...o });
+          c.add(ball, { x: u, y: 15.1, z: 33, s: 0.21, mat: 'wood', ...o });
         }
       },
     });

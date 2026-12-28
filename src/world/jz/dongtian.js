@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Builder } from '../pieces.js';
 import { yardWall } from './hall.js';
 import { polyPavilion, flatBridge } from './compound.js';
-import { taihuStone } from './jiuzhou.js';
+import { crag, rockSet } from './jiuzhou.js';
 import { ribbonGeometry } from './ribbon.js';
 import { PARK_WALL } from '../northwall.js';
 import { J } from './layout.js';
@@ -66,16 +66,8 @@ export const dongtian = {
     flatBridge(b, -1040, 1104, { ry: 0, len: 11, w: 2.6, kind: 'stone', ...o });
     flatBridge(b, -1040, 1040, { ry: 0, len: 11, w: 2.4, kind: 'wood', ...o });
     // 叠石、小瀑布：书院西南、两岛之间水道的西头（"疊石""小瀑布"；位置示意）
-    const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
-    const rr = b.rng;
-    for (const [hx, hz, n, r] of [[-1097, 1084, 9, 3.6], [-1097, 1069, 6, 2.6], [-1056, 1090, 4, 2]]) {
-      for (let i = 0; i < n; i++) {
-        const a = rr.range(0, 6.28);
-        const d = rr.range(0, r) * (i === 0 ? 0.2 : 1);
-        const sc = rr.range(1.0, 1.9) * (i === 0 ? 1.4 : 1);
-        b.add(stones[(i + n) % 3], { x: hx + Math.cos(a) * d, y: -0.5 + (i === 0 ? 0 : rr.range(0, 1.6)), z: hz + Math.sin(a) * d * 0.8, sx: sc * rr.range(0.9, 1.4), sy: sc * rr.range(0.8, 1.4), sz: sc, ry: rr.range(0, 6.28), mat: 'taihu', group: 'jzdt' });
-      }
-    }
+    const stones = rockSet(pieces);
+    for (const [hx, hz, w, h] of [[-1097, 1084, 5.4, 4.2], [-1097, 1069, 4, 2.8], [-1056, 1090, 3.2, 2.2]]) crag(b, stones, hx, hz, w, h, () => -0.4, { mat: 'taihu', group: 'jzdt' });
     // 小瀑布：叠石上挂下来的一道水（一片竖着的水面）
     b.box(1.6, 2.6, 0.12, { x: -1096, y: -0.5, z: 1080.6, mat: 'glass', group: 'jzdt', plain: true, noShadow: true });
 

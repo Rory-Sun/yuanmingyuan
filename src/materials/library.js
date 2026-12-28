@@ -164,7 +164,7 @@ export function createMaterials() {
   });
   // 白粉墙（《四十景图》上山墙、院墙都是白的）
   M.whitewash = patchSurface(new THREE.MeshStandardMaterial({ color: 0xd9d5c8, roughness: 0.9 }), {
-    detailScale: 0.5, bump: 0.07, mottle: 0.07, weather: 0.5, topDirt: 0.2, lived: { tone: 0.97, tint: [1, 1, 1], cloud: 0, grime: 0.7, block: 0, floors: [0, 0] }, wall: { old: [0.955, 0.945, 0.91], base: [0.4, 0.36, 0.29] },
+    detailScale: 0.5, bump: 0.07, mottle: 0.07, weather: 0.5, topDirt: 0.2, lived: { tone: 0.97, tint: [1, 1, 1], cloud: 0, grime: 0.7, block: 0, floors: [0, 0] }, wall: { old: [0.9, 0.885, 0.84], base: [0.4, 0.36, 0.29] },
   });
   // 青砖：槛墙、墙的下碱
   M.brick = patchSurface(new THREE.MeshStandardMaterial({ color: 0x6f7376, roughness: 0.9 }), {

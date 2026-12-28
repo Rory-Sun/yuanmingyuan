@@ -1,8 +1,9 @@
 import { RNG } from '../../lib/rng.js';
 import { createGrove } from '../grove.js';
+import { undergrowth } from '../shrubs.js';
 import { capsuleTest } from '../../lib/capsules.js';
 import { C, inBox } from './layout.js';
-import { viewPoints } from '../../core/director.js';
+import { viewPoints, viewSights } from '../../core/director.js';
 import { SPOT_CAMS } from '../../ui.js';
 import { CY_YARDS, CY_THEN, CY_BOTH, CY_PINES } from './yards.js';
 import { nearEastWall } from '../northwall.js';
@@ -15,6 +16,7 @@ function flightCorridors() {
     for (const p of pts) caps.push([p, p, 7]);
     for (let i = 0; i < pts.length - 1; i++) caps.push([pts[i], pts[i + 1], 6]);
   }
+  const low = caps.slice(); // 灌木只让开镜头走的这几条线和正前方，起落的三十五米不管
   const ends = vp.flatMap((pts) => [pts[0], pts[pts.length - 1]]);
   for (const a of ends) {
     if (a[1] > 40) continue;
@@ -25,10 +27,15 @@ function flightCorridors() {
       const len = Math.hypot(dx, dz);
       if (len < 1) continue;
       const t = Math.min(1, 35 / len);
-      caps.push([a, [a[0] + dx * t, 0, a[2] + dz * t], 5]);
+      caps.push([a, [a[0] + dx * t, a[1], a[2] + dz * t], 5]);
     }
   }
-  return capsuleTest(caps);
+  // 停住以后，镜头到目标这条线上树梢不高过视线（往上抬 3 米：capsuleTest 自己留了 4 米）
+  for (const [a, b] of viewSights('cy')) {
+    caps.push([[a[0], a[1] + 3, a[2]], [b[0], b[1] + 3, b[2]], 7]);
+    low.push([[b[0] + (a[0] - b[0]) * 0.45, 2.4, b[2] + (a[2] - b[2]) * 0.45], b, 4]);
+  }
+  return { clear: capsuleTest(caps), clearLow: capsuleTest(low) };
 }
 
 const inPoly = (poly, x, z) => {
@@ -48,17 +55,21 @@ const inPoly = (poly, x, z) => {
  */
 export function plantCy(add, ground) {
   const grove = createGrove(7717, ground);
-  const clear = flightCorridors();
+  const { clear, clearLow } = flightCorridors();
+  const yardWood = grove.yardWood;
   let fixed = false;
   const inR = (x, z) => (r) => (typeof r[0] === 'number' ? x > r[0] && x < r[2] && z > r[1] && z < r[3] : inPoly(r, x, z));
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false) => {
     if (CY_BOTH.some(inR(x, z)) || nearEastWall(x, z)) return false;
-    if (!inYard && CY_THEN.some(inR(x, z))) {
+    if (!inYard && CY_THEN.some(inR(x, z)) && (kind === 'shrub' || !yardWood(x, z))) {
       if (!life[0]) return false;
       life = [life[0], 0];
     }
     if (ground.landAt(x, z) < 0.985) return false;
-    if (!fixed && clear(x, z)) return false;
+    if (kind === 'shrub' ? clearLow(x, z, ground.groundY(x, z) + h - 3) : !fixed && clear(x, z, ground.groundY(x, z) + h)) { // 灌木矮，镜头高出它一米就行
+      h *= 0.55; // 镜头从头顶上不高的地方飞过：换一棵矮的，再不行才空着
+      if (h < 4 || clear(x, z, ground.groundY(x, z) + h)) return false;
+    }
     if (!inYard && CY_YARDS.some(inR(x, z))) return false;
     add(kind, x, ground.groundY(x, z) - 0.12, z, h, life, rng, autumn, far);
     return true;
@@ -102,7 +113,7 @@ export function plantCy(add, ground) {
   for (let i = ((P.x1 - P.x0) * (P.z1 - P.z0)) / 12; i > 0; i--) {
     const x = r3.range(P.x0, P.x1);
     const z = r3.range(P.z0, P.z1);
-    if (nearWater(x, z, 16) < 0.5) continue;
+    if ((nearWater(x, z, 16) < 0.5 && ground.groundY(x, z) < 1)) continue; // 水边另有一套；水边的土山还是照土山的来
     const [now, was] = grove.land(x, z);
     const today = r3.next() < now;
     const then = r3.next() < was;
@@ -112,4 +123,7 @@ export function plantCy(add, ground) {
   // ---- 盛时院里的几株松 ----
   const r4 = new RNG(9004);
   for (const [x, z] of CY_PINES) put('pine', x, z, r4.range(7, 10), [0, 1], r4, 0, false, true);
+  // ---- 林下、坡脚、水边的灌木 ----
+  fixed = false;
+  undergrowth(put, ground, grove, P, 9005);
 }

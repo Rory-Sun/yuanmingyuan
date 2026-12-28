@@ -1,6 +1,7 @@
 import { RNG } from '../../lib/rng.js';
 import { createNoise2D } from '../../lib/noise.js';
 import { createGrove } from '../grove.js';
+import { undergrowth } from '../shrubs.js';
 import { capsuleTest } from '../../lib/capsules.js';
 import { J, inBox } from './layout.js';
 import { JZ } from './jiuzhou.js';
@@ -11,7 +12,7 @@ import { dongtian } from './dongtian.js';
 import { ISLANDS } from './houhu.js';
 import { houseRect } from './compound.js';
 import { MODERN } from './today.js';
-import { viewPoints } from '../../core/director.js';
+import { viewPoints, viewSights } from '../../core/director.js';
 import { SPOT_CAMS } from '../../ui.js';
 
 // 镜头走廊：每个机位站的地方、自动运镜走过的一线，和从每个机位起飞（或落下）的头三十五米 —— 这些地方不长树，
@@ -26,6 +27,7 @@ function flightCorridors() {
   }
   // 勤政亲贤机位的起点往北：从这里点后湖各岛的介绍卡，镜头贴着地面往北起飞
   caps.push([[-1262, 0, 1197], [-1262, 0, 1158], 5]);
+  const low = caps.slice(); // 灌木只让开镜头走的这几条线和正前方，起落的三十五米不管
   const ends = vp.flatMap((pts) => [pts[0], pts[pts.length - 1]]);
   for (const a of ends) {
     if (a[1] > 40) continue; // 高空的鸟瞰机位不用让
@@ -36,10 +38,15 @@ function flightCorridors() {
       const len = Math.hypot(dx, dz);
       if (len < 1) continue;
       const t = Math.min(1, 35 / len);
-      caps.push([a, [a[0] + dx * t, 0, a[2] + dz * t], 5]);
+      caps.push([a, [a[0] + dx * t, a[1], a[2] + dz * t], 5]);
     }
   }
-  return capsuleTest(caps);
+  // 停住以后，镜头到目标这条线上树梢不高过视线（往上抬 3 米：capsuleTest 自己留了 4 米）
+  for (const [a, b] of viewSights('jz')) {
+    caps.push([[a[0], a[1] + 3, a[2]], [b[0], b[1] + 3, b[2]], 7]);
+    low.push([[b[0] + (a[0] - b[0]) * 0.45, 2.4, b[2] + (a[2] - b[2]) * 0.45], b, 4]);
+  }
+  return { clear: capsuleTest(caps), clearLow: capsuleTest(low) };
 }
 
 /**
@@ -54,11 +61,14 @@ export function plantJz(add, ground) {
   const X = J.x;
   const I = J.island;
   const S = J.shou;
-  const clear = flightCorridors();
+  const { clear, clearLow } = flightCorridors();
   let fixed = false; // 按位置种的树：不让走廊
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false) => {
     if (ground.landAt(x, z) < 0.985) return false;
-    if (!fixed && clear(x, z)) return false;
+    if (kind === 'shrub' ? clearLow(x, z, ground.groundY(x, z) + h - 3) : !fixed && clear(x, z, ground.groundY(x, z) + h)) { // 灌木矮，镜头高出它一米就行
+      h *= 0.55; // 镜头从头顶上不高的地方飞过：换一棵矮的，再不行才空着
+      if (h < 4 || clear(x, z, ground.groundY(x, z) + h)) return false;
+    }
     add(kind, x, ground.groundY(x, z) - 0.12, z, h, life, rng, autumn, far);
     return true;
   };
@@ -302,7 +312,7 @@ export function plantJz(add, ground) {
     const lawn = x > -1300 && x < -1110 && z > 1032 && z < 1142; // 当中那一大片草地
     const d = density.fbm(x * 0.025 + 7, z * 0.025 + 3, 256, 2, 0.5) * 0.5 + 0.5;
     if (r8.next() > (lawn ? 0.03 + d * 0.06 : 0.22 + d * 0.5)) continue;
-    mixed(x, z, r8, [1, 0], lawn ? 11 : 8, lawn ? 17 : 15);
+    mixed(x, z, r8, [1, 0], lawn ? 10 : 8, lawn ? 14 : 15); // 草地上的不高过 14 米：各处介绍卡之间的飞行路线从头顶二十米上下过
   }
   // 勤政亲贤西边、后湖各岛上的土山：两个时代都有树（《四十景图》上山上是松和杂树）
   for (const H of J.hills.filter((h) => h.qz || h.trees)) {
@@ -340,4 +350,7 @@ export function plantJz(add, ground) {
   for (const [x, z, kind] of dongtian.trees) put(kind, x, z, r10.range(7, 10), [0, 1], r10, kind === 'pine' ? 0 : r10.range(0.2, 0.6));
   fixed = false;
 
+  // ---- 林下、坡脚、水边的灌木 ----
+  fixed = false;
+  undergrowth(put, ground, grove, P, 7015);
 }

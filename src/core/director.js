@@ -177,19 +177,19 @@ const KEYS_DB = [
   { p: 0.7, pos: [-1385, 20, 545], tgt: [-1402, 3, 489] },
   { p: 1.0, pos: [-1372, 34, 562], tgt: [-1402, 3, 489] },
 ];
-// 水木明瑟：从西南看殿和长廊，退到溪南的半空
+// 水木明瑟：从西南看殿和长廊，升到溪东南的半空（房子的正面朝着这边，不对着白山墙）
 const KEYS_SM = [
   { p: 0.0, pos: [-1420, 2.2, 412], tgt: [-1398, 3, 394] },
   { p: 0.35, pos: [-1422, 6, 418], tgt: [-1398, 3, 394] },
-  { p: 0.7, pos: [-1426, 15, 430], tgt: [-1398, 3, 393] },
-  { p: 1.0, pos: [-1428, 22, 440], tgt: [-1398, 3, 392] },
+  { p: 0.7, pos: [-1396, 17, 440], tgt: [-1401, 3, 394] },
+  { p: 1.0, pos: [-1372, 20, 440], tgt: [-1402, 3, 394] },
 ];
-// 映水兰香：从西南看过去，退到河上的半空
+// 映水兰香：从西南看过去，升到东南的半空
 const KEYS_YS = [
   { p: 0.0, pos: [-1508, 2.2, 520], tgt: [-1496, 3, 494] },
   { p: 0.35, pos: [-1512, 7, 528], tgt: [-1496, 3, 494] },
-  { p: 0.7, pos: [-1522, 18, 545], tgt: [-1496, 3, 494] },
-  { p: 1.0, pos: [-1530, 28, 560], tgt: [-1496, 3, 494] },
+  { p: 0.7, pos: [-1492, 18, 546], tgt: [-1499, 3, 494] },
+  { p: 1.0, pos: [-1474, 24, 552], tgt: [-1501, 3, 494] },
 ];
 // 多稼如云：从院门南面看过去，退到河南岸的半空
 const KEYS_DJ = [
@@ -220,12 +220,12 @@ const KEYS_MMJ = [
   { p: 0.7, pos: [-1154, 22, 582], tgt: [-1170, 4, 465] },
   { p: 1.0, pos: [-1150, 34, 600], tgt: [-1168, 4, 470] },
 ];
-// 坐石临流：从溪边看兰亭，退到西南的半空
+// 坐石临流：从溪边看兰亭，退到东南的半空
 const KEYS_ZSL = [
   { p: 0.0, pos: [-1228, 2.0, 458], tgt: [-1237, 2.5, 441] },
   { p: 0.35, pos: [-1226, 6, 464], tgt: [-1237, 3.5, 441] },
-  { p: 0.7, pos: [-1250, 16, 478], tgt: [-1238, 3, 441] },
-  { p: 1.0, pos: [-1262, 22, 484], tgt: [-1238, 3, 440] },
+  { p: 0.7, pos: [-1223, 15, 478], tgt: [-1239, 3, 441] },
+  { p: 1.0, pos: [-1222, 20, 486], tgt: [-1240, 3, 440] },
 ];
 // 西峰秀色：从轩南的河岸看轩，退到河西南的半空，越过小匡庐的叠石看朝西敞开的轩
 const KEYS_XFX = [
@@ -255,12 +255,12 @@ const KEYS_YY = [
   { p: 0.7, pos: [-1194, 24, 72], tgt: [-1222, 6, 12] },
   { p: 1.0, pos: [-1180, 36, 82], tgt: [-1222, 6, 10] },
 ];
-// 北远山村：从河面上看北岸的一排房子，退到东南的半空
+// 北远山村：从河面上看北岸的一排房子，升到西南的半空
 const KEYS_BY = [
   { p: 0.0, pos: [-1100, 2.2, 93], tgt: [-1126, 3, 86] },
   { p: 0.35, pos: [-1096, 7, 104], tgt: [-1124, 3, 86] },
-  { p: 0.7, pos: [-1086, 22, 138], tgt: [-1118, 3, 80] },
-  { p: 1.0, pos: [-1080, 34, 156], tgt: [-1116, 3, 72] },
+  { p: 0.7, pos: [-1124, 21, 132], tgt: [-1116, 3, 80] },
+  { p: 1.0, pos: [-1150, 30, 150], tgt: [-1112, 3, 74] },
 ];
 // ---- 绮春园 ----
 // 每一处：从注视点前面贴地看起，退到机位（自动运镜沿这一条走）
@@ -290,6 +290,7 @@ const KEYS_DT = rise4([-985, 30, 1228], [-985, 3, 1085]); // 福园门外起，�
 const KEYS_ZB = rise4([-2075, 34, 190], [-2075, 6, 80]); // 宫门外起
 const KEYS_ZY = rise4([-1960, 30, 1240], [-1958, 4, 1100]); // 藻园门外起，顺着甬路往北
 const KEYS_DG = rise4([-1377, 30, 1405], [-1377, 5, 1300], 0.45); // 扇面湖南岸起
+KEYS_DG[3] = { p: 1, pos: [-1462, 40, 1424], tgt: [-1390, 3, 1322] }; // 最后升到西南，看得见两边的值房
 const PATHS = { east: KEYS, west: KEYS_WEST, mid: KEYS_MID, far: KEYS_FAR, xf: KEYS_XF, jz1: KEYS_ZD, jz2: KEYS_JZ, jzcc: KEYS_CC, jzqz: KEYS_QZ, jzdt: KEYS_DT, jzdg: KEYS_DG, jzhh: KEYS_HH, fupd: KEYS_PD, fufh: KEYS_FH, fu: KEYS_PD, cyhj: KEYS_HJ, cyhy: KEYS_HY, cy: KEYS_HJ, cygm: KEYS_HJ, cyfh: KEYS_HY, xb: KEYS_WF, xbwf: KEYS_WF, xbay: KEYS_AY, xbrt: KEYS_RT, xbyd: KEYS_YD, xbsg: KEYS_SG, xbwl: KEYS_WL, xbhf: KEYS_HF, xbzb: KEYS_ZB, xbzy: KEYS_ZY, xn: KEYS_LX, xnlx: KEYS_LX, xnwy: KEYS_WY, xndb: KEYS_DB, xnsm: KEYS_SM, xnys: KEYS_YS, xndj: KEYS_DJ, sw: KEYS_SWC, swsc: KEYS_SWC, swtl: KEYS_TLY, swmm: KEYS_MMJ, swzs: KEYS_ZSL, swxf: KEYS_XFX, swkr: KEYS_KRD, swqy: KEYS_QY, swyy: KEYS_YY, swby: KEYS_BY, qc: KEYS_QC_QCGM, qcgm: KEYS_QC_QCGM, qcfc: KEYS_QC_FCT, qczj: KEYS_QC_ZJS, qcjb: KEYS_QC_JBT, qctx: KEYS_QC_CQ, qchq: KEYS_QC_HQG, qcfl: KEYS_QC_FLZ, qczs: KEYS_QC_ZSYL, qccz: KEYS_QC_CZZ, qcsy: KEYS_QC_SYSS, qcqx: KEYS_QC_QXZ, qchh: KEYS_QC_HHL, qccx: KEYS_QC_CXT };
 export const AUTO_VIEWS = { hero: KEYS, hyt: KEYS_WEST, fwg: KEYS_MID, xqq: KEYS_FAR, xfs: KEYS_XF, zd: KEYS_ZD, jz: KEYS_JZ, cc: KEYS_CC, qz: KEYS_QZ, hh: KEYS_HH, pdyt: KEYS_PD, fhsj: KEYS_FH, hjt: KEYS_HJ, hykj: KEYS_HY, wfah: KEYS_WF, ayg: KEYS_AY, rtly: KEYS_RT, ydyj: KEYS_YD, sgsc: KEYS_SG, wlcs: KEYS_WL, hfsy: KEYS_HF, dtsc: KEYS_DT, dgm: KEYS_DG, zbsf: KEYS_ZB, zyuan: KEYS_ZY, lxlc: KEYS_LX, wyg: KEYS_WY, dbnj: KEYS_DB, smms: KEYS_SM, yslx: KEYS_YS, djry: KEYS_DJ, swc: KEYS_SWC, tly: KEYS_TLY, mmj: KEYS_MMJ, zslt: KEYS_ZSL, xfxs: KEYS_XFX, krdg: KEYS_KRD, qyfh: KEYS_QY, yyyf: KEYS_YY, bysc: KEYS_BY, qcgm: KEYS_QC_QCGM, fct: KEYS_QC_FCT, zjs: KEYS_QC_ZJS, jbt: KEYS_QC_JBT, cq: KEYS_QC_CQ, hqg: KEYS_QC_HQG, flz: KEYS_QC_FLZ, zsyl: KEYS_QC_ZSYL, czz: KEYS_QC_CZZ, syss: KEYS_QC_SYSS, qxz: KEYS_QC_QXZ, hhl: KEYS_QC_HHL, cxt: KEYS_QC_CXT };
 
@@ -398,7 +399,7 @@ export const VIEWS = [
   { id: 'zhu', name: '五竹亭', pos: [-239, 8.5, 29], tgt: [-246.7, 3.2, 56.5] }, // 铜版画《竹亭北面》就是从北往南看的
   { id: 'yql', name: '养雀笼', pos: [-297, 4.4, 27], tgt: [-327, 4.8, 24.5] },
   { id: 'xqq', name: '谐奇趣' },
-  { id: 'maze', name: '黄花阵', pos: [-369.5, 27, 15.5], tgt: [-369.5, 1, -45.5] }, // 铜版画《花园正面》也是从南面高处往北看的
+  { id: 'maze', name: '黄花阵', pos: [-369.5, 32, 3], tgt: [-369.5, 0, -51] }, // 铜版画《花园正面》也是从南面高处往北看的
   { id: 'xfs', name: '线法山' },
   { id: 'xfh', name: '线法画', pos: [262, 7.5, 14.5], tgt: [400, 3.5, 14.5] }, // 铜版画《湖东线法画》也是从河面上往东看的
   { id: 'aerial', name: '鸟瞰全景', pos: [19, 480, 532], tgt: [19, 0, 16] },
@@ -406,7 +407,7 @@ export const VIEWS = [
   { id: 'zd', name: '正大光明', zone: 'jz' },
   { id: 'jz', name: '九州清晏', zone: 'jz' },
   { id: 'qz', name: '勤政亲贤', zone: 'jz' },
-  { id: 'dgm', name: '大宫门', zone: 'jz', pos: [-1430, 40, 1408], tgt: [-1377, 4, 1306] }, // 扇面湖西南的半空东北望
+  { id: 'dgm', name: '大宫门', zone: 'jz', pos: [-1462, 40, 1424], tgt: [-1390, 3, 1322] }, // 扇面湖西南的半空东北望：门、朝房和两边的值房都在画里
   { id: 'dtsc', name: '洞天深处', zone: 'jz', pos: [-955, 42, 1232], tgt: [-1022, 3, 1088] }, // 福园门外东南的半空西北望
   { id: 'cc', name: '长春仙馆', zone: 'jz' },
   { id: 'hh', name: '后湖九岛', zone: 'jz' },
@@ -437,19 +438,19 @@ export const VIEWS = [
   { id: 'lxlc', name: '濂溪乐处', zone: 'xn', pos: [-1575, 32, 402], tgt: [-1616, 3, 306] }, // 湖东南的半空西北望岛上
   { id: 'wyg', name: '文源阁', zone: 'xn', pos: [-1380, 30, 340], tgt: [-1401, 5, 258] }, // 宫门东南的半空北望
   { id: 'dbnj', name: '澹泊宁静', zone: 'xn', pos: [-1372, 34, 562], tgt: [-1402, 3, 489] }, // 池子上空北望田字房
-  { id: 'smms', name: '水木明瑟', zone: 'xn', pos: [-1428, 22, 440], tgt: [-1398, 3, 392] }, // 溪南的半空东北望
-  { id: 'yslx', name: '映水兰香', zone: 'xn', pos: [-1530, 28, 560], tgt: [-1496, 3, 494] }, // 西南河上的半空
+  { id: 'smms', name: '水木明瑟', zone: 'xn', pos: [-1372, 20, 440], tgt: [-1402, 3, 394] }, // 溪东南的半空西北望
+  { id: 'yslx', name: '映水兰香', zone: 'xn', pos: [-1474, 24, 552], tgt: [-1501, 3, 494] }, // 东南的半空西北望
   { id: 'djry', name: '多稼如云', zone: 'xn', pos: [-1562, 26, 232], tgt: [-1588, 3, 160] }, // 河南岸的半空北望
   { id: 'xnair', name: '鸟瞰北部', zone: 'xn', pos: [-1477, 400, 1010], tgt: [-1477, 0, 372] },
   // ---- 舍卫城一带 ----
   { id: 'swc', name: '舍卫城', zone: 'sw', pos: [-1140, 56, 452], tgt: [-1188, 4, 316] }, // 东南的半空西北望
   { id: 'tly', name: '同乐园', zone: 'sw', pos: [-1168, 42, 452], tgt: [-1121, 7, 504] }, // 西北的半空东南望戏台
   { id: 'mmj', name: '买卖街', zone: 'sw', pos: [-1150, 34, 600], tgt: [-1168, 4, 470] }, // 河上的半空北望一条街
-  { id: 'zslt', name: '坐石临流', zone: 'sw', pos: [-1262, 22, 484], tgt: [-1238, 3, 440] }, // 西南的半空看兰亭
+  { id: 'zslt', name: '坐石临流', zone: 'sw', pos: [-1222, 20, 486], tgt: [-1240, 3, 440] }, // 东南的半空看兰亭
   { id: 'xfxs', name: '西峰秀色', zone: 'sw', pos: [-1322, 30, 212], tgt: [-1262, 4, 156] }, // 西南的半空东北望
   { id: 'krdg', name: '廓然大公', zone: 'sw', pos: [-1018, 30, 264], tgt: [-1058, 3, 170] }, // 池东南的半空西北望叠石
   { id: 'yyyf', name: '鱼跃鸢飞', zone: 'sw', pos: [-1180, 36, 82], tgt: [-1222, 6, 10] }, // 东南的半空西北望方楼
-  { id: 'bysc', name: '北远山村', zone: 'sw', pos: [-1080, 34, 156], tgt: [-1116, 3, 72] }, // 河南岸的半空西北望
+  { id: 'bysc', name: '北远山村', zone: 'sw', pos: [-1150, 30, 150], tgt: [-1112, 3, 74] }, // 河南岸的半空东北望
   { id: 'qyfh', name: '曲院风荷', zone: 'sw', pos: [-1040, 42, 908], tgt: [-1094, 2, 790] }, // 池东南的半空西北望九孔桥
   { id: 'swair', name: '鸟瞰舍卫城', zone: 'sw', pos: [-1138, 400, 980], tgt: [-1138, 0, 337] },
   // ---- 绮春园 ----
@@ -641,6 +642,14 @@ export class Director {
       }
     }
   }
+}
+
+/** 某个景区每个机位最后停住时的 [镜头位置, 看的地方]：种树时不让树梢挡在这条线上 */
+export function viewSights(zone) {
+  return VIEWS.filter((v) => (v.zone || 'xyl') === zone).map((v) => {
+    const k = AUTO_VIEWS[v.id]?.at(-1) || v;
+    return [k.pos, k.tgt];
+  });
 }
 
 /** 某个景区的各个机位站过的地方：每个机位一串位置（自动运镜的几个关键帧，或者固定机位的一个点）。种树时让开它们 */

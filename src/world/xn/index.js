@@ -17,6 +17,7 @@ import { ponds } from './ponds.js';
 import { northWallPart, parkWallPart } from '../northwall.js';
 import { hillRocksPart } from '../hillrocks.js';
 import { shoreRocksPart } from '../shorerocks.js';
+import { footprints } from '../footprints.js';
 import { createRice } from '../rice.js';
 import hillData from '../../assets/hills/xn.bin?inline';
 
@@ -74,6 +75,9 @@ export async function buildXn({ textures, materials, mainGround, vegetation, fou
   }
   T.各组 = bt;
   lap('搭建');
+  // 院子里的土山上种树，要让开房子（见 grove.js 的 yardWood）。合批以后构件清单就清掉了，先登记好
+  ground.built = footprints(pieces, (it) => it.fate !== 'rubble');
+  ground.built(0, 0, 0);
   const stats = pieces.build(group, materials);
   for (const b of builders) b.attach?.(group, ground);
   const rice = createRice(group, pieces.plots); // 脚边一丛丛的稻子

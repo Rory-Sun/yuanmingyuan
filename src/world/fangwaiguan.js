@@ -647,11 +647,24 @@ export function buildWestGardens(pieces) {
     root.at({ x: Z.x, z: Z.z }, (b) => {
       // 【铜版画】五座亭子用廊子连成一排：正中一座小的单檐，带门；两旁各一座重檐；两头各一座更大的重檐，向北凸出。
       // 亭、廊的四壁都是花格。【推定】各亭的大小和间距（按画上与花池的比例）、高度、竹子和瓦的颜色
-      const gCol = G('zhu-col', () => {
-        const g = new THREE.CylinderGeometry(0.105, 0.12, 1, 8);
-        g.translate(0, 0.5, 0);
-        return g;
-      });
+      // 柱子一节一节的：放大《竹亭北面》看，每根柱子上隔半米左右一道竹节，柱身是亮的、竹节是一道深线
+      // 两样柱子，节的高低错开（真竹子不会齐成一条线）
+      const nodes = [[0.15, 0.32, 0.49, 0.66, 0.84], [0.08, 0.24, 0.41, 0.59, 0.76, 0.92]];
+      const gCol = nodes.map((at, k) => G(`zhu-col-${k}`, () => {
+        const pts = [];
+        const ys = [0, ...at, 1];
+        for (let i = 0; i < ys.length - 1; i++) for (const [t, r] of [[0, 0.126], [0.06, 0.116], [0.5, 0.111], [0.94, 0.116]]) pts.push(new THREE.Vector2(r, ys[i] + (ys[i + 1] - ys[i]) * t));
+        pts.push(new THREE.Vector2(0.126, 1));
+        return new THREE.LatheGeometry(pts, 10);
+      }));
+      const gNode = nodes.map((at, k) => G(`zhu-col-node-${k}`, () => merge([0.0001, ...at, 0.9999].map((y) => xf(new THREE.CylinderGeometry(0.131, 0.131, 0.012, 10, 1, true), { y })))));
+      let turn = 0;
+      const nodeTint = new THREE.Color(0.34, 0.27, 0.2);
+      const post = (bb, o) => {
+        const k = turn++ % 2;
+        bb.add(gCol[k], o);
+        bb.add(gNode[k], { ...o, tint: nodeTint, noShadow: true });
+      };
       // 四壁的彩色玻璃花格：竹条一件、玻璃一件，按开间的大小各做一份（拉伸的话圆窗会变扁）
       const glazed = (bb, kind, w, h, tone, o) => {
         const key = `zhu-${kind.name}-${w.toFixed(2)}-${tone}`;
@@ -671,7 +684,7 @@ export function buildWestGardens(pieces) {
             bb.at({ ry: a }, (f) => {
               for (let k = 0; k < 3; k++) {
                 const x = -h + (k + 0.5) * bay;
-                f.add(gCol, { x: -h + k * bay, y: BASE, z: -h, sy: CH });
+                post(f, { x: -h + k * bay, y: BASE, z: -h, sy: CH });
                 if (k === 1 && doors.includes(side)) {
                   f.add(G(`zhu-lambrequin-${S}`, () => lambrequin(bay - 0.2)), { x, y: BASE + CH - 0.26 - 0.62, z: -h }); // 门：上沿一块垂花板
                   continue;
@@ -702,7 +715,7 @@ export function buildWestGardens(pieces) {
           bb.box(len, 0.3, 3.0, { x: len / 2, mat: 'stone' });
           const n = Math.max(1, Math.round(len / 2.3));
           const bay = len / n;
-          for (let k = 0; k <= n; k++) for (const sz of [-1.15, 1.15]) bb.add(gCol, { x: k * bay, y: 0.3, z: sz, sy: 2.55 });
+          for (let k = 0; k <= n; k++) for (const sz of [-1.15, 1.15]) post(bb, { x: k * bay, y: 0.3, z: sz, sy: 2.55 });
           for (let k = 0; k < n; k++) {
             const x = (k + 0.5) * bay;
             bb.box(bay - 0.24, 0.6, 0.07, { x, y: 0.3, z: 1.15 });

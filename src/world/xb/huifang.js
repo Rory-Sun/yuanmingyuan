@@ -1,4 +1,5 @@
-import { taihuStone } from '../jz/jiuzhou.js';
+import * as THREE from 'three';
+import { crag, rockSet } from '../jz/jiuzhou.js';
 import { yardWall } from '../jz/hall.js';
 import { flatBridge } from '../jz/compound.js';
 import { X, grid } from './layout.js';
@@ -62,18 +63,11 @@ export const huifang = {
       pavs: [[64, 44, { sides: 4, r: 1.9, colH: 2.7, plinth: 0.4, stories: 2, upper: 0.45 }]], // 东南角水边的小亭
       extra(c) {
         // 叠石（太湖石）：院里抒藻轩前后各一堆，东南水边、去断桥的路口一堆（今天那一带还留着书院的太湖石）。位置、多少是示意
-        const stones = [0, 1, 2].map((k) => pieces.geo(`jz-taihu-${k}`, () => taihuStone(5 + k * 13)));
-        const rr = c.rng;
-        for (const [u, v, n, r] of [[-11, 13, 5, 2.2], [11, 12, 4, 2.0], [50, 42, 9, 3.6]]) {
-          for (let i = 0; i < n; i++) {
-            const a = rr.range(0, 6.28);
-            const d = rr.range(0, r);
-            const sc = rr.range(0.6, 1.3) * (i === 0 ? 1.5 : 1);
-            c.add(stones[i % 3], { x: u + Math.cos(a) * d, y: -0.45, z: v + Math.sin(a) * d * 0.7, sx: sc * rr.range(0.9, 1.3), sy: sc * rr.range(0.9, 1.5), sz: sc, ry: rr.range(0, 6.28), mat: 'taihu', group: 'xbhf' });
-          }
-        }
+        const stones = rockSet(pieces);
+        for (const [u, v, w, h] of [[-11, 13, 2.8, 2.3], [11, 12, 2.5, 1.9], [50, 42, 5, 3.4]]) crag(c, stones, u, v, w, h, () => -0.2, { mat: 'taihu', group: 'xbhf' });
         // 眉月轩：月牙形的平台房九间，平顶，顶上一圈红栏杆
         const o = { group: 'xbhf', plain: true };
+        const SLAB = [0.66, 0.73, 0.6, 0.7].map((v) => new THREE.Color(v, v * 1.01, v * 1.02));
         for (let i = 0; i < ARC.length - 1; i++) {
           const [u0, v0] = ARC[i];
           const [u1, v1] = ARC[i + 1];
@@ -83,7 +77,18 @@ export const huifang = {
             q.box(len + 0.3, 3.0, 0.3, { y: 0.45, z: 1.9, mat: 'whitewash', ...o }); // 朝里（西）一面是墙
             for (const x of [-len / 2, len / 2]) for (const z of [-2.2, 2.2]) q.box(0.24, 3.0, 0.24, { x, y: 0.45, z, mat: 'wood', ...o });
             q.box(len - 0.3, 1.0, 0.08, { y: 0.45, z: -2.2, mat: 'wood', ...o, noShadow: true }); // 临水一面的槛栏
-            q.box(len + 0.6, 0.4, 5.6, { y: 3.45, mat: 'tileGrey', ...o }); // 平顶
+            q.box(len + 0.6, 0.34, 5.6, { y: 3.45, mat: 'stone', ...o }); // 平顶：四边压一圈石沿，当中墁方砖
+            q.box(len + 0.7, 0.16, 5.7, { y: 3.3, mat: 'brick', ...o, noShadow: true }); // 檐口底下一道砖线
+            // 屋面墁灰方砖：半米一块，缝留得宽些，从楼上看得出一格格的
+            const nz = 9;
+            const dz = 4.9 / nz;
+            q.box(len + 0.4, 0.04, 4.9, { y: 3.77, mat: 'brick', tint: new THREE.Color(0.55, 0.55, 0.55), ...o, noShadow: true });
+            for (let j = 0; j < nz; j++) {
+              const z = -2.45 + (j + 0.5) * dz;
+              const l = len * (1 - z / 20) + 0.02; // 弧里短、弧外长
+              const nx = Math.round(l / 0.56);
+              for (let m = 0; m < nx; m++) q.box(l / nx - 0.05, 0.06, dz - 0.05, { x: ((m + 0.5) / nx - 0.5) * l, y: 3.775, z, mat: 'floorBrick', tint: SLAB[(i * 5 + j * 3 + m * 7) % 4], ...o, noShadow: true });
+            }
             for (const z of [-2.7, 2.7]) {
               q.box(len + 0.5, 0.07, 0.07, { y: 4.75, z, mat: 'wood', ...o, noShadow: true });
               q.box(len + 0.5, 0.07, 0.07, { y: 4.35, z, mat: 'wood', ...o, noShadow: true });

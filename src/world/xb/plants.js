@@ -1,8 +1,9 @@
 import { RNG } from '../../lib/rng.js';
 import { createGrove } from '../grove.js';
+import { undergrowth } from '../shrubs.js';
 import { capsuleTest } from '../../lib/capsules.js';
 import { X, inBox } from './layout.js';
-import { viewPoints } from '../../core/director.js';
+import { viewPoints, viewSights } from '../../core/director.js';
 import { SPOT_CAMS } from '../../ui.js';
 import { XB_THEN, XB_NOW, XB_BOTH, XB_PINES } from './yards.js';
 import { nearNorthWall } from '../northwall.js';
@@ -18,6 +19,7 @@ function flightCorridors() {
     for (const p of pts) caps.push([p, p, 7]);
     for (let i = 0; i < pts.length - 1; i++) caps.push([pts[i], pts[i + 1], 6]);
   }
+  const low = caps.slice(); // 灌木只让开镜头走的这几条线和正前方，起落的三十五米不管
   const ends = vp.flatMap((pts) => [pts[0], pts[pts.length - 1]]);
   for (const a of ends) {
     if (a[1] > 40) continue;
@@ -28,10 +30,15 @@ function flightCorridors() {
       const len = Math.hypot(dx, dz);
       if (len < 1) continue;
       const t = Math.min(1, 35 / len);
-      caps.push([a, [a[0] + dx * t, 0, a[2] + dz * t], 5]);
+      caps.push([a, [a[0] + dx * t, a[1], a[2] + dz * t], 5]);
     }
   }
-  return capsuleTest(caps);
+  // 停住以后，镜头到目标这条线上树梢不高过视线（往上抬 3 米：capsuleTest 自己留了 4 米）
+  for (const [a, b] of viewSights('xb')) {
+    caps.push([[a[0], a[1] + 3, a[2]], [b[0], b[1] + 3, b[2]], 7]);
+    low.push([[b[0] + (a[0] - b[0]) * 0.45, 2.4, b[2] + (a[2] - b[2]) * 0.45], b, 4]);
+  }
+  return { clear: capsuleTest(caps), clearLow: capsuleTest(low) };
 }
 
 const inPoly = (poly, x, z) => {
@@ -51,16 +58,21 @@ const inPoly = (poly, x, z) => {
  */
 export function plantXb(add, ground) {
   const grove = createGrove(8817, ground);
-  const clear = flightCorridors();
+  const { clear, clearLow } = flightCorridors();
+  const yardWood = grove.yardWood;
+  const LAWN = { x0: -1885, z0: 915, x1: -1745, z1: 1085 }; // 山高水长楼前几顷平地（骑射、放烟火的地方）：一棵也不留
   let fixed = false;
   const inR = (x, z) => (r) => (typeof r[0] === 'number' ? x > r[0] && x < r[2] && z > r[1] && z < r[3] : inPoly(r, x, z));
   const put = (kind, x, z, h, life, rng, autumn = 0, far = false, inYard = false, bloom = false) => {
     if (XB_BOTH.some(inR(x, z)) || nearNorthWall(x, z)) return false;
-    if (!inYard && XB_THEN.some(inR(x, z))) life = [life[0], 0];
+    if (!inYard && XB_THEN.some(inR(x, z)) && (kind === 'shrub' || inBox(LAWN, x, z) || !yardWood(x, z))) life = [life[0], 0];
     if (!inYard && XB_NOW.some(inR(x, z))) life = [0, life[1]];
     if (!life[0] && !life[1]) return false;
     if (ground.landAt(x, z) < 0.985) return false;
-    if (!fixed && clear(x, z)) return false;
+    if (kind === 'shrub' ? clearLow(x, z, ground.groundY(x, z) + h - 3) : !fixed && clear(x, z, ground.groundY(x, z) + h)) { // 灌木矮，镜头高出它一米就行
+      h *= 0.55; // 镜头从头顶上不高的地方飞过：换一棵矮的，再不行才空着
+      if (h < 4 || clear(x, z, ground.groundY(x, z) + h)) return false;
+    }
     add(kind, x, ground.groundY(x, z) - 0.12, z, h, life, rng, autumn, far, bloom);
     return true;
   };
@@ -103,7 +115,7 @@ export function plantXb(add, ground) {
   for (let i = ((P.x1 - P.x0) * (P.z1 - P.z0)) / 12; i > 0; i--) {
     const x = r3.range(P.x0, P.x1);
     const z = r3.range(P.z0, P.z1);
-    if (nearWater(x, z, 14) < 0.5) continue;
+    if ((nearWater(x, z, 14) < 0.5 && ground.groundY(x, z) < 1)) continue; // 水边另有一套；水边的土山还是照土山的来
     const [now, was] = grove.land(x, z);
     const today = r3.next() < now;
     const then = r3.next() < was;
@@ -119,13 +131,34 @@ export function plantXb(add, ground) {
   // ---- 武陵春色溪边点名栽几组柳（桃红柳绿：位置是我定的，没有记录）----
   const r6 = new RNG(9106);
   for (const [x, z] of [[-1655, 617], [-1660, 603], [-1662, 584], [-1663, 571], [-1654, 541], [-1651, 527], [-1653, 505], [-1620, 512], [-1619, 531], [-1622, 548]]) put('willow1', x + r6.range(-0.5, 0.5), z + r6.range(-0.5, 0.5), r6.range(8, 12), [0, 1], r6, 0.5, false, true);
-  // ---- 武陵春色的山桃（"複谷環抱，山桃萬株，參錯林麓間"）：盛时山坳里、溪边、土山脚下一片矮矮的桃树，照《四十景图》画成开着花的 ----
+  // ---- 武陵春色的山桃（"複谷環抱，山桃萬株，參錯林麓間"）：盛时溪边、土山脚下一丛一丛矮矮的桃树，照《四十景图》画成开着花的。
+  //      每丛几棵到十几棵，当中高、边上矮，丛和丛之间空着（丛的位置和棵数是我定的）----
   const r5 = new RNG(9105);
   const B = X.boxes.xbwl;
-  for (let i = 0, k = 0; i < 2600 && k < 230; i++) {
-    const x = r5.range(B.x0 + 4, B.x1 - 4);
-    const z = r5.range(B.z0 + 60, B.z1 - 2);
-    if (r5.next() > 0.6) continue;
-    if (put('broadleaf', x, z, r5.range(3.2, 5.4), [0, 1], r5, 0, false, false, true)) k++;
+  const clumps = [];
+  for (let i = 0, k = 0; i < 1600 && k < 230; i++) {
+    const cx = r5.range(B.x0 + 6, B.x1 - 6);
+    const cz = r5.range(B.z0 + 60, B.z1 - 4);
+    // 溪边十来米以内，或者土山脚下
+    const y = ground.groundY(cx, cz);
+    if (!(nearWater(cx, cz, 11) < 0.5 || (y > 0.25 && y < 1.8))) continue;
+    if (clumps.some(([x, z, r]) => Math.hypot(x - cx, z - cz) < r + 9)) continue;
+    const R = r5.range(3.5, 8.5);
+    let got = 0;
+    const own = [];
+    for (let j = 0; j < R * 5; j++) {
+      const t = Math.sqrt(r5.next());
+      const a = r5.range(0, Math.PI * 2);
+      const [x, z] = [cx + Math.cos(a) * t * R, cz + Math.sin(a) * t * R * 0.7];
+      if (own.some(([u, v]) => Math.hypot(u - x, v - z) < 1.9)) continue;
+      if (!put('broadleaf', x, z, r5.range(4.4, 6.2) - t * r5.range(0.8, 2.6), [0, 1], r5, 0, false, false, true)) continue;
+      own.push([x, z]);
+      got++;
+    }
+    if (got) clumps.push([cx, cz, R]);
+    k += got;
   }
+  // ---- 林下、坡脚、水边的灌木 ----
+  fixed = false;
+  undergrowth(put, ground, grove, P, 9107);
 }

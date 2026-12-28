@@ -692,6 +692,24 @@ function paintFrieze(b, w, h) {
   b.ridge([[-1, h - 0.03], [w + 1, h - 0.03]], 0.014, 0.014, 0.6, 0.6, 3);
 }
 
+/** 斜万字锦（黄花阵阵墙下半截）：一个个斜放的万字，左右可平铺 */
+function paintFret(b, w, h) {
+  const n = 8;
+  const c = w / n;
+  const a = c * 0.36;
+  const q = Math.SQRT1_2;
+  const at = (x, y, u, v) => [x + (u - v) * q * a, y + (u + v) * q * a];
+  for (let j = -1; j <= Math.ceil(h / (c / 2)); j++) {
+    for (let i = -1; i <= n; i++) {
+      const x = (i + (j & 1 ? 0.5 : 0)) * c;
+      const y = h * 0.5 + (j - 1.5) * (c / 2);
+      for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) b.ridge([at(x, y, 0, 0), at(x, y, u, v), at(x, y, u - v, v + u)], 0.017, 0.017, 0.85, 0.85, 3);
+    }
+  }
+  b.ridge([[-1, 0.03], [w + 1, 0.03]], 0.018, 0.018, 0.8, 0.8, 3);
+  b.ridge([[-1, h - 0.03], [w + 1, h - 0.03]], 0.018, 0.018, 0.8, 0.8, 3);
+}
+
 /** 团窠：椭圆牌面，上贝壳、两侧涡卷与莨苕（石龛翼墙、台帮上用） */
 function paintCartouche(b, w, h) {
   const cx = w / 2;
@@ -724,6 +742,7 @@ const TILES = [
   ['cartouche', 1.6, 1.6, 250, paintCartouche],
   ['pilaster', 0.6, 3.4, 188, paintPilaster],
   ['frieze', 2.4, 0.5, 220, paintFrieze],
+  ['fret', 2.4, 0.5, 220, paintFret],
 ];
 
 /**
