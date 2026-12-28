@@ -175,7 +175,10 @@ export function carvedPilaster(w = 0.8, proj = 0.2, h = 6.2) {
 export function carvedCartouche(size = 1.5) {
   const slab = new THREE.BoxGeometry(size + 0.1, size + 0.1, 0.1);
   slab.translate(0, (size + 0.1) / 2, 0.05);
-  return mergeR([plain(slab), panel(size, size, 0, (size + 0.1) / 2, 0.1 + SKIN, 'cartouche', { res: 0.04 })]);
+  const make = (res) => mergeR([plain(slab.clone()), panel(size, size, 0, (size + 0.1) / 2, 0.1 + SKIN, 'cartouche', { res })]);
+  const g = make(0.04);
+  g.userData.lite = { geo: make(0), err: 0.045 }; // 浮雕件不做自动精简（见 lod.js），自己带一份远处用的：花样只画在平板上，不顶起来
+  return g;
 }
 
 /** 檐壁上的一段连续卷草（按墙长平铺）。原点在这段墙的起点，沿 +x 展开，朝 +z */

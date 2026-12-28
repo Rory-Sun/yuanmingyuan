@@ -407,7 +407,9 @@ gMeadow *= 0.62 + 0.46 * g0.a + 0.3 * g1.a;
   float gHb = texture2D( uGDetail, gHu ).b;
   float gHn = gHb * 0.62 + g2.b * 0.22 + g4.b * 0.16;
   float gHerb = smoothstep( 0.49, 0.6, gHn );
-  float gHs = gHb - texture2D( uGDetail, gHu + gHm * normalize( uGSun.xz + 1e-4 ) * 0.35 ).b; // 朝太阳走一尺，地势是低下去（向阳）还是高起来（背阴）
+  float gHs = 0.0; // 朝太阳走一尺，地势是低下去（向阳）还是高起来（背阴）。从高空看，一个像素就盖住一尺多，不必查
+  float gHk = 1.0 - smoothstep( 0.09, 0.36, min( dot( gPx, gPx ), dot( gPy, gPy ) ) );
+  if ( gHk > 0.0 ) gHs = gHk * ( gHb - textureGrad( uGDetail, gHu + gHm * normalize( uGSun.xz + 1e-4 ) * 0.35, gHm * gPx, gHm * gPy ).b );
   gMeadow = mix( gMeadow, vec3( 0.038, 0.06, 0.021 ) * ( 0.62 + 0.5 * g0.a + 0.3 * g1.a ), gHerb * 0.42 );
   gMeadow *= 1.0 + clamp( gHs * 3.0, - 0.26, 0.3 ) * smoothstep( 0.4, 0.54, gHn );
 }
@@ -583,11 +585,12 @@ float gGrassK = mix( 1.0 - gBare, ( 1.0 - gPr ) * ( 1.0 - 0.75 * gYard ), gL );
 float gLake = 0.0;
 vec3 gLakeC = vec3( 0.0 );
 if ( uGLakeOn > 0.5 ) {
-  vec2 gLk = textureGrad( uGLake, ( gp - uGLakeR.xy ) * uGLakeR.zw, gPx * uGLakeR.zw, gPy * uGLakeR.zw ).rg;
-  gLake = smoothstep( 0.3, 0.7, mix( gLk.g, gLk.r, gL ) );
-  if ( gLake > 0.0 ) {
+  vec2 gLu = ( gp - uGLakeR.xy ) * uGLakeR.zw;
+  vec2 gLs = textureLod( uGLake, gLu, 3.0 ).rg; // 四周二十来米里水占几成；一点没有就不细查了
+  if ( gLs.r > 0.0 ) {
+    vec2 gLk = textureGrad( uGLake, gLu, gPx * uGLakeR.zw, gPy * uGLakeR.zw ).rg;
+    gLake = smoothstep( 0.3, 0.7, mix( gLk.g, gLk.r, gL ) );
     // 水色一大片深、一大片浅（云影、深浅），靠岸一二十米浅
-    vec2 gLs = textureLod( uGLake, ( gp - uGLakeR.xy ) * uGLakeR.zw, 3.0 ).rg;
     gLakeC = mix( vec3( 0.035, 0.065, 0.038 ), vec3( 0.06, 0.1, 0.056 ), smoothstep( 0.36, 0.64, g5.b * 0.6 + g3.b * 0.4 ) );
     gLakeC = mix( vec3( 0.084, 0.106, 0.06 ), gLakeC, smoothstep( 0.45, 0.95, mix( gLs.g, gLs.r, gL ) ) );
   }

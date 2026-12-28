@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder } from './pieces.js';
 import { L } from './layout.js';
-import { extrudeOutline, lathe, merge } from '../geo/kit.js';
+import { extrudeOutline, lathe, merge, xf } from '../geo/kit.js';
 import { tiledRoof } from '../geo/roof.js';
 import { balustrade, column, yawOf } from './parts.js';
 import { carvedCartouche } from '../geo/carved.js';
@@ -204,7 +204,11 @@ export function buildMaze(pieces, out, { G, need, mk, potted, gUrn, gCrest, gLat
     const PH = 1.5;
     const RD = 3.9;
     const RS = 5.25; // 台阶外沿
-    b.add(G('maze-drum', () => lathe([[0, 0], [RD + 0.16, 0], [RD + 0.16, 0.14], [RD + 0.04, 0.22], [RD, 0.3], [RD, PH - 0.24], [RD + 0.1, PH - 0.16], [RD + 0.14, PH - 0.02], [RD + 0.08, PH], [0, PH]], 40)), { mat: 'marble' });
+    // 亭子的白石构件都只用一两次，今天、盛时也都在：合成一块。一种一种地画，连同影子每帧要多画二十来次
+    const stone = [];
+    const solid = (g, o) => stone.push(xf(g, o));
+    const raw = (ref) => ref.geometry.clone().translate(ref.center.x, ref.center.y, ref.center.z); // 登记过的构件，挪回没居中的样子
+    solid(lathe([[0, 0], [RD + 0.16, 0], [RD + 0.16, 0.14], [RD + 0.04, 0.22], [RD, 0.3], [RD, PH - 0.24], [RD + 0.1, PH - 0.16], [RD + 0.14, PH - 0.02], [RD + 0.08, PH], [0, PH]], 40));
     const gDrumPanel = G('maze-drum-panel', () => carvedCartouche(0.84));
     for (let k = 0; k < 22; k++) {
       const a = ((k + 0.5) / 22) * Math.PI * 2;
@@ -224,22 +228,22 @@ export function buildMaze(pieces, out, { G, need, mk, potted, gUrn, gCrest, gLat
         b.box(RS * w + 0.05, (PH * (k + 1)) / NST, RS - RD - 0.02, { x: Math.sin(a) * rm, z: Math.cos(a) * rm, ry: a, mat: 'marble', plain: true });
       }
       b.box(1.3, PH, RS - RD, { x: (s * (RD + RS)) / 2, z: 0.02, ry: s * (Math.PI / 2), mat: 'marble', plain: true });
-      const turn = { ry: (-s * Math.PI) / 2, mat: 'marble', group: 'maze-top' };
+      const turn = { ry: (-s * Math.PI) / 2 };
       const on = (th) => th >= TH0 - 0.03;
       const m = { mirror: s < 0 };
-      b.add(G(`maze-stair-string${s}`, () => arcWall(RS + 0.02, 0.24, 30, (th) => (on(th) ? stepY(th) + 0.24 : 0.02), m)), turn);
-      b.add(G(`maze-stair-rail${s}`, () => arcWall(RS + 0.02, 0.26, 30, (th) => (on(th) ? stepY(th) + 1.0 : 0.02), { ...m, y0: (th) => (on(th) ? stepY(th) + 0.88 : 0) })), turn);
-      const gBal = G('maze-bal', () => lathe([[0, 0], [0.075, 0], [0.045, 0.08], [0.085, 0.24], [0.035, 0.46], [0.07, 0.56], [0.07, 0.64], [0, 0.64]], 6));
+      solid(arcWall(RS + 0.02, 0.24, 30, (th) => (on(th) ? stepY(th) + 0.24 : 0.02), m), turn);
+      solid(arcWall(RS + 0.02, 0.26, 30, (th) => (on(th) ? stepY(th) + 1.0 : 0.02), { ...m, y0: (th) => (on(th) ? stepY(th) + 0.88 : 0) }), turn);
+      const bal = lathe([[0, 0], [0.075, 0], [0.045, 0.08], [0.085, 0.24], [0.035, 0.46], [0.07, 0.56], [0.07, 0.64], [0, 0.64]], 6);
       for (let k = 0; k <= 16; k++) {
         const th = TH0 + ((Math.PI / 2 - TH0) * k) / 16;
-        b.add(gBal, { x: s * Math.sin(th) * (RS + 0.02), y: stepY(th) + 0.24, z: Math.cos(th) * (RS + 0.02), mat: 'marble', group: 'maze-top' });
+        solid(bal, { x: s * Math.sin(th) * (RS + 0.02), y: stepY(th) + 0.24, z: Math.cos(th) * (RS + 0.02) });
       }
       for (const [th, y] of [[TH0 - 0.05, 0], [Math.PI / 2 + 0.04, 0]]) {
         const x = s * Math.sin(th) * (RS + 0.02);
         const z = Math.cos(th) * (RS + 0.02);
         const h = th < 1 ? 1.25 : PH + 1.2;
         b.box(0.36, h, 0.36, { x, y, z, ry: s * th, mat: 'marble' });
-        b.add(G('maze-ball', () => new THREE.SphereGeometry(0.19, 12, 8).deleteAttribute('uv').translate(0, 0.17, 0)), { x, y: h, z, mat: 'marble', group: 'maze-top' });
+        solid(new THREE.SphereGeometry(0.19, 12, 8).translate(0, 0.17, 0), { x, y: h, z });
       }
     }
     // 亭身：八面都是券洞，角上各一根细柱
@@ -247,7 +251,7 @@ export function buildMaze(pieces, out, { G, need, mk, potted, gUrn, gCrest, gLat
     const CH = 2.95;
     const RC = AP / Math.cos(Math.PI / 8);
     const side = 2 * RC * Math.sin(Math.PI / 8);
-    const gFace = G('maze-pav-face', () => {
+    const face = (() => {
       const w = side / 2 + 0.03;
       const r = 0.66;
       const sy = 1.72;
@@ -258,40 +262,32 @@ export function buildMaze(pieces, out, { G, need, mk, potted, gUrn, gCrest, gLat
       const key = new THREE.BoxGeometry(0.3, 0.42, 0.44).translate(0, sy + r + 0.12, 0).toNonIndexed().deleteAttribute('uv');
       const imp = [-1, 1].map((s) => new THREE.BoxGeometry(0.2, 0.12, 0.42).translate(s * (r + 0.1), sy, 0).toNonIndexed().deleteAttribute('uv'));
       return merge([g, key, ...imp]);
-    });
-    const gPavCol = G('maze-pav-col', () => lathe([[0, 0], [0.21, 0], [0.21, 0.26], [0.15, 0.32], [0.16, 0.4], [0.12, 0.46], [0.105, 2.5], [0.14, 2.54], [0.13, 2.6], [0.2, 2.78], [0.23, 2.95], [0, 2.95]], 10));
+    })();
+    const pavCol = lathe([[0, 0], [0.21, 0], [0.21, 0.26], [0.15, 0.32], [0.16, 0.4], [0.12, 0.46], [0.105, 2.5], [0.14, 2.54], [0.13, 2.6], [0.2, 2.78], [0.23, 2.95], [0, 2.95]], 10);
     const corner = ringOf(RC + 0.12, 8, Math.PI / 8);
     for (let j = 0; j < 8; j++) {
       const a = (j * Math.PI) / 4;
-      b.add(gFace, { x: Math.sin(a) * AP, y: PH, z: Math.cos(a) * AP, ry: a, mat: 'marble', group: 'maze-top' });
-      b.add(gPavCol, { x: corner[j][0], y: PH, z: corner[j][1], mat: 'marble', group: 'maze-top' });
+      solid(face, { x: Math.sin(a) * AP, y: PH, z: Math.cos(a) * AP, ry: a });
+      solid(pavCol, { x: corner[j][0], y: PH, z: corner[j][1] });
       b.box(side + 0.3, 0.42, 0.52, { x: Math.sin(a) * (AP + 0.04), y: PH + CH, z: Math.cos(a) * (AP + 0.04), ry: a, mat: 'marble', group: 'maze-top' });
       b.add(G('maze-fret-s', () => panel(0.6, 0.44, 0.3, 0.22, 0, 'fret', { uRepeat: 0.25 })), { x: Math.sin(a) * (AP + 0.31) - Math.cos(a) * side * 0.46, y: PH + CH + 0.06, z: Math.cos(a) * (AP + 0.31) + Math.sin(a) * side * 0.46, ry: a, sx: (side * 0.92) / 0.6, mat: 'marbleRelief', group: 'maze-top', noShadow: true });
     }
     // 翘角的八角檐、起棱的瓦圆顶。今天那座是石头的，盛时按琉璃瓦（颜色推定）
     const EY = PH + CH + 0.42;
-    const eave = () => polyRoof({ n: 8, r: 4.15, topR: 2.75, rise: 0.62, tile: 0.26, curl: 0.5 });
-    const dome = () => polyRoof({ n: 8, r: 2.85, topR: 0.5, rise: 2.0, tile: 0.24, sag: -0.32, curl: 0 });
-    const roofParts = [
-      ['maze-eave-soffit', () => eave().soffit, EY + 0.1, 'marble', 'marble'],
-      ['maze-eave-tiles', () => eave().tiles, EY, 'tileGreyRoof', 'glazeGreen'],
-      ['maze-eave-hips', () => eave().hips, EY, 'marble', 'glazeYellow'],
-      ['maze-dome-tiles', () => dome().tiles, EY + 0.72, 'tileGreyRoof', 'glazeGreen'],
-      ['maze-dome-hips', () => dome().hips, EY + 0.72, 'marble', 'glazeYellow'],
-    ];
-    for (const [key, f, y, today, then] of roofParts) {
-      if (today === then) b.add(G(key, f), { y, mat: today, group: 'maze-top' });
-      else {
-        b.add(G(key, f), { y, mat: today, group: 'maze-now', fate: 'rubble' });
-        b.add(G(key, f), { y, mat: then, group: 'maze-top', fate: 'rise', order: 0.85 });
-      }
+    const eave = polyRoof({ n: 8, r: 4.15, topR: 2.75, rise: 0.62, tile: 0.26, curl: 0.5 });
+    const dome = polyRoof({ n: 8, r: 2.85, topR: 0.5, rise: 2.0, tile: 0.24, sag: -0.32, curl: 0 });
+    solid(eave.soffit, { y: EY + 0.1 });
+    for (const [k, today, then] of [['tiles', 'tileGreyRoof', 'glazeGreen'], ['hips', 'marble', 'glazeYellow']]) {
+      const g = G(`maze-pav-${k}`, () => mergeR([eave[k], dome[k].translate(0, 0.72, 0)]));
+      b.add(g, { y: EY, mat: today, group: 'maze-now', fate: 'rubble' });
+      b.add(g, { y: EY, mat: then, group: 'maze-top', fate: 'rise', order: 0.85 });
     }
-    b.add(G('maze-dome-ring', () => new THREE.CylinderGeometry(2.86, 2.95, 0.34, 8, 1).rotateY(Math.PI / 8).deleteAttribute('uv')), { y: EY + 0.62, mat: 'marble', group: 'maze-top' });
+    solid(new THREE.CylinderGeometry(2.86, 2.95, 0.34, 8, 1).rotateY(Math.PI / 8), { y: EY + 0.62 });
     for (let j = 0; j < 4; j++) {
       const a = (j * Math.PI) / 2;
-      b.add(gCrest, { x: Math.sin(a) * 2.72, y: EY + 0.78, z: Math.cos(a) * 2.72, ry: a, s: 0.42, mat: 'marble', group: 'maze-top' });
+      solid(raw(gCrest), { x: Math.sin(a) * 2.72, y: EY + 0.78, z: Math.cos(a) * 2.72, ry: a, s: 0.42 });
     }
-    b.add(G('maze-lantern', () => {
+    {
       const parts = [
         lathe([[0, 0], [0.62, 0], [0.66, 0.1], [0.56, 0.2], [0, 0.2]], 16),
         lathe([[0, 0.72], [0.52, 0.72], [0.62, 0.84], [0.46, 0.96], [0.3, 1.04], [0.17, 1.22], [0.1, 1.4], [0, 1.4]], 16),
@@ -302,8 +298,9 @@ export function buildMaze(pieces, out, { G, need, mk, potted, gUrn, gCrest, gLat
         c.translate(Math.cos((i / 8) * Math.PI * 2) * 0.44, 0.46, Math.sin((i / 8) * Math.PI * 2) * 0.44);
         parts.push(c);
       }
-      return merge(parts);
-    }), { y: EY + 2.68, mat: 'marble', group: 'maze-top' });
+      solid(merge(parts), { y: EY + 2.68 });
+    }
+    b.add(G('maze-pav-stone', () => merge(stone)), { mat: 'marble', group: 'maze-top' });
     const gBall = G('maze-finial', () => lathe([[0, 0], [0.09, 0], [0.07, 0.1], [0.16, 0.16], [0.25, 0.3], [0.27, 0.42], [0.22, 0.56], [0.1, 0.66], [0, 0.68]], 14));
     b.add(gBall, { y: EY + 4.06, mat: 'marble', group: 'maze-now', fate: 'rubble' });
     b.add(gBall, { y: EY + 4.06, mat: 'gold', group: 'maze-top', fate: 'pop', order: 1 });
@@ -312,7 +309,7 @@ export function buildMaze(pieces, out, { G, need, mk, potted, gUrn, gCrest, gLat
     // 【铜版画】一圈细木柱撑着藤萝盖的顶（藤萝在 vegetation.js 里种）；【遗址】今天是几级八角石台，当中长着树
     for (const [ax, az] of ARBORS) {
       b.at({ x: ax, z: az, region: regionOfZ(az) }, (bb) => {
-        for (const [r, h] of [[3.15, 0.14], [2.7, 0.28]]) bb.add(G(`maze-arbor-step-${r}`, () => new THREE.CylinderGeometry(r, r + 0.04, h, 8).rotateY(Math.PI / 8).translate(0, h / 2, 0).deleteAttribute('uv')), { mat: 'stone', dirt: 0.5 });
+        bb.add(G('maze-arbor-steps', () => merge([[3.15, 0.14], [2.7, 0.28]].map(([r, h]) => new THREE.CylinderGeometry(r, r + 0.04, h, 8).rotateY(Math.PI / 8).translate(0, h / 2, 0)))), { mat: 'stone', dirt: 0.5 });
         bb.at({ fate: 'rise', group: 'garden', mat: 'wood', plain: true }, (w) => {
           for (let k = 0; k < 14; k++) {
             const a = (k / 14) * Math.PI * 2;
@@ -340,11 +337,11 @@ export function buildMaze(pieces, out, { G, need, mk, potted, gUrn, gCrest, gLat
       for (const x of [-W + 0.3, -4.7, -2.3, 2.3, 4.7, W - 0.3]) h.box(0.5, H, 0.3, { x, y: B, z: D + 0.06 });
       h.box(2 * W + 0.3, 0.42, 2 * D + 0.4, { y: B + H });
       const door = mk(1.9, 3.1, true);
-      h.add(door.sur, { y: B, z: D });
+      const front = [xf(raw(door.sur), { y: B, z: D })]; // 门套、椭圆窗框、山花都是白石，也合成一块
       for (const x of [-1, 1]) h.add(gLat, { x: x * 0.45, y: B, z: D + 0.12, sx: 0.88, sy: 2.2, mat: 'wood' });
       h.box(1.8, 3.0, 0.06, { y: B, z: D + 0.03, mat: 'wood', plain: true });
       // 两旁的椭圆窗
-      const gOval = G('maze-hall-oval', () => {
+      const oval = (() => {
         const o = [];
         const q = [];
         for (let i = 0; i < 24; i++) {
@@ -353,10 +350,10 @@ export function buildMaze(pieces, out, { G, need, mk, potted, gUrn, gCrest, gLat
           q.push([Math.cos(-a) * 0.5, Math.sin(-a) * 0.74]);
         }
         return extrudeOutline(o, 0.2, { bevel: 0.03, holes: [q] });
-      });
+      })();
       const gPane = G('maze-hall-pane', () => new THREE.CylinderGeometry(0.55, 0.55, 0.05, 20).rotateX(Math.PI / 2).scale(1, 1.42, 1).deleteAttribute('uv'));
       for (const x of [-5.95, -3.5, 3.5, 5.95]) {
-        h.add(gOval, { x, y: B + 2.2, z: D + 0.1 });
+        front.push(xf(oval, { x, y: B + 2.2, z: D + 0.1 }));
         h.add(gPane, { x, y: B + 2.2, z: D + 0.02, mat: 'glass' });
       }
       const spec = { w: 2 * W + 1.6, d: 2 * D + 1.6, topW: 2 * W - 1.2, topD: 0, rise: 2.3, tile: 0.34, rows: 8, seed: 57 };
@@ -365,13 +362,13 @@ export function buildMaze(pieces, out, { G, need, mk, potted, gUrn, gCrest, gLat
       const ry = B + H + 0.42;
       h.add(G('maze-hall-soffit', () => get().soffit), { y: ry, mat: 'soffit' });
       h.add(G('maze-hall-tiles', () => get().tiles), { y: ry, mat: 'tileGreen', order: 0.8 });
-      h.add(G('maze-hall-hips', () => get().hips), { y: ry, mat: 'glazeYellow', order: 0.9 });
-      h.add(G('maze-hall-ridge', () => get().ridge), { y: ry, mat: 'glazeYellow', order: 1 });
+      h.add(G('maze-hall-hips', () => mergeR([get().hips, get().ridge])), { y: ry, mat: 'glazeYellow', order: 0.9 });
       // 当中的山花：两肩卷涡，顶上断开
-      h.add(G('maze-hall-gable', () => {
+      front.push(xf((() => {
         const r = [[2.7, 0], [2.7, 0.35], [2.2, 0.5], [2.0, 0.95], [1.65, 1.35], [1.6, 1.85], [1.25, 2.3], [0.7, 2.55], [0, 2.62]];
         return extrudeOutline([...r, ...r.slice(0, -1).reverse().map(([x, y]) => [-x, y])], 0.5, { bevel: 0.05 });
-      }), { y: ry - 0.05, z: D + 0.35 });
+      })(), { y: ry - 0.05, z: D + 0.35 }));
+      h.add(G('maze-hall-front', () => merge(front)));
       h.add(G('maze-hall-medal', () => carvedCartouche(1.3)), { y: ry + 0.35, z: D + 0.6, mat: 'marbleRelief' });
       h.add(gCrest, { y: ry + 2.45, z: D + 0.35, s: 0.55, fate: 'pop' });
       // 厅前的石台、栏杆、当中的台阶
